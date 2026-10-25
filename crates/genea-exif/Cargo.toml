@@ -1,0 +1,12 @@
+[package]
+name = "genea-exif"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+tiff = "0.11"
+serde.workspace = true
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg"] }

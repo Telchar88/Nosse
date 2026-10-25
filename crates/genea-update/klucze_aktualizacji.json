@@ -1,0 +1,15 @@
+{
+  "opis": "Klucze PUBLICZNE do sprawdzania podpisu aktualizacji . Klucze generowano narzedziem Publikator z wersji C# (polecenie: klucze). Klucze prywatne NIGDY nie trafiaja do projektu.",
+  "klucze": [
+    {
+      "id": "glowny",
+      "utworzony": "2026-10-17",
+      "publiczny": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEi70VOxaiOcI0jK6KcbL7l1QLAaG2YDQkl31S9vzUtikan12xSZC2wS9lLF2eSI/NZeP5J80J2EA/itvYu2FGoQ=="
+    },
+    {
+      "id": "zapasowy",
+      "utworzony": "2026-10-17",
+      "publiczny": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEIYMUMZdqS5ZF2Xr5xSh9t7a7omliGV2jtSzbt5yAjy7xMx4T2EmkHTZZLBfMfqgHqSjCmMBsx33GO69Xpj5ljw=="
+    }
+  ]
+}

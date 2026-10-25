@@ -1,0 +1,8 @@
+# Końce linii: tekst normalizowany w repozytorium (LF), a w Windowsie wypakowywany wg ustawień Git.
+* text=auto
+*.sh text eol=lf
+*.ps1 text eol=crlf
+# Plik wzorcowy GEDCOM musi zachować BOM i CRLF bajt w bajt (test parsera).
+*.ged -text
+*.genpak binary
+*.xlsx binary

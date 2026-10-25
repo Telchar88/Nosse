@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "programy": {
+    "AplikacjaGenealogiczna": {
+      "wersja": "1.0.69",
+      "paczka": "https://github.com/Telchar88/AplikacjaGenealogiczna/releases/download/v1.0.69/AplikacjaGenealogiczna_1.0.69.zip",
+      "rozmiar": 67548582,
+      "sha256": "405745D5445F6F46C4DF1C15855FB5A1B486574C97BE6CAFA89AA1E8540CBF69",
+      "zmiany": "Wersja 1.0.69\r\n\r\n- Program dzia\u0142a teraz na nowej platformie Microsoft .NET 10 (wsparcie i poprawki bezpiecze\u0144stwa do listopada 2028). Poprzednia platforma, .NET 8, przestaje by\u0107 wspierana w listopadzie 2026.\r\n- Od\u015Bwie\u017Cone sk\u0142adniki obs\u0142ugi bazy danych (Entity Framework 10, nowy sterownik SQL Server).\r\n- Twoje dane si\u0119 nie zmieniaj\u0105: struktura bazy jest taka sama, a przed aktualizacj\u0105 powstaje kopia bazy.\r\n- Wygl\u0105d i dzia\u0142anie programu bez zmian.",
+      "data": "2026-10-21"
+    },
+    "RetuszZdjec": {
+      "wersja": "1.0.29",
+      "paczka": "https://github.com/Telchar88/AplikacjaGenealogiczna/releases/download/retusz-v1.0.29/RetuszZdjec_1.0.29.zip",
+      "rozmiar": 116026827,
+      "sha256": "C16C373CE3BBBC1565F71471D92E9A3EAB1C22613EAE55A30F79A4898AAFE82F",
+      "zmiany": "Retusz zdj\u0119\u0107 1.0.29\r\n\r\n- Program dzia\u0142a teraz na nowej platformie Microsoft .NET 10 (wsparcie i poprawki bezpiecze\u0144stwa do listopada 2028). Poprzednia platforma, .NET 8, przestaje by\u0107 wspierana w listopadzie 2026.\r\n- Nowy sterownik po\u0142\u0105czenia z baz\u0105 danych aplikacji genealogicznej (ten sam co w Aplikacji Genealogicznej 1.0.69).\r\n- Wygl\u0105d i dzia\u0142anie programu bez zmian; ustawienia i pami\u0119\u0107 twarzy zostaj\u0105.",
+      "data": "2026-10-21"
+    }
+  }
+}

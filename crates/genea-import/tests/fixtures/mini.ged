@@ -1,0 +1,71 @@
+0 HEAD
+1 SOUR MyHeritage
+2 NAME MyHeritage Family Tree Builder
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Józef Antoni /Wróblewski/
+2 GIVN Józef Antoni
+2 SURN Wróblewski
+1 SEX M
+1 BIRT
+2 DATE 22 FEB 1947
+2 PLAC Wieliczka, małopolskie, Polska
+1 DEAT
+2 DATE ABT 2010
+2 PLAC Kraków, małopolskie, Polska
+1 BURI
+2 PLAC Cmentarz Rakowicki, Kraków
+1 OCCU górnik
+1 RESI
+2 ADDR ul. Długa 12
+3 CITY Kraków
+3 CTRY Polska
+2 DATE 1975
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Anna /Śliwa/
+2 _MARNM Wróblewski
+1 SEX F
+1 BIRT
+2 DATE 11.11.1950r.
+2 PLAC Gdów, małopolskie, Polska
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Piotr /Wróblewski/
+1 SEX M
+1 BIRT
+2 DATE 1975
+1 FAMC @F1@
+0 @I4@ INDI
+1 NAME Maria /Kos/
+2 _MARNM Nowak/Kot
+1 SEX F
+1 BIRT
+2 DATE BET 1734 AND 1793
+1 NOTE Wątpliwy wariant nazwiska.
+2 CONT Sprawdzić w księgach.
+0 @I5@ INDI
+1 SEX M
+0 @I6@ INDI
+1 NAME Adam /Kos/
+1 SEX M
+1 BIRT
+2 DATE BEF 1844
+1 FAMS @F2@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 CHIL @I3@
+1 MARR
+2 DATE 12 MAY 1970
+2 PLAC Kraków, małopolskie, Polska
+0 @F2@ FAM
+1 HUSB @I6@
+1 WIFE @I4@
+1 CHIL @I3@
+1 MARR
+2 DATE 1809
+0 TRLR

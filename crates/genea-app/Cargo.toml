@@ -1,0 +1,29 @@
+[package]
+name = "genea-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+genea-core = { path = "../genea-core" }
+genea-db = { path = "../genea-db" }
+genea-sync = { path = "../genea-sync" }
+genea-geo = { path = "../genea-geo" }
+genea-import = { path = "../genea-import" }
+genea-exif = { path = "../genea-exif" }
+genea-update = { path = "../genea-update" }
+tauri-plugin-opener = "2"
+base64.workspace = true
+image = { version = "0.25", default-features = false, features = ["tiff", "jpeg", "png"] }
+serde_json.workspace = true
+chrono.workspace = true
+tauri-plugin-dialog = "2"
+tauri = { version = "2", features = [] }
+serde.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

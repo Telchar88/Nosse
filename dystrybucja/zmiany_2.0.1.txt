@@ -1,0 +1,6 @@
+Genea 2.0.1 — pierwsze wydanie nowej wersji
+
+- Genea i Genea Foto w jednym instalatorze; zastępują Aplikację Genealogiczną i Retusz zdjęć z wersji 1.
+- Baza w jednym pliku (SQLite) — SQL Server nie jest już potrzebny.
+- Automatyczne aktualizacje: przed instalacją program robi kopię bazy, a gdy nowa wersja nie wystartuje, proponuje powrót do poprzedniej.
+- Genea Foto: retusz, prostowanie i kadrowanie, rozpoznawanie twarzy, kolejka, skanowanie, opis zdjęcia w metadanych.

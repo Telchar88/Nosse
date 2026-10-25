@@ -1,0 +1,19 @@
+[package]
+name = "genea-sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+genea-core = { path = "../genea-core" }
+genea-db = { path = "../genea-db" }
+uuid.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

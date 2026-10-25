@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="pl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genea Foto</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/photo.css">
+</head>
+<body>
+<div id="app">
+  <header id="menubar">
+    <button data-menu="file" data-i18n="menu.file">Plik</button>
+    <button data-menu="view" data-i18n="menu.view">Widok</button>
+    <button data-menu="options" data-i18n="menu.options">Opcje</button>
+    <button data-menu="help" data-i18n="menu.help">Pomoc</button>
+    <span class="spacer"></span>
+    <span id="fileTitle" class="hint"></span>
+  </header>
+
+  <div id="cols">
+    <section id="left">
+      <div class="dirbox">
+        <label data-i18n="dir.src">Katalog źródłowy</label>
+        <div class="pathrow"><input id="srcDir" readonly><button id="btnSrc" data-i18n-title="dir.pick" title="Wybierz…">…</button><button id="btnScan" data-i18n="scan.button" data-i18n-title="scan.tip" title="Skanuj (Ctrl+K)">Skanuj</button></div>
+      </div>
+      <ul id="files"></ul>
+      <div class="dirbox">
+        <label data-i18n="dir.dest">Katalog docelowy</label>
+        <div class="pathrow"><input id="destDir" readonly><button id="btnDest" data-i18n-title="dir.pick" title="Wybierz…">…</button></div>
+      </div>
+    </section>
+
+    <section id="center">
+      <div id="straightenBar" hidden>
+        <span id="stText"></span><span class="spacer"></span>
+        <button id="stStraight" data-i18n="st.straighten">Wyprostuj</button>
+        <button id="stCrop" data-i18n="st.crop">Przytnij</button>
+        <button id="stUndo" data-i18n="st.undo">Cofnij prostowanie</button>
+        <button id="stClose" data-i18n-title="close" title="Zamknij">×</button>
+      </div>
+      <div id="views">
+        <div class="vpane"><div class="vhead"><span data-i18n="view.before">PLIK ŹRÓDŁOWY</span></div><div class="vbox" id="vBefore"><canvas></canvas><div class="vempty" id="vEmpty" data-i18n="view.empty">Wybierz katalog ze zdjęciami i kliknij plik na liście.</div></div></div>
+        <div class="vpane"><div class="vhead"><span data-i18n="view.after">PO RETUSZU</span><span id="busy" class="busy" hidden>⏳</span></div><div class="vbox" id="vAfter"><canvas></canvas></div></div>
+      </div>
+      <div id="viewbar">
+        <button id="btnPrev" data-i18n-title="nav.prev" title="Poprzedni plik">◀</button>
+        <button id="btnNext" data-i18n-title="nav.next" title="Następny plik">▶</button>
+        <button id="btnMeta" data-i18n="meta.button" data-i18n-title="meta.tip" title="Opis zdjęcia zapisywany w metadanych (Ctrl+E)">Opis…</button>
+        <button id="btnRotL" data-i18n-title="view.rotL" title="Obróć w lewo (Ctrl+L)">↺</button>
+        <button id="btnRotR" data-i18n-title="view.rotR" title="Obróć w prawo (Ctrl+R)">↻</button>
+        <button id="btnFit" data-i18n="view.fit">Dopasuj</button>
+        <button id="btn100">100%</button>
+        <label class="chk"><input type="checkbox" id="chkSync"> <span data-i18n="view.sync">Synchronizuj widoki</span></label>
+        <label class="chk"><input type="checkbox" id="chkFull"> <span data-i18n="view.full">Podgląd w pełnej rozdzielczości</span></label>
+        <span class="spacer"></span>
+        <button id="btnHold" data-i18n="view.hold" data-i18n-title="view.holdTip" title="Przytrzymaj, aby zobaczyć oryginał w prawym oknie">Pokaż oryginał</button>
+        <span id="zoomInfo" class="hint"></span>
+      </div>
+    </section>
+
+    <aside id="right">
+      <div id="toolTabs">
+        <button data-tool="sliders" class="on" data-i18n="tool.sliders">Suwaki</button>
+        <button data-tool="brush" data-i18n="tool.brush">Pędzel</button>
+        <button data-tool="tree" data-i18n="tool.tree">Drzewo</button>
+        <button data-tool="queue" data-i18n="tool.queue">Kolejka</button>
+      </div>
+      <div id="toolBody">
+        <div id="panelSliders" class="panel">
+          <div class="field"><label data-i18n="preset.label">Preset</label>
+            <div class="pathrow"><select id="presetSel"></select><button id="btnPresetSave" data-i18n="preset.save">Zapisz…</button><button id="btnPresetDel" data-i18n-title="preset.del" title="Usuń preset">🗑</button></div></div>
+          <div class="checks">
+            <label class="chk"><input type="checkbox" data-k="auto_levels"> <span data-i18n="s.autoLevels">Auto-poziomy</span></label>
+            <label class="chk"><input type="checkbox" data-k="white_balance"> <span data-i18n="s.whiteBalance">Balans bieli</span></label>
+            <label class="chk"><input type="checkbox" data-k="grayscale"> <span data-i18n="s.grayscale">Skala szarości</span></label>
+          </div>
+          <div id="sliders"></div>
+        </div>
+        <div id="panelBrush" class="panel" hidden>
+          <div class="field"><label data-i18n="b.mode">Tryb pędzla</label>
+            <div id="brushModes" class="seg"></div></div>
+          <div id="brushSliders"></div>
+          <div class="btnrow"><button id="btnUndoBrush" data-i18n="b.undo">Cofnij (Ctrl+Z)</button><button id="btnClearBrush" data-i18n="b.clear">Wyczyść pędzel</button></div>
+          <p class="hint" data-i18n="b.help">Lewy przycisk maluje, prawy wymazuje, środkowy przesuwa obraz, kółko powiększa. Zdjęcia z pędzlem przetwarzaj pojedynczo.</p>
+        </div>
+        <div id="panelQueue" class="panel" hidden>
+          <p class="hint" data-i18n="q.help">Kolejka zapamiętuje ustawienia KAŻDEGO zdjęcia osobno (suwaki, obrót, wyprostowanie, kadr, osoby, opis). Zdjęcia przetwarzasz razem na końcu.</p>
+          <div class="minitable" style="max-height:46vh"><table><tbody id="qBody"></tbody></table></div>
+          <div class="btnrow"><button id="btnQRun" class="primary" data-i18n="q.run">Przetwórz kolejkę</button><button id="btnQRemove" data-i18n="q.remove">Usuń zaznaczone</button></div>
+          <div id="qInfo" class="hint"></div>
+        </div>
+        <div id="panelTree" class="panel" hidden>
+          <div id="linkStatus" class="hint"></div>
+          <div id="linkBody" hidden>
+            <div class="field"><label data-i18n="tr.tree">Drzewo</label><select id="trSel"></select></div>
+            <div class="section" data-i18n="tr.faces">Twarze na zdjęciu</div>
+            <div class="btnrow"><button id="btnDetect" data-i18n="tr.detect">Wykryj twarze</button><button id="btnFaceClear" data-i18n="tr.clearFace" disabled>Zdejmij podpis</button></div>
+            <div class="pathrow"><select id="facesWhere" style="flex:1"><option value="0" data-i18n="tr.wOrig">ramki na oryginale</option><option value="1" data-i18n="tr.wResult">ramki na wyniku</option><option value="2" data-i18n="tr.wBoth">ramki na obu</option></select>
+              <label class="chk" title="Rok zdjęcia zawęża podpowiedzi do osób żyjących w tym roku"><span data-i18n="tr.year">Rok zdjęcia</span> <input id="photoYear" type="number" min="1800" max="2100" style="width:78px"></label></div>
+            <div id="faceInfo" class="hint" style="margin:6px 0"></div>
+            <div id="faceSug"></div>
+            <div class="section" data-i18n="tr.people">Osoby na zdjęciu</div>
+            <div class="pathrow"><input id="trSearch" data-i18n-ph="tr.search" placeholder="Szukaj nazwiska…"><button id="btnNewPerson" data-i18n="tr.newPerson">Dodaj osobę…</button></div>
+            <div class="minitable" style="max-height:240px;margin-top:6px"><table><tbody id="trPeople"></tbody></table></div>
+            <div class="hint" id="trChosen"></div>
+          </div>
+        </div>
+      </div>
+      <div id="saveBox">
+        <div id="treeCopyBox" hidden>
+          <label class="chk"><input type="checkbox" id="optTreeCopy"> <span data-i18n="tr.copy">Skopiuj do folderów osób w drzewie</span></label>
+          <div class="pathrow" style="margin:4px 0 6px"><select id="optTreeWhat"><option value="jpg" data-i18n="tr.copyJpg">kopia JPG (gdy jest)</option><option value="source" data-i18n="tr.copySrc">format źródłowy</option></select><select id="optTreeKind"><option value="Photo" data-i18n="tr.kindPhoto">jako zdjęcie</option><option value="Document" data-i18n="tr.kindDoc">jako dokument</option></select></div>
+        </div>
+        <div class="grid2">
+          <label class="chk"><input type="checkbox" id="optAlsoJpeg"> <span data-i18n="o.alsoJpeg">Dodatkowa kopia JPG</span></label>
+          <label class="chk"><input type="checkbox" id="optSuffix"> <span data-i18n="o.suffix">Dopisz „_retusz”</span></label>
+          <label class="chk"><input type="checkbox" id="optLzw"> <span data-i18n="o.lzw">TIFF z kompresją LZW</span></label>
+          <label>JPG <input type="number" id="optQuality" min="50" max="100" style="width:64px"></label>
+        </div>
+        <button id="btnQueue" data-i18n="q.add">Odłóż do kolejki</button>
+        <button id="btnSave" class="primary big" data-i18n="save.one">Zapisz do katalogu docelowego</button>
+        <button id="btnBatch" data-i18n="save.batch">Przetwórz cały katalog tymi ustawieniami…</button>
+      </div>
+    </aside>
+  </div>
+  <footer id="status"></footer>
+</div>
+<div id="toast"></div>
+
+<script src="js/i18n.js"></script>
+<script src="i18n/pl.js"></script>
+<script src="i18n/en.js"></script>
+<script src="js/updates.js"></script>
+<script src="js/photo.js"></script>
+</body>
+</html>
