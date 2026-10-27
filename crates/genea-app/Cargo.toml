@@ -27,3 +27,4 @@ uuid.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+tauri = { version = "2", features = ["test"] }

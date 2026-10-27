@@ -75,6 +75,6 @@ pub async fn set_location(state: tauri::State<'_, AppState>, path: String, copy_
 }
 
 #[tauri::command]
-pub fn restart_app(app: tauri::AppHandle) {
+pub fn restart_app<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
     app.restart()
 }

@@ -92,7 +92,7 @@ pub fn search_links(state: tauri::State<AppState>, category: String, query: Sear
 
 /// Otwiera adres w domyślnej przeglądarce. Tylko http/https (nigdy pliki ani inne schematy).
 #[tauri::command]
-pub fn open_url(app: tauri::AppHandle, url: String) -> Res<()> {
+pub fn open_url<R: tauri::Runtime>(app: tauri::AppHandle<R>, url: String) -> Res<()> {
     let u = url.trim();
     if !(u.starts_with("https://") || u.starts_with("http://")) {
         return Err("Dozwolone są tylko adresy http i https.".into());

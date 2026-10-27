@@ -101,7 +101,7 @@ pub struct InstallReport {
 /// Kopia bazy i ustawień, potem pobranie i przygotowanie nowej wersji (postęp: zdarzenie `update-progress`).
 /// Błąd kopii zaczyna się od „KOPIA:” — okno pyta wtedy dwa razy, czy instalować bez kopii (`without_backup`).
 #[tauri::command]
-pub async fn update_install(app: tauri::AppHandle, without_backup: bool) -> Res<InstallReport> {
+pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>, without_backup: bool) -> Res<InstallReport> {
     let state = app.state::<AppState>();
     let layout =
         Layout::current().ok_or("Ten program nie został zainstalowany instalatorem — aktualizację pobierz i zainstaluj ręcznie.")?;
@@ -145,13 +145,13 @@ pub fn update_cancel(state: tauri::State<AppState>) {
 
 /// Zamknięcie programu (np. po odmowie pracy na bazie z nowszej wersji).
 #[tauri::command]
-pub fn quit_app(app: tauri::AppHandle) {
+pub fn quit_app<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
     app.exit(0);
 }
 
 /// Zamyka program i uruchamia program startowy, który włączy nową wersję.
 #[tauri::command]
-pub fn update_restart(app: tauri::AppHandle) -> Res<()> {
+pub fn update_restart<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Res<()> {
     let layout = Layout::current().ok_or("Brak instalacji.")?;
     let pass: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with("--wycofano=")).collect();
     install::restart_via_launcher(&layout, Program::Genea, &pass)?;

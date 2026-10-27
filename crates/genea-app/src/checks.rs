@@ -66,7 +66,11 @@ pub struct InspectionInfo {
 
 /// Tworzy (nadpisuje) arkusz braków w katalogu drzewa i otwiera go w Excelu.
 #[tauri::command]
-pub async fn inspection_create(app: tauri::AppHandle, state: tauri::State<'_, AppState>, tree_id: Uuid) -> Res<InspectionInfo> {
+pub async fn inspection_create<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    state: tauri::State<'_, AppState>,
+    tree_id: Uuid,
+) -> Res<InspectionInfo> {
     let db = state.db.lock().map_err(err)?;
     let path = inspection_path(&state, &db, tree_id)?;
     std::fs::create_dir_all(path.parent().unwrap()).map_err(err)?;

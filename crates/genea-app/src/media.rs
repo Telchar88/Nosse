@@ -155,7 +155,7 @@ pub async fn media_preview(state: tauri::State<'_, AppState>, id: Uuid) -> Res<O
 }
 /// Otwiera plik w domyślnym programie systemu.
 #[tauri::command]
-pub fn open_media(app: tauri::AppHandle, state: tauri::State<AppState>, id: Uuid) -> Res<()> {
+pub fn open_media<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: tauri::State<AppState>, id: Uuid) -> Res<()> {
     let path = media_abs_path(&state, id)?;
     if !path.is_file() {
         return Err("Pliku nie ma na dysku.".into());
