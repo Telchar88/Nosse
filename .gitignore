@@ -18,3 +18,5 @@ models/sface_2021dec.onnx
 # wydania (paczki, instalatory, podpisy) — budowane narzędziem genea-publish; listy zmian zostają w repozytorium
 dystrybucja/*
 !dystrybucja/zmiany_*.txt
+# generowane przy każdym buildzie Tauri (tauri-build)
+crates/*/gen/schemas/
