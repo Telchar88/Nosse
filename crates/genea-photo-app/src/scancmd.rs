@@ -1,0 +1,102 @@
+//! Polecenia skanowania (WIA): lista skanerów, skan do pliku, okno skanera.
+
+use std::path::Path;
+
+use genea_photo_core::exif::{Exif, PhotoMeta};
+use genea_photo_core::imageio;
+use serde::Serialize;
+
+use crate::batchqueue::now_text;
+use crate::{err, scan, Res};
+
+#[tauri::command]
+pub async fn scan_list() -> Res<Vec<scan::ScannerInfo>> {
+    tauri::async_runtime::spawn_blocking(|| scan::on_sta(scan::list_scanners)).await.map_err(err)?
+}
+
+#[tauri::command]
+pub async fn scan_max_dpi(device_id: String) -> Res<i32> {
+    tauri::async_runtime::spawn_blocking(move || scan::on_sta(move || scan::max_dpi(&device_id))).await.map_err(err)?
+}
+
+#[derive(Serialize)]
+pub struct ScanDone {
+    path: Option<String>,
+}
+
+pub fn finish_scan(bmp: &Path, o: &scan::ScanOptions, meta: Option<PhotoMeta>) -> Res<String> {
+    let img = imageio::load(bmp).map_err(err)?;
+    let ext = scan::extension_of(&o.format);
+    let target = scan::next_file_path(
+        Path::new(&o.dir),
+        &if o.prefix.trim().is_empty() { scan::default_prefix(&today_text()) } else { o.prefix.clone() },
+        ext,
+        &now_text(),
+    );
+    std::fs::create_dir_all(&o.dir).map_err(|e| format!("Nie można utworzyć katalogu skanów: {e}"))?;
+    let mut exif = Exif::default();
+    if let Some(m) = &meta {
+        m.apply(&mut exif);
+    }
+    exif.set_ascii(genea_photo_core::exif::TAG_SOFTWARE, &format!("Genea Foto {}", env!("CARGO_PKG_VERSION")));
+    let bytes = imageio::encode_with_exif(&img, ext, o.jpeg_quality, o.tiff_lzw, Some(&exif)).map_err(err)?;
+    imageio::write_atomic(&target, &bytes).map_err(err)?;
+    Ok(target.to_string_lossy().to_string())
+}
+
+pub fn temp_bmp() -> String {
+    std::env::temp_dir().join(format!("genea_skan_{}.bmp", now_text())).to_string_lossy().to_string()
+}
+
+pub fn today_text() -> String {
+    // data lokalna bez zależności: dni od epoki → rrrr-mm-dd (UTC wystarcza do nazwy serii)
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    let z = secs.div_euclid(86_400) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    format!("{:04}-{:02}-{:02}", yoe + era * 400 + i64::from(m <= 2), m, d)
+}
+
+/// Skanuje (ustawienia z okna) i zapisuje plik w katalogu źródłowym; trwa kilkanaście sekund, więc w osobnym wątku.
+#[tauri::command]
+pub async fn scan_run(options: scan::ScanOptions, meta: Option<PhotoMeta>) -> Res<ScanDone> {
+    tauri::async_runtime::spawn_blocking(move || -> Res<ScanDone> {
+        let tmp = temp_bmp();
+        let o = options.clone();
+        let t2 = tmp.clone();
+        let r = scan::on_sta(move || scan::scan_to_bmp(&o, &t2));
+        let out = r.and_then(|_| finish_scan(Path::new(&tmp), &options, meta));
+        let _ = std::fs::remove_file(&tmp);
+        out.map(|p| ScanDone { path: Some(p) })
+    })
+    .await
+    .map_err(err)?
+}
+
+/// Skanowanie przez standardowe okno Windows (własne ustawienia i podgląd); `path: null` = rezygnacja.
+#[tauri::command]
+pub async fn scan_dialog(options: scan::ScanOptions, meta: Option<PhotoMeta>) -> Res<ScanDone> {
+    tauri::async_runtime::spawn_blocking(move || -> Res<ScanDone> {
+        let tmp = temp_bmp();
+        let t2 = tmp.clone();
+        let got = scan::on_sta(move || scan::scan_with_windows_dialog(&t2))?;
+        if !got {
+            return Ok(ScanDone { path: None });
+        }
+        let out = finish_scan(Path::new(&tmp), &options, meta);
+        let _ = std::fs::remove_file(&tmp);
+        out.map(|p| ScanDone { path: Some(p) })
+    })
+    .await
+    .map_err(err)?
+}
+
+#[tauri::command]
+pub fn scan_default_prefix() -> String {
+    scan::default_prefix(&today_text())
+}

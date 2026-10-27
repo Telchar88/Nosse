@@ -1,0 +1,106 @@
+//! Kolejka zdjęć do hurtowej obróbki (ustawienia każdego zdjęcia osobno).
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use genea_photo_core::exif::PhotoMeta;
+use genea_photo_core::imageio;
+use genea_photo_core::pipeline;
+use genea_photo_core::settings::BrushSettings;
+use genea_photo_core::straighten::{self};
+use tauri::{Emitter, Manager};
+
+use crate::output::{write_outputs, BatchProgress, MetaEdits, SaveOptions};
+use crate::{err, facecmd, queue, AppState, Res};
+
+pub fn now_text() -> String {
+    // znacznik czasu bez dodatkowych zależności: sekundy od epoki (czytelny zapis robi interfejs)
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs().to_string()).unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn queue_list(state: tauri::State<AppState>) -> Vec<queue::QueueItem> {
+    state.queue.load_existing()
+}
+
+/// Dodaje albo aktualizuje wpis kolejki. Zdjęcie ze śladami pędzla NIE trafia do kolejki (maski nie mieszczą się w JSON).
+#[tauri::command]
+pub fn queue_put(state: tauri::State<AppState>, item: queue::QueueItem) -> Res<()> {
+    if state.session.lock().map_err(err)?.has_marks() {
+        return Err("brush".into());
+    }
+    state.queue.upsert(item, &now_text())
+}
+
+#[tauri::command]
+pub fn queue_remove(state: tauri::State<AppState>, paths: Vec<String>) -> Res<usize> {
+    state.queue.remove(&paths)
+}
+
+/// Opis wpisany przez użytkownika dla bieżącego zdjęcia (None = niczego nie zmieniał).
+#[tauri::command]
+pub fn get_meta_edit(state: tauri::State<AppState>) -> Res<Option<PhotoMeta>> {
+    Ok(state.session.lock().map_err(err)?.meta_edit.clone())
+}
+
+pub fn process_queue_item(state: &AppState, item: &queue::QueueItem, options: &SaveOptions, cancel: &AtomicBool) -> Res<()> {
+    let path = PathBuf::from(&item.source_file);
+    let img = imageio::load(&path).map_err(err)?;
+    let img =
+        if item.angle.abs() > 0.0 || item.crop.is_some() { straighten::apply(&img, item.angle, item.crop.map(Into::into)) } else { img };
+    let img = img.rotated(item.rotation);
+    let out = pipeline::apply(&img, &item.settings, None, &BrushSettings::default(), Some(cancel)).map_err(|_| "anulowano".to_string())?;
+    let tags: Vec<String> = item.people.iter().map(|p| p.tag.clone()).collect();
+    let tags_text = tags.join("; ");
+    let meta: MetaEdits = (item.meta.clone(), if tags.is_empty() { None } else { Some(tags) });
+    let files = write_outputs(&path, &out, options, &meta)?;
+    if item.copy_to_tree && !item.people.is_empty() {
+        let ts = facecmd::TreeSave {
+            tree_id: item.tree_id.as_deref().and_then(|t| uuid::Uuid::parse_str(t).ok()),
+            person_ids: item.people.iter().filter_map(|p| uuid::Uuid::parse_str(&p.id).ok()).collect(),
+            copy_what: item.copy_what.clone(),
+            kind: item.kind.clone(),
+            on_conflict: "keep".into(),
+        };
+        let r = facecmd::copy_to_tree(state, &files, &ts, &tags_text, &[], 1, 1, 1, 1)?;
+        if !r.failed.is_empty() {
+            return Err(format!("Kopiowanie do osób: {}", r.failed.join("; ")));
+        }
+    }
+    Ok(())
+}
+
+/// Przetwarza całą kolejkę w tle (każde zdjęcie własnymi ustawieniami); postęp jak przy zwykłym wsadzie.
+#[tauri::command]
+pub fn queue_run<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: tauri::State<AppState>, options: SaveOptions) -> Res<usize> {
+    let items = state.queue.load_existing();
+    if items.is_empty() {
+        return Err("Kolejka jest pusta.".into());
+    }
+    let cancel = state.batch_cancel.clone();
+    cancel.store(false, Ordering::Relaxed);
+    let total = items.len();
+    std::thread::spawn(move || {
+        let state = app.state::<AppState>();
+        let mut failed = 0usize;
+        for (i, item) in items.into_iter().enumerate() {
+            if cancel.load(Ordering::Relaxed) {
+                break;
+            }
+            let r = process_queue_item(&state, &item, &options, &cancel);
+            match &r {
+                Ok(()) => {
+                    let _ = state.queue.remove(std::slice::from_ref(&item.source_file));
+                }
+                Err(_) => failed += 1,
+            }
+            let _ = app.emit(
+                "batch-progress",
+                BatchProgress { index: i + 1, total, path: item.source_file.clone(), ok: r.is_ok(), message: r.err().unwrap_or_default() },
+            );
+        }
+        let _ =
+            app.emit("batch-done", serde_json::json!({ "total": total, "failed": failed, "cancelled": cancel.load(Ordering::Relaxed) }));
+    });
+    Ok(total)
+}
