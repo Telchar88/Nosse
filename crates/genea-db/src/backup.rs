@@ -57,7 +57,12 @@ pub fn backup_name(now: NaiveDateTime, suffix: Option<&str>) -> String {
 }
 
 fn sanitize_suffix(s: &str) -> String {
-    s.trim().chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '.' { c } else { '_' }).collect::<String>().trim_matches('_').to_string()
+    s.trim()
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '-' || c == '.' { c } else { '_' })
+        .collect::<String>()
+        .trim_matches('_')
+        .to_string()
 }
 
 /// Czas z nazwy w PEŁNYM formacie automatycznym (bez dopisku); inne nazwy → None.
@@ -70,7 +75,13 @@ pub fn parse_auto_name(name: &str) -> Option<NaiveDateTime> {
 }
 
 /// Które nazwy zostają (czysta funkcja, testowalna bez plików).
-pub fn select_to_keep(items: &[(String, NaiveDateTime)], now: NaiveDateTime, keep_count: u32, keep_days: u32, keep_months: u32) -> HashSet<String> {
+pub fn select_to_keep(
+    items: &[(String, NaiveDateTime)],
+    now: NaiveDateTime,
+    keep_count: u32,
+    keep_days: u32,
+    keep_months: u32,
+) -> HashSet<String> {
     let mut sorted: Vec<&(String, NaiveDateTime)> = items.iter().collect();
     sorted.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| b.0.cmp(&a.0))); // od najnowszej
     let mut keep: HashSet<String> = sorted.iter().take(keep_count as usize).map(|i| i.0.clone()).collect();
@@ -102,7 +113,8 @@ pub fn select_to_keep(items: &[(String, NaiveDateTime)], now: NaiveDateTime, kee
 /// Ustawienia kopii i folder kopii zapisane przez Geneę w `<katalog danych>/settings.json` (pusty folder = `<katalog danych>/kopie`).
 /// Używa tego Genea Foto, żeby kopia przed aktualizacją trafiła tam, gdzie wszystkie inne.
 pub fn settings_of_data_dir(data_dir: &Path) -> (BackupSettings, PathBuf) {
-    let v: serde_json::Value = std::fs::read_to_string(data_dir.join("settings.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let v: serde_json::Value =
+        std::fs::read_to_string(data_dir.join("settings.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let s: BackupSettings = serde_json::from_value(v["backup"].clone()).unwrap_or_default();
     let folder = if s.folder.trim().is_empty() { data_dir.join("kopie") } else { PathBuf::from(s.folder.trim()) };
     (s, folder)
@@ -133,7 +145,8 @@ pub fn list(folder: &Path) -> Vec<BackupFile> {
 
 /// Usuwa nadmiarowe kopie automatyczne. Zwraca liczbę skasowanych.
 pub fn cleanup(folder: &Path, s: &BackupSettings, now: NaiveDateTime) -> usize {
-    let items: Vec<(String, NaiveDateTime)> = list(folder).into_iter().filter_map(|f| parse_auto_name(&f.name).map(|t| (f.name, t))).collect();
+    let items: Vec<(String, NaiveDateTime)> =
+        list(folder).into_iter().filter_map(|f| parse_auto_name(&f.name).map(|t| (f.name, t))).collect();
     let keep = select_to_keep(&items, now, s.keep_count, s.keep_days, s.keep_months);
     let mut removed = 0;
     for (name, _) in &items {
@@ -146,7 +159,8 @@ pub fn cleanup(folder: &Path, s: &BackupSettings, now: NaiveDateTime) -> usize {
 
 /// Robi kopię bazy do `folder` (tworzy go w razie potrzeby) i, dla kopii automatycznej (bez dopisku), czyści stare.
 pub fn run(db: &Db, folder: &Path, suffix: Option<&str>, s: &BackupSettings, now: NaiveDateTime) -> Result<PathBuf, DbError> {
-    std::fs::create_dir_all(folder).map_err(|e| DbError::Invalid(format!("Nie można utworzyć folderu kopii „{}”: {e}", folder.display())))?;
+    std::fs::create_dir_all(folder)
+        .map_err(|e| DbError::Invalid(format!("Nie można utworzyć folderu kopii „{}”: {e}", folder.display())))?;
     let dest = folder.join(backup_name(now, suffix));
     if dest.exists() {
         return Ok(dest); // druga kopia w tej samej sekundzie — ta sama zawartość
@@ -193,7 +207,7 @@ mod tests {
         // 10 najnowszych + po jednej z 14 dni + po jednej z 12 miesięcy, z nakładaniem się: kilkadziesiąt, nie setki
         assert!(keep.len() >= 25 && keep.len() <= 45, "zostaje {}", keep.len());
         assert!(keep.contains(&backup_name(now - Duration::hours(1), None))); // najnowsza (19:00 dziś)
-        // najnowsza kopia z dnia sprzed 10 dni zostaje, a starsza z tego samego dnia nie (poza 10 najnowszymi)
+                                                                              // najnowsza kopia z dnia sprzed 10 dni zostaje, a starsza z tego samego dnia nie (poza 10 najnowszymi)
         let d10 = (now - Duration::days(10)).date();
         assert!(keep.contains(&backup_name(d10.and_hms_opt(19, 0, 0).unwrap(), None)));
         assert!(!keep.contains(&backup_name(d10.and_hms_opt(8, 0, 0).unwrap(), None)));
@@ -206,7 +220,12 @@ mod tests {
     #[test]
     fn zera_wylaczaja_dni_i_miesiace() {
         let now = dt(2026, 10, 24, 20);
-        let items: Vec<_> = (0..30).map(|d| { let t = now - Duration::days(d); (backup_name(t, None), t) }).collect();
+        let items: Vec<_> = (0..30)
+            .map(|d| {
+                let t = now - Duration::days(d);
+                (backup_name(t, None), t)
+            })
+            .collect();
         assert_eq!(select_to_keep(&items, now, 5, 0, 0).len(), 5);
     }
 

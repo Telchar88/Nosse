@@ -17,7 +17,9 @@ const PUB: &str = include_str!("fixtures/klucz_testowy_dotnet.pub.json");
 const PASSWORD: &str = "testowe-haslo-123456";
 
 /// Minimalny serwer: ścieżka → treść (podmienialna w trakcie testu).
-fn serve(files: Arc<Mutex<Vec<(String, Vec<u8>)>>>) -> u16 {
+type SharedFiles = Arc<Mutex<Vec<(String, Vec<u8>)>>>;
+
+fn serve(files: SharedFiles) -> u16 {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = l.local_addr().unwrap().port();
     std::thread::spawn(move || {
@@ -31,7 +33,9 @@ fn serve(files: Arc<Mutex<Vec<(String, Vec<u8>)>>>) -> u16 {
                 let path = req.split_whitespace().nth(1).unwrap_or("/").to_string();
                 let body = files.lock().unwrap().iter().find(|(p, _)| *p == path).map(|(_, b)| b.clone());
                 let resp = match body {
-                    Some(b) => [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", b.len()).into_bytes(), b].concat(),
+                    Some(b) => {
+                        [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", b.len()).into_bytes(), b].concat()
+                    }
                     None => b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec(),
                 };
                 let _ = s.write_all(&resp);
@@ -60,9 +64,17 @@ fn klucz_z_dotnet_podpis_pobranie_i_przygotowanie_wersji() {
     assert!(signing::load_key(PEM, "zle-haslo").is_err());
     let keys = keys_from_json(PUB);
     assert_eq!(keys.len(), 1);
-    assert_eq!(signing::public_spki_b64(&key), serde_json::from_str::<serde_json::Value>(PUB.trim_start_matches('\u{feff}')).unwrap()["klucze"][0]["publiczny"].as_str().unwrap());
+    assert_eq!(
+        signing::public_spki_b64(&key),
+        serde_json::from_str::<serde_json::Value>(PUB.trim_start_matches('\u{feff}')).unwrap()["klucze"][0]["publiczny"].as_str().unwrap()
+    );
 
-    let package = zip_bytes(&[("wersja.txt", b"2.0.2"), (Program::Genea.exe(), b"GENEA"), (Program::Foto.exe(), b"FOTO"), ("models/sface.onnx", b"M")]);
+    let package = zip_bytes(&[
+        ("wersja.txt", b"2.0.2"),
+        (Program::Genea.exe(), b"GENEA"),
+        (Program::Foto.exe(), b"FOTO"),
+        ("models/sface.onnx", b"M"),
+    ]);
     let files = Arc::new(Mutex::new(Vec::new()));
     let port = serve(files.clone());
     let base = format!("http://127.0.0.1:{port}");

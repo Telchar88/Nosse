@@ -19,67 +19,209 @@ pub enum Col {
 /// Tabele biorące udział w synchronizacji, w kolejności zależności (rodzice przed dziećmi).
 pub const TABLES: &[(&str, &[(&str, Col)])] = &[
     ("trees", &[("name", Col::Text), ("description", Col::Text), ("folder_name", Col::Text)]),
-    ("persons", &[
-        ("first_name", Col::Text), ("last_name", Col::Text), ("maiden_name", Col::Text), ("gender", Col::Text),
-        ("birth_date", Col::Text), ("birth_year", Col::Int), ("birth_place", Col::Text), ("birth_country", Col::Text),
-        ("birth_voivodeship", Col::Text), ("death_date", Col::Text), ("death_place", Col::Text),
-        ("death_country", Col::Text), ("death_voivodeship", Col::Text), ("death_cemetery", Col::Text), ("notes", Col::Text),
-        ("birth_street", Col::Text), ("birth_house_number", Col::Text), ("birth_flat_number", Col::Text),
-        ("death_street", Col::Text), ("death_house_number", Col::Text), ("death_flat_number", Col::Text),
-    ]),
+    (
+        "persons",
+        &[
+            ("first_name", Col::Text),
+            ("last_name", Col::Text),
+            ("maiden_name", Col::Text),
+            ("gender", Col::Text),
+            ("birth_date", Col::Text),
+            ("birth_year", Col::Int),
+            ("birth_place", Col::Text),
+            ("birth_country", Col::Text),
+            ("birth_voivodeship", Col::Text),
+            ("death_date", Col::Text),
+            ("death_place", Col::Text),
+            ("death_country", Col::Text),
+            ("death_voivodeship", Col::Text),
+            ("death_cemetery", Col::Text),
+            ("notes", Col::Text),
+            ("birth_street", Col::Text),
+            ("birth_house_number", Col::Text),
+            ("birth_flat_number", Col::Text),
+            ("death_street", Col::Text),
+            ("death_house_number", Col::Text),
+            ("death_flat_number", Col::Text),
+        ],
+    ),
     ("tree_persons", &[("tree_id", Col::Text), ("person_id", Col::Text), ("folder_path", Col::Text), ("gedcom_id", Col::Text)]),
-    ("sources", &[
-        ("name", Col::Text), ("kind", Col::Text), ("file_path", Col::Text), ("url", Col::Text), ("notes", Col::Text),
-        ("person_id", Col::Text), ("repository", Col::Text), ("reference", Col::Text), ("accessed_at", Col::Text),
-    ]),
-    ("relationships", &[
-        ("person1_id", Col::Text), ("person2_id", Col::Text), ("kind", Col::Text), ("date", Col::Text),
-        ("place", Col::Text), ("notes", Col::Text), ("source_id", Col::Text),
-    ]),
-    ("residences", &[
-        ("person_id", Col::Text), ("street", Col::Text), ("house_number", Col::Text), ("flat_number", Col::Text),
-        ("city", Col::Text), ("region", Col::Text), ("country", Col::Text), ("latitude", Col::Real), ("longitude", Col::Real),
-        ("date_from", Col::Text), ("date_to", Col::Text), ("reason", Col::Text),
-        ("year_from", Col::Int), ("year_to", Col::Int), ("reason_details", Col::Text), ("notes", Col::Text), ("source_id", Col::Text),
-    ]),
-    ("events", &[("person_id", Col::Text), ("kind", Col::Text), ("date", Col::Text), ("place", Col::Text), ("notes", Col::Text), ("source_id", Col::Text)]),
-    ("event_participants", &[
-        ("role", Col::Text), ("person_id", Col::Text), ("name", Col::Text), ("event_id", Col::Text),
-        ("relationship_id", Col::Text), ("notes", Col::Text),
-    ]),
+    (
+        "sources",
+        &[
+            ("name", Col::Text),
+            ("kind", Col::Text),
+            ("file_path", Col::Text),
+            ("url", Col::Text),
+            ("notes", Col::Text),
+            ("person_id", Col::Text),
+            ("repository", Col::Text),
+            ("reference", Col::Text),
+            ("accessed_at", Col::Text),
+        ],
+    ),
+    (
+        "relationships",
+        &[
+            ("person1_id", Col::Text),
+            ("person2_id", Col::Text),
+            ("kind", Col::Text),
+            ("date", Col::Text),
+            ("place", Col::Text),
+            ("notes", Col::Text),
+            ("source_id", Col::Text),
+        ],
+    ),
+    (
+        "residences",
+        &[
+            ("person_id", Col::Text),
+            ("street", Col::Text),
+            ("house_number", Col::Text),
+            ("flat_number", Col::Text),
+            ("city", Col::Text),
+            ("region", Col::Text),
+            ("country", Col::Text),
+            ("latitude", Col::Real),
+            ("longitude", Col::Real),
+            ("date_from", Col::Text),
+            ("date_to", Col::Text),
+            ("reason", Col::Text),
+            ("year_from", Col::Int),
+            ("year_to", Col::Int),
+            ("reason_details", Col::Text),
+            ("notes", Col::Text),
+            ("source_id", Col::Text),
+        ],
+    ),
+    (
+        "events",
+        &[
+            ("person_id", Col::Text),
+            ("kind", Col::Text),
+            ("date", Col::Text),
+            ("place", Col::Text),
+            ("notes", Col::Text),
+            ("source_id", Col::Text),
+        ],
+    ),
+    (
+        "event_participants",
+        &[
+            ("role", Col::Text),
+            ("person_id", Col::Text),
+            ("name", Col::Text),
+            ("event_id", Col::Text),
+            ("relationship_id", Col::Text),
+            ("notes", Col::Text),
+        ],
+    ),
     ("research_leads", &[("person_id", Col::Text), ("text", Col::Text), ("url", Col::Text)]),
-    ("research_questions", &[
-        ("person_id", Col::Text), ("question", Col::Text), ("status", Col::Text), ("answer", Col::Text), ("created_on", Col::Text), ("closed_on", Col::Text),
-    ]),
-    ("research_log", &[
-        ("person_id", Col::Text), ("question_id", Col::Text), ("searched_on", Col::Text), ("searched_where", Col::Text), ("outcome", Col::Text),
-        ("notes", Col::Text), ("source_id", Col::Text),
-    ]),
-    ("review_items", &[
-        ("person_id", Col::Text), ("kind", Col::Text), ("description", Col::Text), ("status", Col::Text), ("origin", Col::Text), ("notes", Col::Text),
-        ("created_on", Col::Text), ("resolved_on", Col::Text),
-    ]),
-    ("person_comments", &[
-        ("person_id", Col::Text), ("text", Col::Text), ("author", Col::Text), ("created_on", Col::Text), ("updated_on", Col::Text), ("origin", Col::Text),
-        ("external_id", Col::Text), ("external_status", Col::Text), ("external_version", Col::Int), ("remark", Col::Text),
-    ]),
-    ("photo_face_marks", &[
-        ("person_id", Col::Text), ("file_length", Col::Int), ("file_hash", Col::Text), ("file_name", Col::Text),
-        ("x", Col::Int), ("y", Col::Int), ("w", Col::Int), ("h", Col::Int),
-    ]),
-    ("face_embeddings", &[
-        ("person_id", Col::Text), ("model_name", Col::Text), ("dim", Col::Int), ("vector_b64", Col::Text), ("is_negative", Col::Int), ("confirmed", Col::Int),
-        ("quality", Col::Real), ("source_file", Col::Text), ("face_box", Col::Text), ("created_by", Col::Text),
-    ]),
-    ("scan_books", &[
-        ("folder_path", Col::Text), ("name", Col::Text), ("file_count", Col::Int), ("last_file_name", Col::Text), ("last_page", Col::Int), ("last_opened_at", Col::Text),
-    ]),
+    (
+        "research_questions",
+        &[
+            ("person_id", Col::Text),
+            ("question", Col::Text),
+            ("status", Col::Text),
+            ("answer", Col::Text),
+            ("created_on", Col::Text),
+            ("closed_on", Col::Text),
+        ],
+    ),
+    (
+        "research_log",
+        &[
+            ("person_id", Col::Text),
+            ("question_id", Col::Text),
+            ("searched_on", Col::Text),
+            ("searched_where", Col::Text),
+            ("outcome", Col::Text),
+            ("notes", Col::Text),
+            ("source_id", Col::Text),
+        ],
+    ),
+    (
+        "review_items",
+        &[
+            ("person_id", Col::Text),
+            ("kind", Col::Text),
+            ("description", Col::Text),
+            ("status", Col::Text),
+            ("origin", Col::Text),
+            ("notes", Col::Text),
+            ("created_on", Col::Text),
+            ("resolved_on", Col::Text),
+        ],
+    ),
+    (
+        "person_comments",
+        &[
+            ("person_id", Col::Text),
+            ("text", Col::Text),
+            ("author", Col::Text),
+            ("created_on", Col::Text),
+            ("updated_on", Col::Text),
+            ("origin", Col::Text),
+            ("external_id", Col::Text),
+            ("external_status", Col::Text),
+            ("external_version", Col::Int),
+            ("remark", Col::Text),
+        ],
+    ),
+    (
+        "photo_face_marks",
+        &[
+            ("person_id", Col::Text),
+            ("file_length", Col::Int),
+            ("file_hash", Col::Text),
+            ("file_name", Col::Text),
+            ("x", Col::Int),
+            ("y", Col::Int),
+            ("w", Col::Int),
+            ("h", Col::Int),
+        ],
+    ),
+    (
+        "face_embeddings",
+        &[
+            ("person_id", Col::Text),
+            ("model_name", Col::Text),
+            ("dim", Col::Int),
+            ("vector_b64", Col::Text),
+            ("is_negative", Col::Int),
+            ("confirmed", Col::Int),
+            ("quality", Col::Real),
+            ("source_file", Col::Text),
+            ("face_box", Col::Text),
+            ("created_by", Col::Text),
+        ],
+    ),
+    (
+        "scan_books",
+        &[
+            ("folder_path", Col::Text),
+            ("name", Col::Text),
+            ("file_count", Col::Int),
+            ("last_file_name", Col::Text),
+            ("last_page", Col::Int),
+            ("last_opened_at", Col::Text),
+        ],
+    ),
     ("scan_files", &[("book_id", Col::Text), ("file_name", Col::Text), ("sort_index", Col::Int), ("missing", Col::Int)]),
     ("scan_bookmarks", &[("book_id", Col::Text), ("file_name", Col::Text), ("page", Col::Int), ("kind", Col::Text), ("note", Col::Text)]),
-    ("media_files", &[
-        ("person_id", Col::Text), ("file_path", Col::Text), ("kind", Col::Text), ("description", Col::Text),
-        ("date", Col::Text), ("certificate_type", Col::Text), ("sha256", Col::Text), ("size", Col::Int),
-    ]),
+    (
+        "media_files",
+        &[
+            ("person_id", Col::Text),
+            ("file_path", Col::Text),
+            ("kind", Col::Text),
+            ("description", Col::Text),
+            ("date", Col::Text),
+            ("certificate_type", Col::Text),
+            ("sha256", Col::Text),
+            ("size", Col::Int),
+        ],
+    ),
 ];
 
 fn spec(table: &str) -> Result<&'static [(&'static str, Col)]> {
@@ -171,7 +313,9 @@ impl Db {
         let updates: Vec<String> = names.iter().skip(1).map(|n| format!("{n} = excluded.{n}")).collect();
         let sql = format!(
             "INSERT INTO {table} ({}) VALUES ({}) ON CONFLICT(id) DO UPDATE SET {}",
-            names.join(", "), placeholders.join(", "), updates.join(", ")
+            names.join(", "),
+            placeholders.join(", "),
+            updates.join(", ")
         );
         self.conn.execute(&sql, params_from_iter(values))?;
         Ok(())
@@ -214,10 +358,7 @@ impl Db {
                    (SELECT export_id FROM sync_export_log ORDER BY created_at DESC, export_id DESC LIMIT -1 OFFSET 5)",
                 [],
             )?;
-            db.conn.execute(
-                "DELETE FROM sync_export_log WHERE export_id NOT IN (SELECT DISTINCT export_id FROM sync_exports)",
-                [],
-            )?;
+            db.conn.execute("DELETE FROM sync_export_log WHERE export_id NOT IN (SELECT DISTINCT export_id FROM sync_exports)", [])?;
             Ok(())
         })?;
         Ok(id)
@@ -232,7 +373,8 @@ impl Db {
     /// Czyści dane synchronizacji (stan partnerów i zapamiętane eksporty). Używane na kopii bazy
     /// wkładanej do paczki: nowa baza po imporcie zaczyna bez cudzej historii wymiany.
     pub fn clear_sync_tables(&self) -> Result<()> {
-        self.conn.execute_batch("DELETE FROM sync_state; DELETE FROM sync_exports; DELETE FROM sync_export_log; DELETE FROM legacy_ids;")?;
+        self.conn
+            .execute_batch("DELETE FROM sync_state; DELETE FROM sync_exports; DELETE FROM sync_export_log; DELETE FROM legacy_ids;")?;
         Ok(())
     }
 
@@ -269,9 +411,7 @@ pub fn serde_json_snapshot(fields: &BTreeMap<String, Option<String>>) -> String 
         o.push('"');
         o
     };
-    let parts: Vec<String> = fields
-        .iter()
-        .map(|(k, v)| format!("{}:{}", esc(k), v.as_deref().map(esc).unwrap_or_else(|| "null".into())))
-        .collect();
+    let parts: Vec<String> =
+        fields.iter().map(|(k, v)| format!("{}:{}", esc(k), v.as_deref().map(esc).unwrap_or_else(|| "null".into()))).collect();
     format!("{{{}}}", parts.join(","))
 }

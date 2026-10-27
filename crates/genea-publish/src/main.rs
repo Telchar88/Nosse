@@ -120,35 +120,38 @@ struct Prepared {
 /// Wspólne kontrole wydania i lista plików paczki: wersja zgodna w Cargo.toml i obu tauri.conf.json, programy zbudowane
 /// PO ostatniej zmianie numeru wersji, modele na miejscu.
 fn prepare() -> Result<Prepared, (i32, String)> {
-        let e2 = |m: String| (2, m);
-        let root = std::env::current_dir().map_err(|e| e2(e.to_string()))?;
-        let ver = workspace_version(&root).ok_or_else(|| e2("Uruchom w katalogu projektu (brak wersji w Cargo.toml).".into()))?;
-        for c in ["crates/genea-app/tauri.conf.json", "crates/genea-photo-app/tauri.conf.json"] {
-            let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root.join(c)).map_err(|e| e2(format!("{c}: {e}")))?).map_err(|e| e2(format!("{c}: {e}")))?;
-            if v["version"].as_str() != Some(ver.as_str()) {
-                return Err(e2(format!("{c} ma wersję {}, a Cargo.toml {ver} — wyrównaj przed publikacją.", v["version"])));
-            }
+    let e2 = |m: String| (2, m);
+    let root = std::env::current_dir().map_err(|e| e2(e.to_string()))?;
+    let ver = workspace_version(&root).ok_or_else(|| e2("Uruchom w katalogu projektu (brak wersji w Cargo.toml).".into()))?;
+    for c in ["crates/genea-app/tauri.conf.json", "crates/genea-photo-app/tauri.conf.json"] {
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root.join(c)).map_err(|e| e2(format!("{c}: {e}")))?)
+            .map_err(|e| e2(format!("{c}: {e}")))?;
+        if v["version"].as_str() != Some(ver.as_str()) {
+            return Err(e2(format!("{c} ma wersję {}, a Cargo.toml {ver} — wyrównaj przed publikacją.", v["version"])));
         }
-        // programy muszą być zbudowane PO ostatniej zmianie numeru wersji
-        let stamp = std::fs::metadata(root.join("Cargo.toml")).and_then(|m| m.modified()).map_err(|e| e2(e.to_string()))?;
-        let exe = |n: &str| root.join("target").join("release").join(format!("{n}{}", std::env::consts::EXE_SUFFIX));
-        let mut files: Vec<(String, PathBuf)> = Vec::new();
-        for n in ["genea-app", "genea-photo-app", "genea-launcher"] {
-            let p = exe(n);
-            let m = std::fs::metadata(&p).and_then(|m| m.modified()).map_err(|_| e2(format!("Brak {} — najpierw: cargo build --release -p genea-app -p genea-photo-app -p genea-launcher", p.display())))?;
-            if m < stamp {
-                return Err(e2(format!("{} jest starszy niż ostatnia zmiana Cargo.toml — przebuduj (cargo build --release …).", p.display())));
-            }
-            files.push((p.file_name().unwrap().to_string_lossy().to_string(), p));
+    }
+    // programy muszą być zbudowane PO ostatniej zmianie numeru wersji
+    let stamp = std::fs::metadata(root.join("Cargo.toml")).and_then(|m| m.modified()).map_err(|e| e2(e.to_string()))?;
+    let exe = |n: &str| root.join("target").join("release").join(format!("{n}{}", std::env::consts::EXE_SUFFIX));
+    let mut files: Vec<(String, PathBuf)> = Vec::new();
+    for n in ["genea-app", "genea-photo-app", "genea-launcher"] {
+        let p = exe(n);
+        let m = std::fs::metadata(&p).and_then(|m| m.modified()).map_err(|_| {
+            e2(format!("Brak {} — najpierw: cargo build --release -p genea-app -p genea-photo-app -p genea-launcher", p.display()))
+        })?;
+        if m < stamp {
+            return Err(e2(format!("{} jest starszy niż ostatnia zmiana Cargo.toml — przebuduj (cargo build --release …).", p.display())));
         }
-        for m in MODELS {
-            let p = root.join("models").join(m);
-            if !p.is_file() {
-                return Err(e2(format!("Brak modelu {}", p.display())));
-            }
-            files.push((format!("models/{m}"), p));
+        files.push((p.file_name().unwrap().to_string_lossy().to_string(), p));
+    }
+    for m in MODELS {
+        let p = root.join("models").join(m);
+        if !p.is_file() {
+            return Err(e2(format!("Brak modelu {}", p.display())));
         }
-        Ok(Prepared { root, ver, files })
+        files.push((format!("models/{m}"), p));
+    }
+    Ok(Prepared { root, ver, files })
 }
 
 fn installer() -> i32 {
@@ -170,12 +173,21 @@ fn installer() -> i32 {
             return Err(e2(format!("Brak kompilatora Inno Setup: {}", iscc.display())));
         }
         println!("Kompilacja instalatora (Inno Setup)…");
-        let st = std::process::Command::new(&iscc).arg("/Q").arg(format!("/DAppVer={ver}")).arg(root.join("installer").join("Genea.iss")).status().map_err(|e| e2(e.to_string()))?;
+        let st = std::process::Command::new(&iscc)
+            .arg("/Q")
+            .arg(format!("/DAppVer={ver}"))
+            .arg(root.join("installer").join("Genea.iss"))
+            .status()
+            .map_err(|e| e2(e.to_string()))?;
         if !st.success() {
             return Err(e2("Kompilacja instalatora nie powiodła się.".into()));
         }
         let out = root.join("dystrybucja").join(format!("Instalator_Genea_{ver}.exe"));
-        println!("Gotowe: {} ({:.1} MB). Uruchamia go właściciel — ja instalatora nie uruchamiam.", out.display(), std::fs::metadata(&out).map(|m| m.len()).unwrap_or(0) as f64 / 1048576.0);
+        println!(
+            "Gotowe: {} ({:.1} MB). Uruchamia go właściciel — ja instalatora nie uruchamiam.",
+            out.display(),
+            std::fs::metadata(&out).map(|m| m.len()).unwrap_or(0) as f64 / 1048576.0
+        );
         Ok(())
     })())
 }
@@ -225,7 +237,11 @@ fn release(key: Option<String>) -> i32 {
             names.push(format!("\"{}\"", e.path().display()));
         }
         println!("\nWgranie (treść PUBLICZNA — uruchamia właściciel):");
-        println!("  gh release create {tag} {} --repo {REPO} --title \"Genea {ver}\" --notes-file \"{}\" --latest", names.join(" "), notes_path.display());
+        println!(
+            "  gh release create {tag} {} --repo {REPO} --title \"Genea {ver}\" --notes-file \"{}\" --latest",
+            names.join(" "),
+            notes_path.display()
+        );
         Ok(())
     })())
 }
@@ -265,8 +281,12 @@ fn sign_package(key: &signing::SigningKey, zip: &Path, version: &str, notes: &st
     m.validate().map_err(|e| (2, e))?;
     let json = serde_json::to_vec_pretty(&m).map_err(|e| (2, e.to_string()))?;
     let sig = signing::sign(key, &json);
-    let id = verify(&json, &sig, &embedded_keys()).ok_or((3, "Ten klucz NIE jest wbudowany w program — programy odrzuciłyby to wydanie. Nic nie zapisano.".to_string()))?;
-    std::fs::create_dir_all(out_dir).and_then(|_| std::fs::write(out_dir.join("genea.json"), &json)).and_then(|_| std::fs::write(out_dir.join("genea.json.sig"), &sig)).map_err(|e| (2, format!("Zapis do {}: {e}", out_dir.display())))?;
+    let id = verify(&json, &sig, &embedded_keys())
+        .ok_or((3, "Ten klucz NIE jest wbudowany w program — programy odrzuciłyby to wydanie. Nic nie zapisano.".to_string()))?;
+    std::fs::create_dir_all(out_dir)
+        .and_then(|_| std::fs::write(out_dir.join("genea.json"), &json))
+        .and_then(|_| std::fs::write(out_dir.join("genea.json.sig"), &sig))
+        .map_err(|e| (2, format!("Zapis do {}: {e}", out_dir.display())))?;
     println!("Podpisano: {PRODUCT} {version} kluczem „{id}” (SHA-256 {}…, {size} B)", &sha[..16]);
     Ok(())
 }

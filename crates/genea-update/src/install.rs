@@ -28,7 +28,10 @@ pub fn download(m: &Manifest, dest: &Path, cancel: &AtomicBool, mut progress: im
     }
     let part = dest.with_extension("part");
     let result = (|| -> Result<(), String> {
-        let agent = ureq::AgentBuilder::new().timeout_connect(std::time::Duration::from_secs(30)).timeout_read(std::time::Duration::from_secs(90)).build();
+        let agent = ureq::AgentBuilder::new()
+            .timeout_connect(std::time::Duration::from_secs(30))
+            .timeout_read(std::time::Duration::from_secs(90))
+            .build();
         let resp = agent.get(&m.paczka).call().map_err(|e| format!("Nie udało się pobrać paczki: {e}"))?;
         if !url_allowed(resp.get_url()) {
             return Err("Przekierowanie na niedozwolony adres — przerwano.".into());
@@ -101,7 +104,8 @@ pub fn stage(layout: &Layout, m: &Manifest, zip_path: &Path) -> Result<PathBuf, 
     let _ = std::fs::remove_dir_all(&tmp);
     let res = (|| -> Result<(), String> {
         extract(zip_path, &tmp)?;
-        let v = std::fs::read_to_string(tmp.join(VERSION_FILE)).map_err(|_| "Paczka nie zawiera pliku z numerem wersji — odrzucona.".to_string())?;
+        let v = std::fs::read_to_string(tmp.join(VERSION_FILE))
+            .map_err(|_| "Paczka nie zawiera pliku z numerem wersji — odrzucona.".to_string())?;
         if v.trim() != m.wersja {
             return Err(format!("Paczka zawiera wersję {} zamiast {} — odrzucona.", v.trim(), m.wersja));
         }
@@ -132,7 +136,9 @@ pub fn extract(zip_path: &Path, dest: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
     for i in 0..z.len() {
         let mut e = z.by_index(i).map_err(|e| e.to_string())?;
-        let rel = e.enclosed_name().ok_or_else(|| format!("Niebezpieczna ścieżka w paczce: {}", e.name()))?;
+        let rel = e
+            .enclosed_name()
+            .ok_or_else(|| format!("Niebezpieczna ścieżka w paczce: {}", e.name().map(|n| n.into_owned()).unwrap_or_default()))?;
         let out = dest.join(rel);
         if e.is_dir() {
             std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
@@ -222,7 +228,16 @@ mod tests {
     }
 
     fn manifest(v: &str) -> Manifest {
-        Manifest { format: 2, program: "Genea".into(), wersja: v.into(), paczka: "https://x/p.zip".into(), rozmiar: 1, sha256: "0".repeat(64), zmiany: String::new(), data: String::new() }
+        Manifest {
+            format: 2,
+            program: "Genea".into(),
+            wersja: v.into(),
+            paczka: "https://x/p.zip".into(),
+            rozmiar: 1,
+            sha256: "0".repeat(64),
+            zmiany: String::new(),
+            data: String::new(),
+        }
     }
 
     fn installed(root: &Path, v: &str) {
@@ -240,7 +255,10 @@ mod tests {
         installed(d.path(), "2.0.1");
         InstallState { current: "2.0.1".into(), ..Default::default() }.save(d.path()).unwrap();
         let zip = d.path().join("p.zip");
-        make_zip(&zip, &[("wersja.txt", b"2.0.2\n"), (Program::Genea.exe(), b"nowa"), (Program::Foto.exe(), b"nowa"), ("models/yunet.onnx", b"m")]);
+        make_zip(
+            &zip,
+            &[("wersja.txt", b"2.0.2\n"), (Program::Genea.exe(), b"nowa"), (Program::Foto.exe(), b"nowa"), ("models/yunet.onnx", b"m")],
+        );
         stage(&layout, &manifest("2.0.2"), &zip).unwrap();
         assert_eq!(std::fs::read(layout.exe_of("2.0.2", Program::Genea)).unwrap(), b"nowa");
         assert!(layout.version_dir("2.0.2").join("models/yunet.onnx").is_file());
@@ -277,7 +295,16 @@ mod tests {
             installed(d.path(), v);
         }
         std::fs::create_dir_all(layout.versions().join("2.0.5.tmp")).unwrap();
-        InstallState { current: "2.0.3".into(), previous: "2.0.2".into(), pending: "2.0.4".into(), confirmed: false, attempts: 1, rejected: vec![] }.save(d.path()).unwrap();
+        InstallState {
+            current: "2.0.3".into(),
+            previous: "2.0.2".into(),
+            pending: "2.0.4".into(),
+            confirmed: false,
+            attempts: 1,
+            rejected: vec![],
+        }
+        .save(d.path())
+        .unwrap();
         confirm_startup(&layout, "2.0.3").unwrap();
         let s = layout.state();
         assert!(s.confirmed && s.attempts == 0);
@@ -305,7 +332,8 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let f = d.path().join("a");
         std::fs::write(&f, b"abc").unwrap();
-        let m = Manifest { rozmiar: 3, sha256: "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD".into(), ..manifest("2.0.2") };
+        let m =
+            Manifest { rozmiar: 3, sha256: "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD".into(), ..manifest("2.0.2") };
         assert!(file_matches(&f, &m));
         assert!(!file_matches(&f, &Manifest { rozmiar: 4, ..m.clone() }));
     }

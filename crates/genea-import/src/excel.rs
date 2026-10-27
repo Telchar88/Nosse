@@ -32,7 +32,14 @@ fn header_key(h: &str) -> String {
         .to_lowercase()
         .chars()
         .map(|c| match c {
-            'ą' => 'a', 'ć' => 'c', 'ę' => 'e', 'ł' => 'l', 'ń' => 'n', 'ó' => 'o', 'ś' => 's', 'ź' | 'ż' => 'z',
+            'ą' => 'a',
+            'ć' => 'c',
+            'ę' => 'e',
+            'ł' => 'l',
+            'ń' => 'n',
+            'ó' => 'o',
+            'ś' => 's',
+            'ź' | 'ż' => 'z',
             c => c,
         })
         .filter(|c| c.is_ascii_alphanumeric())
@@ -72,10 +79,8 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-const MONTHS_PL: [&str; 12] = [
-    "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października",
-    "listopada", "grudnia",
-];
+const MONTHS_PL: [&str; 12] =
+    ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
 
 fn polish_date(y: i64, m: u32, d: u32) -> String {
     format!("{d} {} {y}", MONTHS_PL[(m - 1) as usize])
@@ -88,7 +93,11 @@ pub(crate) fn cell_text(c: &Data) -> String {
         Data::String(s) => s.trim().to_string(),
         Data::Int(i) => i.to_string(),
         Data::Float(f) => {
-            if f.fract() == 0.0 { format!("{}", *f as i64) } else { f.to_string() }
+            if f.fract() == 0.0 {
+                format!("{}", *f as i64)
+            } else {
+                f.to_string()
+            }
         }
         Data::Bool(b) => if *b { "tak" } else { "nie" }.to_string(),
         Data::DateTime(dt) => {
@@ -103,7 +112,11 @@ pub(crate) fn cell_text(c: &Data) -> String {
         Data::DateTimeIso(s) => {
             let day = s.split('T').next().unwrap_or("");
             let p: Vec<&str> = day.split('-').collect();
-            match (p.first().and_then(|v| v.parse::<i64>().ok()), p.get(1).and_then(|v| v.parse::<u32>().ok()), p.get(2).and_then(|v| v.parse::<u32>().ok())) {
+            match (
+                p.first().and_then(|v| v.parse::<i64>().ok()),
+                p.get(1).and_then(|v| v.parse::<u32>().ok()),
+                p.get(2).and_then(|v| v.parse::<u32>().ok()),
+            ) {
                 (Some(y), Some(m), Some(d)) if (1..=12).contains(&m) => polish_date(y, m, d),
                 _ => s.clone(),
             }
@@ -124,17 +137,17 @@ fn parse_gender(s: &str) -> Option<bool> {
 pub fn read_xlsx(path: &Path) -> Result<ImportSource, ImportError> {
     let mut wb = open_workbook_auto(path).map_err(|e| ImportError::Invalid(format!("Nie można otworzyć pliku Excel: {e}")))?;
     let names = wb.sheet_names();
-    let sheet = names.iter().find(|n| n.eq_ignore_ascii_case("Osoby")).or(names.first()).cloned()
+    let sheet = names
+        .iter()
+        .find(|n| n.eq_ignore_ascii_case("Osoby"))
+        .or(names.first())
+        .cloned()
         .ok_or_else(|| ImportError::Invalid("Plik nie ma żadnego arkusza.".into()))?;
     let range = wb.worksheet_range(&sheet).map_err(|e| ImportError::Invalid(format!("Nie można odczytać arkusza „{sheet}”: {e}")))?;
 
     let mut rows = range.rows();
-    let header: Vec<String> = rows
-        .next()
-        .ok_or_else(|| ImportError::Invalid("Arkusz jest pusty.".into()))?
-        .iter()
-        .map(|c| header_key(&cell_text(c)))
-        .collect();
+    let header: Vec<String> =
+        rows.next().ok_or_else(|| ImportError::Invalid("Arkusz jest pusty.".into()))?.iter().map(|c| header_key(&cell_text(c))).collect();
     if !header.iter().any(|k| k == "last" || k == "first") {
         return Err(ImportError::Invalid(
             "Nie znaleziono kolumn „Nazwisko” ani „Imię” w pierwszym wierszu. Użyj szablonu z programu.".into(),

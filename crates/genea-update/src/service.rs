@@ -41,7 +41,11 @@ impl UpdateSettings {
         std::fs::write(dir.join(Self::FILE), serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
     }
     pub fn url(&self) -> &str {
-        if self.manifest_url.trim().is_empty() { DEFAULT_MANIFEST_URL } else { self.manifest_url.trim() }
+        if self.manifest_url.trim().is_empty() {
+            DEFAULT_MANIFEST_URL
+        } else {
+            self.manifest_url.trim()
+        }
     }
     /// Czy przy starcie pora sprawdzić (`today` = rrrr-MM-dd).
     pub fn due(&self, today: &str) -> bool {

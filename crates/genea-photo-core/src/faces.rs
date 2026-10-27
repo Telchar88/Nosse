@@ -74,7 +74,8 @@ fn load(path: &Path, shape: [usize; 4]) -> Result<Loaded, String> {
         .and_then(|m| m.with_input_fact(0, f32::fact(shape).into()))
         .and_then(|m| m.into_optimized())
         .map_err(|e| format!("Nie można wczytać modelu {}: {e}", path.display()))?;
-    let outputs = model.output_outlets().map_err(|e| e.to_string())?.iter().map(|o| model.outlet_label(*o).unwrap_or("").to_string()).collect();
+    let outputs =
+        model.output_outlets().map_err(|e| e.to_string())?.iter().map(|o| model.outlet_label(*o).unwrap_or("").to_string()).collect();
     let plan = model.into_runnable().map_err(|e| e.to_string())?;
     Ok(Loaded { plan, outputs })
 }
@@ -92,7 +93,8 @@ fn to_tensor(img: &Img) -> Tensor {
 
 // ---------- wykrywanie ----------
 
-static YUNET: OnceLock<Mutex<HashMap<(usize, usize), std::sync::Arc<Loaded>>>> = OnceLock::new();
+type DetectorCache = Mutex<HashMap<(usize, usize), std::sync::Arc<Loaded>>>;
+static YUNET: OnceLock<DetectorCache> = OnceLock::new();
 
 fn yunet_for(w: usize, h: usize) -> Result<std::sync::Arc<Loaded>, String> {
     let cache = YUNET.get_or_init(|| Mutex::new(HashMap::new()));
@@ -120,12 +122,23 @@ pub fn detect(img: &Img, long_side: usize, threshold: f32, nms: f32) -> Result<V
     let small = img.resized(w, h);
     let model = yunet_for(w, h)?;
     let out = run(&model, to_tensor(&small))?;
-    let get = |name: &str| out.iter().find(|(n, _)| n == name).map(|(_, t)| t.to_plain_array_view::<f32>().map(|a| a.iter().copied().collect::<Vec<f32>>()));
+    let get = |name: &str| {
+        out.iter().find(|(n, _)| n == name).map(|(_, t)| t.to_plain_array_view::<f32>().map(|a| a.iter().copied().collect::<Vec<f32>>()))
+    };
     let (sx, sy) = (img.w as f32 / w as f32, img.h as f32 / h as f32);
     let mut cands: Vec<Face> = Vec::new();
     for s in [8usize, 16, 32] {
-        let (Some(cls), Some(obj), Some(bbox), Some(kps)) = (get(&format!("cls_{s}")), get(&format!("obj_{s}")), get(&format!("bbox_{s}")), get(&format!("kps_{s}"))) else { continue };
-        let (cls, obj, bbox, kps) = (cls.map_err(|e| e.to_string())?, obj.map_err(|e| e.to_string())?, bbox.map_err(|e| e.to_string())?, kps.map_err(|e| e.to_string())?);
+        let (Some(cls), Some(obj), Some(bbox), Some(kps)) =
+            (get(&format!("cls_{s}")), get(&format!("obj_{s}")), get(&format!("bbox_{s}")), get(&format!("kps_{s}")))
+        else {
+            continue;
+        };
+        let (cls, obj, bbox, kps) = (
+            cls.map_err(|e| e.to_string())?,
+            obj.map_err(|e| e.to_string())?,
+            bbox.map_err(|e| e.to_string())?,
+            kps.map_err(|e| e.to_string())?,
+        );
         let (cols, rows) = (w / s, h / s);
         for i in 0..rows * cols {
             let conf = (cls[i].clamp(0.0, 1.0) * obj[i].clamp(0.0, 1.0)).sqrt();
@@ -159,7 +172,11 @@ fn iou(a: &Face, b: &Face) -> f32 {
     let (x2, y2) = ((a.x + a.w).min(b.x + b.w), (a.y + a.h).min(b.y + b.h));
     let inter = (x2 - x1).max(0) * (y2 - y1).max(0);
     let union = a.w * a.h + b.w * b.h - inter;
-    if union <= 0 { 0.0 } else { inter as f32 / union as f32 }
+    if union <= 0 {
+        0.0
+    } else {
+        inter as f32 / union as f32
+    }
 }
 
 fn nms_filter(mut v: Vec<Face>, thr: f32, w: i32, h: i32) -> Vec<Face> {
@@ -210,7 +227,7 @@ fn similarity(src: &[(f64, f64); 5]) -> Option<[f64; 6]> {
         return None;
     }
     let (c, s) = (a / d, b / d); // c = s·cosθ, s = s·sinθ
-    // dst = [c -s; s c]·(src - m) + t
+                                 // dst = [c -s; s c]·(src - m) + t
     Some([c, -s, tx - (c * mx - s * my), s, c, ty - (s * mx + c * my)])
 }
 
@@ -247,11 +264,18 @@ fn bilinear(img: &Img, x: f64, y: f64) -> [u8; 3] {
     let (ax, ay) = (x - x0, y - y0);
     let g = |xx: f64, yy: f64, c: usize| -> f64 {
         let (xi, yi) = (xx as i64, yy as i64);
-        if xi < 0 || yi < 0 || xi >= img.w as i64 || yi >= img.h as i64 { 0.0 } else { img.data[(yi as usize * img.w + xi as usize) * 3 + c] as f64 }
+        if xi < 0 || yi < 0 || xi >= img.w as i64 || yi >= img.h as i64 {
+            0.0
+        } else {
+            img.data[(yi as usize * img.w + xi as usize) * 3 + c] as f64
+        }
     };
     let mut o = [0u8; 3];
     for (c, o) in o.iter_mut().enumerate() {
-        let v = g(x0, y0, c) * (1.0 - ax) * (1.0 - ay) + g(x0 + 1.0, y0, c) * ax * (1.0 - ay) + g(x0, y0 + 1.0, c) * (1.0 - ax) * ay + g(x0 + 1.0, y0 + 1.0, c) * ax * ay;
+        let v = g(x0, y0, c) * (1.0 - ax) * (1.0 - ay)
+            + g(x0 + 1.0, y0, c) * ax * (1.0 - ay)
+            + g(x0, y0 + 1.0, c) * (1.0 - ax) * ay
+            + g(x0 + 1.0, y0 + 1.0, c) * ax * ay;
         *o = v.round().clamp(0.0, 255.0) as u8;
     }
     o
@@ -291,14 +315,22 @@ pub fn similarity_of(a: &[f32], b: &[f32]) -> f32 {
 }
 
 pub fn describe_similarity(sim: f32) -> &'static str {
-    if sim >= 0.80 { "bardzo podobna" } else if sim >= SURE_THRESHOLD { "podobna" } else if sim >= SUGGEST_THRESHOLD { "możliwe" } else { "słabe" }
+    if sim >= 0.80 {
+        "bardzo podobna"
+    } else if sim >= SURE_THRESHOLD {
+        "podobna"
+    } else if sim >= SUGGEST_THRESHOLD {
+        "możliwe"
+    } else {
+        "słabe"
+    }
 }
 
 pub fn to_bytes(v: &[f32]) -> Vec<u8> {
     v.iter().flat_map(|x| x.to_le_bytes()).collect()
 }
 pub fn from_bytes(b: &[u8]) -> Vec<f32> {
-    b.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect()
+    b.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect()
 }
 
 #[cfg(test)]

@@ -10,7 +10,9 @@ fn main() {
     let tree = db.create_tree("Próba").unwrap();
     let all: Vec<usize> = (0..src.persons.len()).collect();
     let t = std::time::Instant::now();
-    let r = db.with_transaction(|db| genea_import::commit(db, &tmp, &tree, &src, &all).map_err(|e| genea_db::DbError::Invalid(e.to_string()))).unwrap();
+    let r = db
+        .with_transaction(|db| genea_import::commit(db, &tmp, &tree, &src, &all).map_err(|e| genea_db::DbError::Invalid(e.to_string())))
+        .unwrap();
     println!("Zapis: {:?}", t.elapsed());
     println!("Dodano osób: {}, pominięto: {}", r.added, r.skipped_existing);
     println!("Małżeństwa: {}, rodzic–dziecko: {}", r.spouse_links, r.child_links);

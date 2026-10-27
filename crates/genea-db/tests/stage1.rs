@@ -1,3 +1,6 @@
+// Testy budują dane krok po kroku (Default + przypisania) - czytelniej niż długi literał ze struct update.
+#![allow(clippy::field_reassign_with_default)]
+
 use genea_core::{Person, RelationKind};
 use genea_db::{Db, SCHEMA_VERSION};
 
@@ -117,11 +120,24 @@ fn miejsca_zamieszkania_crud() {
     let db = Db::open_in_memory().unwrap();
     let p = person(&db, "Jan", "K");
     let mut r = Residence {
-        id: uuid::Uuid::now_v7(), person_id: p.id, street: "Długa".into(), house_number: "12a".into(),
-        flat_number: "3".into(), city: "Kraków".into(), region: "małopolskie".into(), country: "Polska".into(),
-        latitude: Some(50.06), longitude: Some(19.94), date_from: "ok. 1920".into(), date_to: String::new(),
+        id: uuid::Uuid::now_v7(),
+        person_id: p.id,
+        street: "Długa".into(),
+        house_number: "12a".into(),
+        flat_number: "3".into(),
+        city: "Kraków".into(),
+        region: "małopolskie".into(),
+        country: "Polska".into(),
+        latitude: Some(50.06),
+        longitude: Some(19.94),
+        date_from: "ok. 1920".into(),
+        date_to: String::new(),
         reason: "Work".into(),
-        year_from: Some(1920), year_to: None, reason_details: "do fabryki".into(), notes: "n".into(), source_id: Some(uuid::Uuid::now_v7()),
+        year_from: Some(1920),
+        year_to: None,
+        reason_details: "do fabryki".into(),
+        notes: "n".into(),
+        source_id: Some(uuid::Uuid::now_v7()),
     };
     db.save_residence(&r).unwrap();
     assert_eq!(db.list_residences(p.id).unwrap(), vec![r.clone()]);
@@ -139,8 +155,15 @@ fn pliki_osoby_edycja_i_usuwanie() {
     let db = Db::open_in_memory().unwrap();
     let p = person(&db, "Jan", "K");
     let m = MediaFile {
-        id: uuid::Uuid::now_v7(), person_id: p.id, file_path: "D/K/K_Jan/dokumenty/a.pdf".into(), kind: "Document".into(),
-        description: String::new(), date: String::new(), certificate_type: "None".into(), sha256: "ab".into(), size: 2,
+        id: uuid::Uuid::now_v7(),
+        person_id: p.id,
+        file_path: "D/K/K_Jan/dokumenty/a.pdf".into(),
+        kind: "Document".into(),
+        description: String::new(),
+        date: String::new(),
+        certificate_type: "None".into(),
+        sha256: "ab".into(),
+        size: 2,
     };
     db.add_media_file(&m).unwrap();
     db.update_media_meta(m.id, "Document", "Akt chrztu", "1900", "BirthCertificate").unwrap();
@@ -159,8 +182,15 @@ fn licznik_aktow_liczy_unikatowe_pliki_w_drzewie() {
     db.add_person_to_tree(t.id, a.id, "").unwrap();
     db.add_person_to_tree(t.id, b.id, "").unwrap();
     let mk = |pid, path: &str, cert: &str| MediaFile {
-        id: uuid::Uuid::now_v7(), person_id: pid, file_path: path.into(), kind: "Document".into(),
-        description: String::new(), date: String::new(), certificate_type: cert.into(), sha256: "x".into(), size: 1,
+        id: uuid::Uuid::now_v7(),
+        person_id: pid,
+        file_path: path.into(),
+        kind: "Document".into(),
+        description: String::new(),
+        date: String::new(),
+        certificate_type: cert.into(),
+        sha256: "x".into(),
+        size: 1,
     };
     // ten sam akt u dwóch osób = 1; zwykły dokument się nie liczy; akt osoby spoza drzewa się nie liczy
     db.add_media_file(&mk(a.id, "T/K/K_Jan/dokumenty/Akt.jpg", "BirthCertificate")).unwrap();
@@ -278,12 +308,30 @@ fn fakty_zdarzenia_uczestnicy_zrodla() {
     let jan = person(&db, "Jan", "Kowalski");
     let chrzestny = person(&db, "Piotr", "Nowak");
     // źródło
-    let src = SourceRecord { id: uuid::Uuid::now_v7(), name: "Akt chrztu 1890".into(), kind: "Document".into(), file_path: String::new(), url: String::new(),
-        notes: String::new(), person_id: Some(jan.id), repository: "AD Kraków".into(), reference: "sygn. 12".into(), accessed_at: "2026".into() };
+    let src = SourceRecord {
+        id: uuid::Uuid::now_v7(),
+        name: "Akt chrztu 1890".into(),
+        kind: "Document".into(),
+        file_path: String::new(),
+        url: String::new(),
+        notes: String::new(),
+        person_id: Some(jan.id),
+        repository: "AD Kraków".into(),
+        reference: "sygn. 12".into(),
+        accessed_at: "2026".into(),
+    };
     db.save_source(&src).unwrap();
     assert!(db.save_source(&SourceRecord { name: " ".into(), ..src.clone() }).is_err());
     // zdarzenie z uczestnikami: osoba z bazy + samo imię + pusty wiersz (pominięty)
-    let ev = EventRecord { id: uuid::Uuid::now_v7(), person_id: jan.id, kind: "Baptism".into(), date: "1890".into(), place: "Lipnica".into(), notes: "n".into(), source_id: Some(src.id) };
+    let ev = EventRecord {
+        id: uuid::Uuid::now_v7(),
+        person_id: jan.id,
+        kind: "Baptism".into(),
+        date: "1890".into(),
+        place: "Lipnica".into(),
+        notes: "n".into(),
+        source_id: Some(src.id),
+    };
     let parts = vec![
         ParticipantRecord { id: None, role: "Godfather".into(), person_id: Some(chrzestny.id), name: String::new(), notes: String::new() },
         ParticipantRecord { id: None, role: "Godmother".into(), person_id: None, name: "Maria Zięba".into(), notes: String::new() },
@@ -303,12 +351,20 @@ fn fakty_zdarzenia_uczestnicy_zrodla() {
     let f = &db.person_facts(jan.id).unwrap().facts[0];
     assert_eq!((f.place.as_str(), f.participants.len()), ("Kraków", 1));
     // zgon: znacznik ze źródłem tylko z pochówku, gdy nie ma zgonu
-    let burial = EventRecord { id: uuid::Uuid::now_v7(), person_id: jan.id, kind: "Burial".into(), date: String::new(), place: String::new(), notes: String::new(), source_id: Some(src.id) };
+    let burial = EventRecord {
+        id: uuid::Uuid::now_v7(),
+        person_id: jan.id,
+        kind: "Burial".into(),
+        date: String::new(),
+        place: String::new(),
+        notes: String::new(),
+        source_id: Some(src.id),
+    };
     db.save_event(&burial, &[]).unwrap();
     assert_eq!(db.person_facts(jan.id).unwrap().death_badge, "source");
     db.save_event(&EventRecord { id: uuid::Uuid::now_v7(), kind: "Death".into(), source_id: None, ..burial.clone() }, &[]).unwrap();
     assert_eq!(db.person_facts(jan.id).unwrap().death_badge, ""); // jest zgon bez źródła, pochówek się nie liczy
-    // lista źródeł: licznik użyć i autor
+                                                                  // lista źródeł: licznik użyć i autor
     let list = db.list_sources().unwrap();
     assert_eq!((list[0].uses, list[0].person_name.as_str()), (2, "Kowalski Jan"));
     // usunięcie źródła odłącza je od faktów
@@ -325,12 +381,28 @@ fn malzenstwo_zrodlo_i_swiadkowie() {
     use genea_core::facts::*;
     let db = Db::open_in_memory().unwrap();
     let t = db.create_tree("T").unwrap();
-    let (a, b, w) = (named(&db, "Jan", "K", genea_core::Gender::Male, None), named(&db, "Anna", "N", genea_core::Gender::Female, None), person(&db, "Wit", "W"));
-    for p in [&a, &b, &w] { db.add_person_to_tree(t.id, p.id, "").unwrap(); }
+    let (a, b, w) = (
+        named(&db, "Jan", "K", genea_core::Gender::Male, None),
+        named(&db, "Anna", "N", genea_core::Gender::Female, None),
+        person(&db, "Wit", "W"),
+    );
+    for p in [&a, &b, &w] {
+        db.add_person_to_tree(t.id, p.id, "").unwrap();
+    }
     db.link_relative(a.id, b.id, genea_core::Relation::Wife, None).unwrap();
     let rel = db.family_of(a.id).unwrap().into_iter().find(|m| m.role == "spouse").unwrap().relationship_id;
-    let src = SourceRecord { id: uuid::Uuid::now_v7(), name: "Akt ślubu".into(), kind: "Document".into(), file_path: String::new(), url: String::new(), notes: String::new(),
-        person_id: None, repository: String::new(), reference: String::new(), accessed_at: String::new() };
+    let src = SourceRecord {
+        id: uuid::Uuid::now_v7(),
+        name: "Akt ślubu".into(),
+        kind: "Document".into(),
+        file_path: String::new(),
+        url: String::new(),
+        notes: String::new(),
+        person_id: None,
+        repository: String::new(),
+        reference: String::new(),
+        accessed_at: String::new(),
+    };
     db.save_source(&src).unwrap();
     let wit = ParticipantRecord { id: None, role: "Witness".into(), person_id: Some(w.id), name: String::new(), notes: String::new() };
     db.save_marriage(rel, "1915", "Lipnica", "u", Some(src.id), &[wit]).unwrap();
@@ -349,7 +421,9 @@ fn imiona_rodzicow_do_kolumn_listy() {
     let matka = named(&db, "Maria", "K", genea_core::Gender::Female, None);
     let dziecko = named(&db, "Jan", "K", genea_core::Gender::Male, None);
     let sierota = named(&db, "Ewa", "K", genea_core::Gender::Female, None);
-    for p in [&ojciec, &matka, &dziecko, &sierota] { db.add_person_to_tree(t.id, p.id, "").unwrap(); }
+    for p in [&ojciec, &matka, &dziecko, &sierota] {
+        db.add_person_to_tree(t.id, p.id, "").unwrap();
+    }
     db.link_relative(dziecko.id, ojciec.id, genea_core::Relation::Father, None).unwrap();
     db.link_relative(dziecko.id, matka.id, genea_core::Relation::Mother, None).unwrap();
     let names = db.parent_names(t.id).unwrap();
@@ -364,7 +438,10 @@ fn kontrola_danych_wykrywa_sprzecznosci_i_nie_robi_falszywych_alarmow() {
     let t = db.create_tree("T").unwrap();
     let mk = |first: &str, g: Gender, birth: &str, death: &str| {
         let mut p = genea_core::Person::new(first, "K");
-        p.gender = g; p.birth_date = birth.into(); p.death_date = death.into(); p.birth_year = genea_core::extract_year(birth);
+        p.gender = g;
+        p.birth_date = birth.into();
+        p.death_date = death.into();
+        p.birth_year = genea_core::extract_year(birth);
         db.insert_person(&p).unwrap();
         db.add_person_to_tree(t.id, p.id, "").unwrap();
         p
@@ -372,10 +449,10 @@ fn kontrola_danych_wykrywa_sprzecznosci_i_nie_robi_falszywych_alarmow() {
     let ojciec = mk("Ojciec", Gender::Male, "1900", "1940");
     let matka = mk("Matka", Gender::Female, "ok. 1905", "");
     let ok_dziecko = mk("Dobre", Gender::Male, "1930", "");
-    let starsze = mk("Starsze", Gender::Male, "1890", "");              // starsze od ojca
-    let po_smierci = mk("Pozne", Gender::Female, "1945", "");           // matka żyje, ojciec zmarł 1940 (+1 luzu → 1941)
-    let _umarl_przed = mk("Wczesny", Gender::Male, "1950", "1940");      // zgon przed urodzeniem
-    let _stary = mk("Stary", Gender::Male, "1800", "1930");              // 130 lat
+    let starsze = mk("Starsze", Gender::Male, "1890", ""); // starsze od ojca
+    let po_smierci = mk("Pozne", Gender::Female, "1945", ""); // matka żyje, ojciec zmarł 1940 (+1 luzu → 1941)
+    let _umarl_przed = mk("Wczesny", Gender::Male, "1950", "1940"); // zgon przed urodzeniem
+    let _stary = mk("Stary", Gender::Male, "1800", "1930"); // 130 lat
     for c in [&ok_dziecko, &starsze, &po_smierci] {
         db.link_relative(c.id, ojciec.id, Relation::Father, None).unwrap();
     }
@@ -385,8 +462,10 @@ fn kontrola_danych_wykrywa_sprzecznosci_i_nie_robi_falszywych_alarmow() {
     let rel = db.family_of(ojciec.id).unwrap().into_iter().find(|m| m.role == "spouse").unwrap().relationship_id;
     db.update_relationship(rel, "1945", "", "").unwrap();
     // „1900” bez daty = wartość domyślna, nie wiedza
-    let mut def = genea_core::Person::new("Domyslny", "K"); def.birth_year = Some(1900);
-    db.insert_person(&def).unwrap(); db.add_person_to_tree(t.id, def.id, "").unwrap();
+    let mut def = genea_core::Person::new("Domyslny", "K");
+    def.birth_year = Some(1900);
+    db.insert_person(&def).unwrap();
+    db.add_person_to_tree(t.id, def.id, "").unwrap();
 
     let issues = db.consistency_check(t.id).unwrap();
     let has = |code: &str, who: &str| issues.iter().any(|i| i.code == code && i.person_name.contains(who));
@@ -411,8 +490,12 @@ fn duplikaty_rozstrzyga_data_urodzenia() {
     let t = db.create_tree("T").unwrap();
     let mk = |first: &str, last: &str, maiden: &str, birth: &str, year: Option<i32>| {
         let mut p = genea_core::Person::new(first, last);
-        p.maiden_name = maiden.into(); p.birth_date = birth.into(); p.birth_year = year;
-        db.insert_person(&p).unwrap(); db.add_person_to_tree(t.id, p.id, "").unwrap(); p
+        p.maiden_name = maiden.into();
+        p.birth_date = birth.into();
+        p.birth_year = year;
+        db.insert_person(&p).unwrap();
+        db.add_person_to_tree(t.id, p.id, "").unwrap();
+        p
     };
     // pewne: identyczna data (3 rekordy)
     mk("Adolf", "Sosnowski", "", "20 września 1876", Some(1876));
@@ -462,8 +545,11 @@ fn klucz_miejscowosci_i_indeks() {
     let t = db.create_tree("T").unwrap();
     let mk = |first: &str, birth: &str, death: &str| {
         let mut p = genea_core::Person::new(first, "K");
-        p.birth_place = birth.into(); p.death_place = death.into();
-        db.insert_person(&p).unwrap(); db.add_person_to_tree(t.id, p.id, "").unwrap(); p
+        p.birth_place = birth.into();
+        p.death_place = death.into();
+        db.insert_person(&p).unwrap();
+        db.add_person_to_tree(t.id, p.id, "").unwrap();
+        p
     };
     let a = mk("A", "Barwałd Górny, Domus 83", "Kraków");
     let _b = mk("B", "Barwald Gorny", "");
@@ -495,15 +581,24 @@ fn kontrola_plikow_i_folderow() {
     let root = dir.path().join("Drzewo Testowe");
     std::fs::create_dir_all(root.join("Kowalski/Kowalski_Jan/dokumenty")).unwrap();
     std::fs::create_dir_all(root.join("Nowak/Stary_Folder/zdjecia")).unwrap();
-    std::fs::write(root.join("Kowalski/Kowalski_Jan/dokumenty/akt.jpg"), b"x").unwrap();     // zarejestrowany
-    std::fs::write(root.join("Kowalski/Kowalski_Jan/dokumenty/nowy.jpg"), b"x").unwrap();    // bez rekordu
-    std::fs::write(root.join("Nowak/Stary_Folder/zdjecia/obce.jpg"), b"x").unwrap();         // plik Jana leżący u Ewy
-    let mk = |p: &genea_core::Person, path: &str| MediaFile { id: uuid::Uuid::now_v7(), person_id: p.id, file_path: path.into(), kind: "Document".into(),
-        description: String::new(), date: String::new(), certificate_type: "None".into(), sha256: "x".into(), size: 1 };
+    std::fs::write(root.join("Kowalski/Kowalski_Jan/dokumenty/akt.jpg"), b"x").unwrap(); // zarejestrowany
+    std::fs::write(root.join("Kowalski/Kowalski_Jan/dokumenty/nowy.jpg"), b"x").unwrap(); // bez rekordu
+    std::fs::write(root.join("Nowak/Stary_Folder/zdjecia/obce.jpg"), b"x").unwrap(); // plik Jana leżący u Ewy
+    let mk = |p: &genea_core::Person, path: &str| MediaFile {
+        id: uuid::Uuid::now_v7(),
+        person_id: p.id,
+        file_path: path.into(),
+        kind: "Document".into(),
+        description: String::new(),
+        date: String::new(),
+        certificate_type: "None".into(),
+        sha256: "x".into(),
+        size: 1,
+    };
     db.add_media_file(&mk(&jan, "Drzewo Testowe/Kowalski/Kowalski_Jan/dokumenty/akt.jpg")).unwrap();
-    db.add_media_file(&mk(&jan, "Drzewo Testowe/Nowak/Stary_Folder/zdjecia/obce.jpg")).unwrap();   // poza folderem osoby
+    db.add_media_file(&mk(&jan, "Drzewo Testowe/Nowak/Stary_Folder/zdjecia/obce.jpg")).unwrap(); // poza folderem osoby
     db.add_media_file(&mk(&jan, "Drzewo Testowe/Kowalski/Kowalski_Jan/dokumenty/zginal.jpg")).unwrap(); // brak na dysku
-    // osoba z folderem, którego nie ma
+                                                                                                        // osoba z folderem, którego nie ma
     let anna = person(&db, "Anna", "Brak");
     db.add_person_to_tree(t.id, anna.id, "Drzewo Testowe/Brak/Brak_Anna").unwrap();
 
@@ -527,8 +622,13 @@ fn mapa_pokrycia_przodkow() {
     let t = db.create_tree("T").unwrap();
     let mk = |first: &str, g: Gender, birth: &str, death: &str| {
         let mut p = genea_core::Person::new(first, "K");
-        p.gender = g; p.birth_date = birth.into(); p.death_date = death.into(); p.birth_year = genea_core::extract_year(birth);
-        db.insert_person(&p).unwrap(); db.add_person_to_tree(t.id, p.id, "").unwrap(); p
+        p.gender = g;
+        p.birth_date = birth.into();
+        p.death_date = death.into();
+        p.birth_year = genea_core::extract_year(birth);
+        db.insert_person(&p).unwrap();
+        db.add_person_to_tree(t.id, p.id, "").unwrap();
+        p
     };
     let ja = mk("Ja", Gender::Male, "1990", "");
     let ojciec = mk("Ojciec", Gender::Male, "1960", "");
@@ -537,31 +637,62 @@ fn mapa_pokrycia_przodkow() {
     db.link_relative(ja.id, ojciec.id, Relation::Father, None).unwrap();
     db.link_relative(ja.id, matka.id, Relation::Mother, None).unwrap();
     db.link_relative(ojciec.id, dziadek.id, Relation::Father, None).unwrap(); // babcia nieznana = luka
-    // ślub rodziców ze źródłem
+                                                                              // ślub rodziców ze źródłem
     db.link_relative(ojciec.id, matka.id, Relation::Wife, None).unwrap();
     let rel = db.family_of(ojciec.id).unwrap().into_iter().find(|m| m.role == "spouse").unwrap().relationship_id;
-    let src = SourceRecord { id: uuid::Uuid::now_v7(), name: "Akt ślubu".into(), kind: "Document".into(), file_path: String::new(), url: String::new(), notes: String::new(),
-        person_id: None, repository: String::new(), reference: String::new(), accessed_at: String::new() };
+    let src = SourceRecord {
+        id: uuid::Uuid::now_v7(),
+        name: "Akt ślubu".into(),
+        kind: "Document".into(),
+        file_path: String::new(),
+        url: String::new(),
+        notes: String::new(),
+        person_id: None,
+        repository: String::new(),
+        reference: String::new(),
+        accessed_at: String::new(),
+    };
     db.save_source(&src).unwrap();
     db.save_marriage(rel, "1985", "", "", Some(src.id), &[]).unwrap();
     // akt urodzenia ojca w pliku (istnieje) i dziadka (brak pliku na dysku -> nie liczy się)
     std::fs::create_dir_all(dir.path().join("a")).unwrap();
     std::fs::write(dir.path().join("a/ojciec.jpg"), b"x").unwrap();
-    let cert = |p: &genea_core::Person, path: &str, c: &str| MediaFile { id: uuid::Uuid::now_v7(), person_id: p.id, file_path: path.into(), kind: "Document".into(),
-        description: String::new(), date: String::new(), certificate_type: c.into(), sha256: "x".into(), size: 1 };
+    let cert = |p: &genea_core::Person, path: &str, c: &str| MediaFile {
+        id: uuid::Uuid::now_v7(),
+        person_id: p.id,
+        file_path: path.into(),
+        kind: "Document".into(),
+        description: String::new(),
+        date: String::new(),
+        certificate_type: c.into(),
+        sha256: "x".into(),
+        size: 1,
+    };
     db.add_media_file(&cert(&ojciec, "a/ojciec.jpg", "BirthCertificate")).unwrap();
     db.add_media_file(&cert(&dziadek, "a/nie_ma.jpg", "BirthCertificate")).unwrap();
     // chrzest dziadka ze źródłem
-    db.save_event(&EventRecord { id: uuid::Uuid::now_v7(), person_id: dziadek.id, kind: "Baptism".into(), date: String::new(), place: String::new(), notes: String::new(), source_id: Some(src.id) }, &[]).unwrap();
+    db.save_event(
+        &EventRecord {
+            id: uuid::Uuid::now_v7(),
+            person_id: dziadek.id,
+            kind: "Baptism".into(),
+            date: String::new(),
+            place: String::new(),
+            notes: String::new(),
+            source_id: Some(src.id),
+        },
+        &[],
+    )
+    .unwrap();
 
     let rows = db.ancestor_coverage(ja.id, 2, dir.path(), 2026).unwrap();
     let row = |n: u32| rows.iter().find(|r| r.number == n).unwrap();
     assert_eq!((row(1).generation, row(2).generation, row(4).generation), (0, 1, 2));
     assert_eq!((row(2).name.as_str(), row(2).birth), ("K Ojciec", "certificate")); // akt w pliku
-    assert_eq!(row(3).birth, "none");                                              // matka bez daty
+    assert_eq!(row(3).birth, "none"); // matka bez daty
     assert_eq!((row(4).name.as_str(), row(4).birth, row(4).death), ("K Dziadek", "source", "date")); // plik aktu nie istnieje -> źródło
-    assert!(row(5).person_id.is_none() && row(5).birth == "none");                // luka: babcia
-    // ślub rodziców (2,3) ze źródłem -> oba wiersze; pozostałe pary bez kompletu rodziców -> "na"
+    assert!(row(5).person_id.is_none() && row(5).birth == "none"); // luka: babcia
+                                                                   // ślub rodziców (2,3) ze źródłem -> oba wiersze; pozostałe pary bez kompletu rodziców -> "na"
     assert_eq!((row(2).marriage, row(3).marriage), ("source", "source")); // data 1985 też jest, ale źródło wyżej
     assert_eq!(row(4).marriage, "na");
     // zgon osoby żyjącej (urodzona 1990, bez danych o zgonie) = nie dotyczy
@@ -577,7 +708,12 @@ fn modul_badawczy_tropy_pytania_dziennik_lista_komentarze() {
     let jan = person(&db, "Jan", "Kowalski");
     db.add_person_to_tree(t.id, jan.id, "").unwrap();
     // tropy
-    let lead = LeadRecord { id: uuid::Uuid::now_v7(), person_id: jan.id, text: "AP Szczecin — kwerenda".into(), url: "https://szczecin.ap.gov.pl".into() };
+    let lead = LeadRecord {
+        id: uuid::Uuid::now_v7(),
+        person_id: jan.id,
+        text: "AP Szczecin — kwerenda".into(),
+        url: "https://szczecin.ap.gov.pl".into(),
+    };
     db.save_lead(&lead).unwrap();
     assert!(db.save_lead(&LeadRecord { text: " ".into(), url: String::new(), ..lead.clone() }).is_err());
     assert_eq!(db.list_leads(jan.id).unwrap(), vec![lead.clone()]);
@@ -585,32 +721,66 @@ fn modul_badawczy_tropy_pytania_dziennik_lista_komentarze() {
     db.delete_lead(lead.id).unwrap();
     assert!(db.list_leads(jan.id).unwrap().is_empty());
     // pytania: rozstrzygnięte wymaga ustalenia
-    let q = QuestionRecord { id: uuid::Uuid::now_v7(), person_id: jan.id, question: "Gdzie księgi parafii?".into(), status: "Open".into(), answer: String::new(), created_on: "2026-10-24".into(), closed_on: String::new() };
+    let q = QuestionRecord {
+        id: uuid::Uuid::now_v7(),
+        person_id: jan.id,
+        question: "Gdzie księgi parafii?".into(),
+        status: "Open".into(),
+        answer: String::new(),
+        created_on: "2026-10-24".into(),
+        closed_on: String::new(),
+    };
     db.save_question(&q).unwrap();
     assert!(db.save_question(&QuestionRecord { status: "Answered".into(), ..q.clone() }).is_err());
     db.save_question(&QuestionRecord { status: "Answered".into(), answer: "LVIA, fond 1685".into(), ..q.clone() }).unwrap();
     // dziennik, w tym wynik negatywny; usunięcie pytania odpina wpis, nie kasuje go
-    let log = LogRecord { id: uuid::Uuid::now_v7(), person_id: jan.id, question_id: Some(q.id), searched_on: "2026-10-24".into(), searched_where: "epaveldas.lt 1900–1910".into(),
-        outcome: "NotFound".into(), notes: "nie ma".into(), source_id: None };
+    let log = LogRecord {
+        id: uuid::Uuid::now_v7(),
+        person_id: jan.id,
+        question_id: Some(q.id),
+        searched_on: "2026-10-24".into(),
+        searched_where: "epaveldas.lt 1900–1910".into(),
+        outcome: "NotFound".into(),
+        notes: "nie ma".into(),
+        source_id: None,
+    };
     db.save_log(&log).unwrap();
     assert!(db.save_log(&LogRecord { outcome: "Dziwny".into(), ..log.clone() }).is_err());
     db.delete_question(q.id).unwrap();
     let l = db.list_log(jan.id).unwrap();
     assert_eq!((l.len(), l[0].question_id), (1, None));
     // lista do przejrzenia: zasilanie nie dubluje i nie przywraca załatwionych
-    let mut dead = genea_core::Person::new("Wczesny", "K"); dead.birth_date = "1950".into(); dead.death_date = "1940".into(); dead.birth_year = Some(1950);
-    db.insert_person(&dead).unwrap(); db.add_person_to_tree(t.id, dead.id, "").unwrap();
+    let mut dead = genea_core::Person::new("Wczesny", "K");
+    dead.birth_date = "1950".into();
+    dead.death_date = "1940".into();
+    dead.birth_year = Some(1950);
+    db.insert_person(&dead).unwrap();
+    db.add_person_to_tree(t.id, dead.id, "").unwrap();
     assert_eq!(db.seed_review_from_check(t.id).unwrap(), 1);
     assert_eq!(db.seed_review_from_check(t.id).unwrap(), 0);
     let mut item = db.list_review(t.id).unwrap().remove(0).item;
-    assert_eq!((item.kind.as_str(), item.description.as_str(), item.origin.as_str()), ("check", "death_before_birth|1950|1940", "kontrola"));
+    assert_eq!(
+        (item.kind.as_str(), item.description.as_str(), item.origin.as_str()),
+        ("check", "death_before_birth|1950|1940", "kontrola")
+    );
     item.status = "Done".into();
     db.save_review(&item).unwrap();
     assert!(!db.list_review(t.id).unwrap()[0].item.resolved_on.is_empty());
     assert_eq!(db.seed_review_from_check(t.id).unwrap(), 0); // załatwione nie wraca
-    // komentarze: edycja komentarza z zewnątrz zachowuje starą treść w uwadze
-    let c = CommentRecord { id: uuid::Uuid::now_v7(), person_id: jan.id, text: "treść".into(), author: "Ewa".into(), created_on: String::new(), updated_on: String::new(),
-        origin: "Publikator".into(), external_id: "42".into(), external_status: "approved".into(), external_version: Some(1), remark: String::new() };
+                                                             // komentarze: edycja komentarza z zewnątrz zachowuje starą treść w uwadze
+    let c = CommentRecord {
+        id: uuid::Uuid::now_v7(),
+        person_id: jan.id,
+        text: "treść".into(),
+        author: "Ewa".into(),
+        created_on: String::new(),
+        updated_on: String::new(),
+        origin: "Publikator".into(),
+        external_id: "42".into(),
+        external_status: "approved".into(),
+        external_version: Some(1),
+        remark: String::new(),
+    };
     db.save_comment(&c).unwrap();
     db.save_comment(&CommentRecord { text: "nowa treść".into(), ..c.clone() }).unwrap();
     let got = db.list_comments(jan.id).unwrap();
@@ -630,35 +800,82 @@ fn scalanie_osob_przepina_wszystko_uzupelnia_puste_i_ma_dokladny_podglad() {
     let t2 = db.create_tree("Drugie").unwrap();
     let mk = |first: &str, g: Gender, birth: &str| {
         let mut p = genea_core::Person::new(first, "Sosnowski");
-        p.gender = g; p.birth_date = birth.into(); p.birth_year = genea_core::extract_year(birth);
-        db.insert_person(&p).unwrap(); p
+        p.gender = g;
+        p.birth_date = birth.into();
+        p.birth_year = genea_core::extract_year(birth);
+        db.insert_person(&p).unwrap();
+        p
     };
     // główny rekord (z relacjami) i kopia (z danymi, których główny nie ma)
     let glowny = mk("Adolf", Gender::Male, "20 września 1876");
     let mut kopia = mk("Adolf", Gender::Male, "20 września 1876");
-    kopia.birth_place = "Boroszów".into(); kopia.notes = "z importu".into(); kopia.death_date = "1950".into(); kopia.birth_street = "Długa".into(); kopia.birth_house_number = "5".into();
+    kopia.birth_place = "Boroszów".into();
+    kopia.notes = "z importu".into();
+    kopia.death_date = "1950".into();
+    kopia.birth_street = "Długa".into();
+    kopia.birth_house_number = "5".into();
     db.update_person(&kopia).unwrap();
     let zona = mk("Anna", Gender::Female, "1880");
     let syn = mk("Syn", Gender::Male, "1905");
     db.add_person_to_tree(t1.id, glowny.id, "Jedno/J/J_Adolf").unwrap();
-    db.add_person_to_tree(t1.id, kopia.id, "Jedno/J/J_Adolf_kopia").unwrap();   // to samo drzewo: odpięcie
-    db.add_person_to_tree(t2.id, kopia.id, "Drugie/J/J_Adolf").unwrap();        // inne drzewo: przeniesienie
-    for p in [&zona, &syn] { db.add_person_to_tree(t1.id, p.id, "").unwrap(); }
+    db.add_person_to_tree(t1.id, kopia.id, "Jedno/J/J_Adolf_kopia").unwrap(); // to samo drzewo: odpięcie
+    db.add_person_to_tree(t2.id, kopia.id, "Drugie/J/J_Adolf").unwrap(); // inne drzewo: przeniesienie
+    for p in [&zona, &syn] {
+        db.add_person_to_tree(t1.id, p.id, "").unwrap();
+    }
     // relacje: główny ma żonę; kopia ma TĘ SAMĄ żonę (duplikat małżeństwa ze źródłem i datą) i syna
     db.link_relative(glowny.id, zona.id, Relation::Wife, None).unwrap();
     db.link_relative(kopia.id, zona.id, Relation::Wife, None).unwrap_or(0);
     db.link_relative(kopia.id, syn.id, Relation::Son, None).unwrap();
-    let src = SourceRecord { id: uuid::Uuid::now_v7(), name: "Akt ślubu".into(), kind: "Document".into(), file_path: String::new(), url: String::new(), notes: String::new(), person_id: None, repository: String::new(), reference: String::new(), accessed_at: String::new() };
+    let src = SourceRecord {
+        id: uuid::Uuid::now_v7(),
+        name: "Akt ślubu".into(),
+        kind: "Document".into(),
+        file_path: String::new(),
+        url: String::new(),
+        notes: String::new(),
+        person_id: None,
+        repository: String::new(),
+        reference: String::new(),
+        accessed_at: String::new(),
+    };
     db.save_source(&src).unwrap();
     let m_kopii = db.family_of(kopia.id).unwrap().into_iter().find(|m| m.role == "spouse").map(|m| m.relationship_id);
-    if let Some(rel) = m_kopii { db.save_marriage(rel, "1903", "Kraków", "", Some(src.id), &[]).unwrap(); }
+    if let Some(rel) = m_kopii {
+        db.save_marriage(rel, "1903", "Kraków", "", Some(src.id), &[]).unwrap();
+    }
     // zdarzenie, plik (jeden z duplikatem po treści u głównego), miejsce, trop
-    db.save_event(&EventRecord { id: uuid::Uuid::now_v7(), person_id: kopia.id, kind: "Baptism".into(), date: "1876".into(), place: String::new(), notes: String::new(), source_id: None }, &[]).unwrap();
-    let file = |p: &genea_core::Person, path: &str, sha: &str| MediaFile { id: uuid::Uuid::now_v7(), person_id: p.id, file_path: path.into(), kind: "Document".into(), description: String::new(), date: String::new(), certificate_type: "None".into(), sha256: sha.into(), size: 1 };
+    db.save_event(
+        &EventRecord {
+            id: uuid::Uuid::now_v7(),
+            person_id: kopia.id,
+            kind: "Baptism".into(),
+            date: "1876".into(),
+            place: String::new(),
+            notes: String::new(),
+            source_id: None,
+        },
+        &[],
+    )
+    .unwrap();
+    let file = |p: &genea_core::Person, path: &str, sha: &str| MediaFile {
+        id: uuid::Uuid::now_v7(),
+        person_id: p.id,
+        file_path: path.into(),
+        kind: "Document".into(),
+        description: String::new(),
+        date: String::new(),
+        certificate_type: "None".into(),
+        sha256: sha.into(),
+        size: 1,
+    };
     db.add_media_file(&file(&glowny, "Jedno/J/J_Adolf/dokumenty/a.jpg", "AAA")).unwrap();
     db.add_media_file(&file(&kopia, "Jedno/J/J_Adolf_kopia/dokumenty/a_kopia.jpg", "AAA")).unwrap(); // ta sama treść
     db.add_media_file(&file(&kopia, "Jedno/J/J_Adolf_kopia/dokumenty/b.jpg", "BBB")).unwrap();
-    let mut res = genea_core::Residence::default(); res.id = uuid::Uuid::now_v7(); res.person_id = kopia.id; res.city = "Kraków".into();
+    let mut res = genea_core::Residence::default();
+    res.id = uuid::Uuid::now_v7();
+    res.person_id = kopia.id;
+    res.city = "Kraków".into();
     db.save_residence(&res).unwrap();
     db.save_lead(&LeadRecord { id: uuid::Uuid::now_v7(), person_id: kopia.id, text: "trop".into(), url: String::new() }).unwrap();
 
@@ -672,13 +889,17 @@ fn scalanie_osob_przepina_wszystko_uzupelnia_puste_i_ma_dokladny_podglad() {
     let rep = db.merge_persons(glowny.id, kopia.id, false).unwrap();
     assert_eq!(rep, podglad, "podgląd i wykonanie dają ten sam raport");
     assert!(db.get_person(kopia.id).unwrap().is_none());
-    assert!(rep.filled_fields.contains(&"birth_place".to_string()) && rep.filled_fields.contains(&"death_date".to_string()) && rep.filled_fields.contains(&"birth_address".to_string()));
+    assert!(
+        rep.filled_fields.contains(&"birth_place".to_string())
+            && rep.filled_fields.contains(&"death_date".to_string())
+            && rep.filled_fields.contains(&"birth_address".to_string())
+    );
     assert!(rep.notes_appended);
     let g = db.get_person(glowny.id).unwrap().unwrap();
     assert_eq!((g.birth_place.as_str(), g.death_date.as_str(), g.birth_street.as_str()), ("Boroszów", "1950", "Długa"));
     assert!(g.notes.contains("[scalono z rekordu") && g.notes.contains("z importu"));
     assert_eq!(g.birth_date, "20 września 1876"); // istniejące nie jest nadpisywane
-    // drzewa: przeniesione do „Drugie”, odpięte w „Jedno”
+                                                  // drzewa: przeniesione do „Drugie”, odpięte w „Jedno”
     assert_eq!((rep.trees_moved, rep.trees_dropped), (1, 1));
     assert_eq!(db.person_trees(glowny.id).unwrap().len(), 2);
     // relacje: żona raz (duplikat małżeństwa scalony i uzupełniony datą/źródłem), syn przepięty
@@ -741,15 +962,30 @@ fn usuniecie_osoby_sprzata_wszystko_i_zachowuje_rzeczy_wspolne() {
     let b = person(&db, "Anna", "Nowak");
     db.add_person_to_tree(tree.id, a.id, "").unwrap();
     db.add_person_to_tree(tree.id, b.id, "").unwrap();
-    let src: SourceRecord = serde_json::from_value(serde_json::json!({ "id": uuid::Uuid::now_v7(), "name": "Akt chrztu 1890/12", "person_id": a.id })).unwrap();
+    let src: SourceRecord =
+        serde_json::from_value(serde_json::json!({ "id": uuid::Uuid::now_v7(), "name": "Akt chrztu 1890/12", "person_id": a.id })).unwrap();
     db.save_source(&src).unwrap();
-    let own: SourceRecord = serde_json::from_value(serde_json::json!({ "id": uuid::Uuid::now_v7(), "name": "Notatka Jana", "person_id": a.id })).unwrap();
+    let own: SourceRecord =
+        serde_json::from_value(serde_json::json!({ "id": uuid::Uuid::now_v7(), "name": "Notatka Jana", "person_id": a.id })).unwrap();
     db.save_source(&own).unwrap();
     // chrzest Anny: źródło Jana, Jan jako chrzestny
-    let ev = EventRecord { id: uuid::Uuid::now_v7(), person_id: b.id, kind: "Baptism".into(), date: "1890".into(), place: String::new(), notes: String::new(), source_id: Some(src.id) };
-    db.save_event(&ev, &[ParticipantRecord { id: None, role: "Godparent".into(), person_id: Some(a.id), name: String::new(), notes: String::new() }]).unwrap();
+    let ev = EventRecord {
+        id: uuid::Uuid::now_v7(),
+        person_id: b.id,
+        kind: "Baptism".into(),
+        date: "1890".into(),
+        place: String::new(),
+        notes: String::new(),
+        source_id: Some(src.id),
+    };
+    db.save_event(
+        &ev,
+        &[ParticipantRecord { id: None, role: "Godparent".into(), person_id: Some(a.id), name: String::new(), notes: String::new() }],
+    )
+    .unwrap();
     db.save_lead(&LeadRecord { id: uuid::Uuid::now_v7(), person_id: a.id, text: "sprawdzić".into(), url: String::new() }).unwrap();
-    let c: CommentRecord = serde_json::from_value(serde_json::json!({ "id": uuid::Uuid::now_v7(), "person_id": a.id, "text": "uwaga" })).unwrap();
+    let c: CommentRecord =
+        serde_json::from_value(serde_json::json!({ "id": uuid::Uuid::now_v7(), "person_id": a.id, "text": "uwaga" })).unwrap();
     db.save_comment(&c).unwrap();
     db.add_face_embedding(&a.id.to_string(), "m", &[0.1, 0.2], 0.9, "f.jpg", "1,1,2,2", "test", false).unwrap();
 
@@ -760,7 +996,9 @@ fn usuniecie_osoby_sprzata_wszystko_i_zachowuje_rzeczy_wspolne() {
     fn by_id(db: &Db, table: &str, id: uuid::Uuid) -> genea_db::RawRow {
         db.raw_rows(table).unwrap().into_iter().find(|r| r.id == id.to_string()).unwrap()
     }
-    assert!(alive(&db, "research_leads").is_empty() && alive(&db, "person_comments").is_empty() && alive(&db, "face_embeddings").is_empty());
+    assert!(
+        alive(&db, "research_leads").is_empty() && alive(&db, "person_comments").is_empty() && alive(&db, "face_embeddings").is_empty()
+    );
     // źródło używane przez chrzest Anny → przechodzi na Annę; własna notatka Jana → usunięta
     let s = by_id(&db, "sources", src.id);
     assert!(s.deleted_at.is_none());

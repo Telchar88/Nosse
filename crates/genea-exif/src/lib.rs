@@ -3,6 +3,9 @@
 //! byłyby fałszywe (wymiary, orientacja, struktura pasków, miniatura), oraz ustawianie opisu, tytułu, tagów i autora
 //! (pola `Windows…` w UTF-16, więc polskie znaki są bezpieczne — w odróżnieniu od dawnej wersji z biblioteką ExifLibNet).
 
+// Odczyt pól TIFF po chunks_exact(n) z indeksowaniem c[0], c[1] jest tu bardziej czytelny niż s_chunks.
+#![allow(clippy::chunks_exact_to_as_chunks)]
+
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -27,8 +30,8 @@ pub const TAG_XP_SUBJECT: u16 = 0x9C9F;
 /// Pola, których NIE przenosimy: wymiary i orientacja (po obrocie/kadrze byłyby fałszywe, a obrót jest „wypalony”
 /// w pikselach), struktura pasków i kompresja pliku źródłowego, miniatura oraz MakerNote (zawiera własne przesunięcia).
 const DROP_IFD0: &[u16] = &[
-    0x0100, 0x0101, 0x0102, 0x0103, 0x0106, 0x0107, 0x0111, 0x0112, 0x0115, 0x0116, 0x0117, 0x011C, 0x013D, 0x0140, 0x0142, 0x0143, 0x0144, 0x0145,
-    0x014A, 0x0201, 0x0202, 0x0212, 0x0213, 0x8769, 0x8825, 0xA005,
+    0x0100, 0x0101, 0x0102, 0x0103, 0x0106, 0x0107, 0x0111, 0x0112, 0x0115, 0x0116, 0x0117, 0x011C, 0x013D, 0x0140, 0x0142, 0x0143, 0x0144,
+    0x0145, 0x014A, 0x0201, 0x0202, 0x0212, 0x0213, 0x8769, 0x8825, 0xA005,
 ];
 const DROP_EXIF: &[u16] = &[0xA002, 0xA003, 0xA005, 0x927C, 0x0112];
 
@@ -83,7 +86,12 @@ impl Reader<'_> {
             if size == 0 || total > 8 * 1024 * 1024 {
                 continue;
             }
-            let raw = if total <= 4 { self.b.get(e + 8..e + 8 + total)? } else { let p = self.u32(e + 8)? as usize; self.b.get(p..p.checked_add(total)?)? };
+            let raw = if total <= 4 {
+                self.b.get(e + 8..e + 8 + total)?
+            } else {
+                let p = self.u32(e + 8)? as usize;
+                self.b.get(p..p.checked_add(total)?)?
+            };
             let mut data = raw.to_vec();
             if self.be && size > 1 {
                 // normalizacja do little-endian (każdy element osobno; RATIONAL = dwa u32)
@@ -109,7 +117,10 @@ impl Exif {
         let r = Reader { b, be };
         let ifd0 = r.ifd(r.u32(4)? as usize)?;
         let sub = |tag: u16| -> Vec<Entry> {
-            ifd0.iter().find(|e| e.tag == tag && e.data.len() >= 4).and_then(|e| r.ifd(u32::from_le_bytes([e.data[0], e.data[1], e.data[2], e.data[3]]) as usize)).unwrap_or_default()
+            ifd0.iter()
+                .find(|e| e.tag == tag && e.data.len() >= 4)
+                .and_then(|e| r.ifd(u32::from_le_bytes([e.data[0], e.data[1], e.data[2], e.data[3]]) as usize))
+                .unwrap_or_default()
         };
         let (exif, gps) = (sub(TAG_EXIF_IFD), sub(TAG_GPS_IFD));
         Some(Exif { ifd0, exif, gps })
@@ -206,8 +217,12 @@ impl Exif {
         let mut ptr_entries: Vec<(u16, usize)> = Vec::new(); // (tag, pozycja pola wartości w `out`)
         let n0 = ifd0.len() + want_exif as usize + want_gps as usize;
         let mut all: Vec<(u16, Option<&Entry>)> = ifd0.iter().map(|e| (e.tag, Some(*e))).collect();
-        if want_exif { all.push((TAG_EXIF_IFD, None)); }
-        if want_gps { all.push((TAG_GPS_IFD, None)); }
+        if want_exif {
+            all.push((TAG_EXIF_IFD, None));
+        }
+        if want_gps {
+            all.push((TAG_GPS_IFD, None));
+        }
         all.sort_by_key(|(t, _)| *t);
         write_ifd(&mut out, &all, n0, &mut ptr_entries);
         let exif_off = if want_exif { Some(write_sub(&mut out, &self.exif)) } else { None };
@@ -287,7 +302,10 @@ impl Exif {
     }
 }
 
-pub fn write_entry<W: std::io::Write + std::io::Seek, K: tiff::encoder::TiffKind>(dir: &mut DirectoryEncoder<'_, W, K>, e: &Entry) -> tiff::TiffResult<()> {
+pub fn write_entry<W: std::io::Write + std::io::Seek, K: tiff::encoder::TiffKind>(
+    dir: &mut DirectoryEncoder<'_, W, K>,
+    e: &Entry,
+) -> tiff::TiffResult<()> {
     let tag = Tag::Unknown(e.tag);
     let d = &e.data;
     let u16s = || d.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>();
@@ -409,10 +427,18 @@ impl PhotoMeta {
         let set_xp = |x: &mut Exif, tag: u16, v: &str| if v.is_empty() { x.remove(tag) } else { x.set_xp(tag, v) };
         set_xp(x, TAG_XP_TITLE, &self.title);
         let desc = if self.description.is_empty() { &self.title } else { &self.description };
-        if desc.is_empty() { x.remove(TAG_IMAGE_DESCRIPTION) } else { x.set_ascii(TAG_IMAGE_DESCRIPTION, desc) }
+        if desc.is_empty() {
+            x.remove(TAG_IMAGE_DESCRIPTION)
+        } else {
+            x.set_ascii(TAG_IMAGE_DESCRIPTION, desc)
+        }
         set_xp(x, TAG_XP_KEYWORDS, &self.keywords);
         set_xp(x, TAG_XP_SUBJECT, &self.place);
-        if self.author.is_empty() { x.remove(TAG_ARTIST) } else { x.set_ascii(TAG_ARTIST, &self.author) }
+        if self.author.is_empty() {
+            x.remove(TAG_ARTIST)
+        } else {
+            x.set_ascii(TAG_ARTIST, &self.author)
+        }
         let mut comment = self.comment.clone();
         if !self.date_text.is_empty() {
             if !comment.is_empty() {
@@ -438,7 +464,11 @@ pub fn parse_full_date(s: &str) -> Option<String> {
     let low = s.trim().to_lowercase();
     let nums: Vec<u32> = low.split(|c: char| !c.is_ascii_digit()).filter(|p| !p.is_empty()).filter_map(|p| p.parse().ok()).collect();
     let (d, m, y) = if nums.len() == 3 && low.chars().filter(|c| c.is_alphabetic()).count() == 0 {
-        if nums[0] > 31 { (nums[2], nums[1], nums[0]) } else { (nums[0], nums[1], nums[2]) }
+        if nums[0] > 31 {
+            (nums[2], nums[1], nums[0])
+        } else {
+            (nums[0], nums[1], nums[2])
+        }
     } else if nums.len() == 2 {
         let word = low.split_whitespace().find(|w| w.chars().any(|c| c.is_alphabetic()))?;
         let m = MONTHS.iter().position(|p| word.starts_with(p))? as u32 + 1;
@@ -496,7 +526,9 @@ mod tests {
     #[test]
     fn exif_przezywa_jpeg_i_zastepuje_stary() {
         let mut jpeg = Vec::new();
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 90).encode(&[10u8, 120, 200].repeat(16 * 16), 16, 16, image::ExtendedColorType::Rgb8).unwrap();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 90)
+            .encode(&[10u8, 120, 200].repeat(16 * 16), 16, 16, image::ExtendedColorType::Rgb8)
+            .unwrap();
         let once = sample().sanitized().write_into_jpeg(&jpeg);
         let back = Exif::from_jpeg(&once).unwrap();
         assert_eq!(back.get_xp(TAG_XP_KEYWORDS).unwrap(), "Wróblewski Józef; Żółć Anna");
@@ -514,15 +546,23 @@ mod tests {
     fn opis_zdjecia_zapis_odczyt_i_data() {
         let mut x = Exif::default();
         let m = PhotoMeta {
-            title: "Ślub dziadków".into(), description: String::new(), keywords: "Józef Wróblewski; Anna Żółć".into(), place: "Lipnica".into(),
-            author: "Jan Fotograf".into(), date_text: "12 czerwca 1932".into(), comment: "z albumu".into(),
+            title: "Ślub dziadków".into(),
+            description: String::new(),
+            keywords: "Józef Wróblewski; Anna Żółć".into(),
+            place: "Lipnica".into(),
+            author: "Jan Fotograf".into(),
+            date_text: "12 czerwca 1932".into(),
+            comment: "z albumu".into(),
         };
         m.apply(&mut x);
         assert_eq!(x.get_ascii(TAG_IMAGE_DESCRIPTION).unwrap(), "Ślub dziadków"); // opis pusty → tytuł
         assert_eq!(x.get_xp(TAG_XP_COMMENT).unwrap(), "z albumu | Data zdjęcia: 12 czerwca 1932");
         assert_eq!(x.original_year(), Some(1932));
         let back = PhotoMeta::read(&Exif::from_tiff(&x.to_tiff_bytes()).unwrap());
-        assert_eq!((back.title.as_str(), back.keywords.as_str(), back.place.as_str()), ("Ślub dziadków", "Józef Wróblewski; Anna Żółć", "Lipnica"));
+        assert_eq!(
+            (back.title.as_str(), back.keywords.as_str(), back.place.as_str()),
+            ("Ślub dziadków", "Józef Wróblewski; Anna Żółć", "Lipnica")
+        );
         // niepełna data nie rusza pola daty, ale zostaje w komentarzu
         let mut y = Exif::default();
         PhotoMeta { date_text: "ok. 1938".into(), ..Default::default() }.apply(&mut y);

@@ -25,7 +25,14 @@ fn ksiega_zaklada_sie_odswieza_i_pamieta_miejsce_a_zakladka_stop_jest_jedna() {
     assert_eq!(db.list_scan_books().unwrap().len(), 1);
 
     // zakładki: Stop zastępuje poprzednią, ToCheck się kumulują
-    let mk = |kind: &str, file: &str| BookmarkRecord { id: Uuid::now_v7(), book_id: b.id.clone(), file_name: file.into(), page: 1, kind: kind.into(), note: String::new() };
+    let mk = |kind: &str, file: &str| BookmarkRecord {
+        id: Uuid::now_v7(),
+        book_id: b.id.clone(),
+        file_name: file.into(),
+        page: 1,
+        kind: kind.into(),
+        note: String::new(),
+    };
     db.save_bookmark(&mk("Stop", "a1.jpg")).unwrap();
     db.save_bookmark(&mk("Stop", "a2.jpg")).unwrap();
     db.save_bookmark(&mk("ToCheck", "a1.jpg")).unwrap();

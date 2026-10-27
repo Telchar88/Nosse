@@ -117,7 +117,9 @@ pub fn bilateral(src: &Img, d: usize, sigma_color: f64, sigma_space: f64) -> Img
                 let xx = reflect101(x as isize + dx, w);
                 let yy = reflect101(y as isize + dy, h);
                 let p = src.px(xx, yy);
-                let dist = (p[0] as i32 - c[0] as i32).unsigned_abs() + (p[1] as i32 - c[1] as i32).unsigned_abs() + (p[2] as i32 - c[2] as i32).unsigned_abs();
+                let dist = (p[0] as i32 - c[0] as i32).unsigned_abs()
+                    + (p[1] as i32 - c[1] as i32).unsigned_abs()
+                    + (p[2] as i32 - c[2] as i32).unsigned_abs();
                 let wgt = sw * color_w[dist as usize];
                 sum[0] += wgt * p[0] as f32;
                 sum[1] += wgt * p[1] as f32;
@@ -335,7 +337,16 @@ pub fn components(mask: &Gray) -> (Vec<u32>, Vec<Blob>) {
             b.4 += 1;
         }
     }
-    let blobs = bbox.iter().map(|b| if b.4 == 0 { Blob { area: 0, width: 0, height: 0 } } else { Blob { area: b.4, width: b.2 - b.0 + 1, height: b.3 - b.1 + 1 } }).collect();
+    let blobs =
+        bbox.iter()
+            .map(|b| {
+                if b.4 == 0 {
+                    Blob { area: 0, width: 0, height: 0 }
+                } else {
+                    Blob { area: b.4, width: b.2 - b.0 + 1, height: b.3 - b.1 + 1 }
+                }
+            })
+            .collect();
     (labels, blobs)
 }
 

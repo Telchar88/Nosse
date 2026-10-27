@@ -49,7 +49,11 @@ pub struct MergeReport {
 
 fn rel_key(kind: &str, a: &str, b: &str) -> String {
     // małżeństwo bez względu na kolejność; rodzic–dziecko i inne zachowują kolejność
-    if kind == "Spouse" && a > b { format!("{kind}|{b}|{a}") } else { format!("{kind}|{a}|{b}") }
+    if kind == "Spouse" && a > b {
+        format!("{kind}|{b}|{a}")
+    } else {
+        format!("{kind}|{a}|{b}")
+    }
 }
 
 impl Db {
@@ -83,7 +87,20 @@ impl Db {
         macro_rules! fill {
             ($($f:ident),* $(,)?) => { $( if merged.$f.trim().is_empty() && !pr.$f.trim().is_empty() { merged.$f = pr.$f.clone(); rep.filled_fields.push(stringify!($f).to_string()); } )* };
         }
-        fill!(first_name, last_name, maiden_name, birth_date, birth_place, birth_country, birth_voivodeship, death_date, death_place, death_country, death_voivodeship, death_cemetery);
+        fill!(
+            first_name,
+            last_name,
+            maiden_name,
+            birth_date,
+            birth_place,
+            birth_country,
+            birth_voivodeship,
+            death_date,
+            death_place,
+            death_country,
+            death_voivodeship,
+            death_cemetery
+        );
         if merged.gender == genea_core::Gender::Unknown && pr.gender != genea_core::Gender::Unknown {
             merged.gender = pr.gender;
             rep.filled_fields.push("gender".into());
@@ -94,16 +111,28 @@ impl Db {
         }
         // Adres urodzenia/zgonu przenosimy CAŁYM BLOKIEM i tylko gdy u zachowanego pusty (inaczej powstałby adres sklejony z dwóch).
         let blank = |a: &str, b: &str, c: &str| a.trim().is_empty() && b.trim().is_empty() && c.trim().is_empty();
-        if blank(&pk.birth_street, &pk.birth_house_number, &pk.birth_flat_number) && !blank(&pr.birth_street, &pr.birth_house_number, &pr.birth_flat_number) {
-            (merged.birth_street, merged.birth_house_number, merged.birth_flat_number) = (pr.birth_street.clone(), pr.birth_house_number.clone(), pr.birth_flat_number.clone());
+        if blank(&pk.birth_street, &pk.birth_house_number, &pk.birth_flat_number)
+            && !blank(&pr.birth_street, &pr.birth_house_number, &pr.birth_flat_number)
+        {
+            (merged.birth_street, merged.birth_house_number, merged.birth_flat_number) =
+                (pr.birth_street.clone(), pr.birth_house_number.clone(), pr.birth_flat_number.clone());
             rep.filled_fields.push("birth_address".into());
         }
-        if blank(&pk.death_street, &pk.death_house_number, &pk.death_flat_number) && !blank(&pr.death_street, &pr.death_house_number, &pr.death_flat_number) {
-            (merged.death_street, merged.death_house_number, merged.death_flat_number) = (pr.death_street.clone(), pr.death_house_number.clone(), pr.death_flat_number.clone());
+        if blank(&pk.death_street, &pk.death_house_number, &pk.death_flat_number)
+            && !blank(&pr.death_street, &pr.death_house_number, &pr.death_flat_number)
+        {
+            (merged.death_street, merged.death_house_number, merged.death_flat_number) =
+                (pr.death_street.clone(), pr.death_house_number.clone(), pr.death_flat_number.clone());
             rep.filled_fields.push("death_address".into());
         }
         if !pr.notes.trim().is_empty() {
-            merged.notes = format!("{}{}[scalono z rekordu {}]\n{}", pk.notes.trim_end(), if pk.notes.trim().is_empty() { "" } else { "\n\n" }, &r[..8], pr.notes.trim());
+            merged.notes = format!(
+                "{}{}[scalono z rekordu {}]\n{}",
+                pk.notes.trim_end(),
+                if pk.notes.trim().is_empty() { "" } else { "\n\n" },
+                &r[..8],
+                pr.notes.trim()
+            );
             rep.notes_appended = true;
         }
         // Ostrzeżenia o niezgodnościach (nic nie jest nadpisywane, ale człowiek powinien wiedzieć).
@@ -123,21 +152,33 @@ impl Db {
 
         // 2. Przynależność do drzew: przenosimy brakujące, pozostałe (kopie w drzewach, gdzie zachowany już jest) odpinamy.
         let mut st = self.conn.prepare("SELECT id, tree_id FROM tree_persons WHERE person_id = ?1 AND deleted_at IS NULL")?;
-        let memberships: Vec<(String, String)> = st.query_map([&r], |x| Ok((x.get(0)?, x.get(1)?)))?.collect::<std::result::Result<_, _>>()?;
+        let memberships: Vec<(String, String)> =
+            st.query_map([&r], |x| Ok((x.get(0)?, x.get(1)?)))?.collect::<std::result::Result<_, _>>()?;
         for (tp_id, tree) in memberships {
-            let has: i64 = self.conn.query_row("SELECT COUNT(*) FROM tree_persons WHERE person_id = ?1 AND tree_id = ?2 AND deleted_at IS NULL", [&k, &tree], |x| x.get(0))?;
+            let has: i64 = self.conn.query_row(
+                "SELECT COUNT(*) FROM tree_persons WHERE person_id = ?1 AND tree_id = ?2 AND deleted_at IS NULL",
+                [&k, &tree],
+                |x| x.get(0),
+            )?;
             if has == 0 {
-                self.conn.execute("UPDATE tree_persons SET person_id = ?2, modified_at = ?3 WHERE id = ?1", rusqlite::params![tp_id, k, t])?;
+                self.conn
+                    .execute("UPDATE tree_persons SET person_id = ?2, modified_at = ?3 WHERE id = ?1", rusqlite::params![tp_id, k, t])?;
                 rep.trees_moved += 1;
             } else {
-                self.conn.execute("UPDATE tree_persons SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1", rusqlite::params![tp_id, t])?;
+                self.conn
+                    .execute("UPDATE tree_persons SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1", rusqlite::params![tp_id, t])?;
                 rep.trees_dropped += 1;
             }
         }
 
         // 3. Relacje: PRZEPIĘCIE przed usunięciem osoby.
-        rep.relationships_moved = self.conn.execute("UPDATE relationships SET person1_id = ?1, modified_at = ?3 WHERE person1_id = ?2 AND deleted_at IS NULL", rusqlite::params![k, r, t])?
-            + self.conn.execute("UPDATE relationships SET person2_id = ?1, modified_at = ?3 WHERE person2_id = ?2 AND deleted_at IS NULL", rusqlite::params![k, r, t])?;
+        rep.relationships_moved = self.conn.execute(
+            "UPDATE relationships SET person1_id = ?1, modified_at = ?3 WHERE person1_id = ?2 AND deleted_at IS NULL",
+            rusqlite::params![k, r, t],
+        )? + self.conn.execute(
+            "UPDATE relationships SET person2_id = ?1, modified_at = ?3 WHERE person2_id = ?2 AND deleted_at IS NULL",
+            rusqlite::params![k, r, t],
+        )?;
         // relacje do samego siebie (np. scalenie rodzica z dzieckiem-duplikatem) i duplikaty
         rep.self_relations_removed = self.conn.execute(
             "UPDATE relationships SET deleted_at = ?1, modified_at = ?1 WHERE person1_id = person2_id AND deleted_at IS NULL AND person1_id = ?2",
@@ -148,7 +189,9 @@ impl Db {
               WHERE (person1_id = ?1 OR person2_id = ?1) AND deleted_at IS NULL ORDER BY created_at, id",
         )?;
         type Rel = (String, String, String, String, String, String, String, String);
-        let rels: Vec<Rel> = st.query_map([&k], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?, x.get(4)?, x.get(5)?, x.get(6)?, x.get(7)?)))?.collect::<std::result::Result<_, _>>()?;
+        let rels: Vec<Rel> = st
+            .query_map([&k], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?, x.get(4)?, x.get(5)?, x.get(6)?, x.get(7)?)))?
+            .collect::<std::result::Result<_, _>>()?;
         let mut primary: HashMap<String, Rel> = HashMap::new();
         for rel in rels {
             let key = rel_key(&rel.3, &rel.1, &rel.2);
@@ -168,8 +211,12 @@ impl Db {
                         "UPDATE relationships SET date = ?2, place = ?3, notes = ?4, source_id = NULLIF(?5, ''), modified_at = ?6 WHERE id = ?1",
                         rusqlite::params![p.0, date, place, notes, source, t],
                     )?;
-                    self.conn.execute("UPDATE event_participants SET relationship_id = ?1, modified_at = ?3 WHERE relationship_id = ?2", rusqlite::params![p.0, rel.0, t])?;
-                    self.conn.execute("UPDATE relationships SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1", rusqlite::params![rel.0, t])?;
+                    self.conn.execute(
+                        "UPDATE event_participants SET relationship_id = ?1, modified_at = ?3 WHERE relationship_id = ?2",
+                        rusqlite::params![p.0, rel.0, t],
+                    )?;
+                    self.conn
+                        .execute("UPDATE relationships SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1", rusqlite::params![rel.0, t])?;
                     (p.4, p.5, p.6, p.7) = (date, place, notes, source);
                     rep.relationships_merged += 1;
                 }
@@ -186,13 +233,19 @@ impl Db {
                 )?;
                 rep.media_duplicates_dropped = dropped;
             }
-            let n = self.conn.execute(&format!("UPDATE {table} SET {col} = ?1, modified_at = ?3 WHERE {col} = ?2 AND deleted_at IS NULL"), rusqlite::params![k, r, t])?;
+            let n = self.conn.execute(
+                &format!("UPDATE {table} SET {col} = ?1, modified_at = ?3 WHERE {col} = ?2 AND deleted_at IS NULL"),
+                rusqlite::params![k, r, t],
+            )?;
             if n > 0 {
                 rep.moved.push((table.to_string(), n));
             }
         }
         // uczestnicy faktów wskazujący usuwaną osobę (chrzestni, świadkowie) oraz dawne identyfikatory
-        rep.participants_repointed = self.conn.execute("UPDATE event_participants SET person_id = ?1, modified_at = ?3 WHERE person_id = ?2 AND deleted_at IS NULL", rusqlite::params![k, r, t])?;
+        rep.participants_repointed = self.conn.execute(
+            "UPDATE event_participants SET person_id = ?1, modified_at = ?3 WHERE person_id = ?2 AND deleted_at IS NULL",
+            rusqlite::params![k, r, t],
+        )?;
         self.conn.execute("UPDATE legacy_ids SET uuid = ?1 WHERE uuid = ?2", rusqlite::params![k, r])?;
 
         // 5. Usunięcie (miękkie) rekordu scalanej osoby.

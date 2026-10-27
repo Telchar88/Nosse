@@ -153,7 +153,10 @@ impl Img {
                     let (ax, ay) = (fx - x0 as f64, fy - y0 as f64);
                     for c in 0..3 {
                         let g = |xx: usize, yy: usize| self.data[(yy * self.w + xx) * 3 + c] as f64;
-                        let v = g(x0, y0) * (1.0 - ax) * (1.0 - ay) + g(x1, y0) * ax * (1.0 - ay) + g(x0, y1) * (1.0 - ax) * ay + g(x1, y1) * ax * ay;
+                        let v = g(x0, y0) * (1.0 - ax) * (1.0 - ay)
+                            + g(x1, y0) * ax * (1.0 - ay)
+                            + g(x0, y1) * (1.0 - ax) * ay
+                            + g(x1, y1) * ax * ay;
                         row[x * 3 + c] = v.round().clamp(0.0, 255.0) as u8;
                     }
                 }

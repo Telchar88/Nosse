@@ -28,7 +28,17 @@ impl Db {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn attach_file(&self, data_dir: &Path, person_id: Uuid, preferred_tree: Option<Uuid>, src: &Path, kind: &str, description: &str, date: &str, certificate_type: &str) -> Result<Attached> {
+    pub fn attach_file(
+        &self,
+        data_dir: &Path,
+        person_id: Uuid,
+        preferred_tree: Option<Uuid>,
+        src: &Path,
+        kind: &str,
+        description: &str,
+        date: &str,
+        certificate_type: &str,
+    ) -> Result<Attached> {
         self.attach_file_with(data_dir, person_id, preferred_tree, src, kind, description, date, certificate_type, false)
     }
 
@@ -71,7 +81,8 @@ impl Db {
         if folder_list.is_empty() {
             return Err(DbError::Invalid("Osoba nie należy do żadnego drzewa.".into()));
         }
-        let placed = files::place_file_with(data_dir, &folder_list, primary, files::subfolder_for(kind), src, overwrite).map_err(|e| DbError::Invalid(format!("Nie można skopiować pliku: {e}")))?;
+        let placed = files::place_file_with(data_dir, &folder_list, primary, files::subfolder_for(kind), src, overwrite)
+            .map_err(|e| DbError::Invalid(format!("Nie można skopiować pliku: {e}")))?;
         if let Some(old) = self.list_person_media(person_id)?.into_iter().find(|m| m.file_path == placed.primary_path) {
             // nadpisany plik ma już rekord — aktualizujemy treść, zamiast dopisywać drugi
             self.update_media_content(old.id, &placed.sha256, placed.size, description)?;

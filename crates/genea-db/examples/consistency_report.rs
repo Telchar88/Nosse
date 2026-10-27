@@ -10,10 +10,19 @@ fn main() {
         println!("   {} — osób {}, ur. {}, zgon. {}, śluby {}", p.name, p.people, p.births, p.deaths, p.marriages);
     }
     if let Some(id) = std::env::args().nth(3) {
-        let rows = db.ancestor_coverage(uuid::Uuid::parse_str(&id).unwrap(), 6, std::path::Path::new(&std::env::args().nth(2).unwrap()), 2026).unwrap();
+        let rows = db
+            .ancestor_coverage(uuid::Uuid::parse_str(&id).unwrap(), 6, std::path::Path::new(&std::env::args().nth(2).unwrap()), 2026)
+            .unwrap();
         let known = rows.iter().filter(|r| r.person_id.is_some()).count();
         let doc = |l: &str| rows.iter().filter(|r| r.person_id.is_some() && r.birth == l).count();
-        println!("== Mapa pokrycia: wierszy {}, znanych {known}; urodzenia: akt {}, źródło {}, data {}, brak {}", rows.len(), doc("certificate"), doc("source"), doc("date"), doc("none"));
+        println!(
+            "== Mapa pokrycia: wierszy {}, znanych {known}; urodzenia: akt {}, źródło {}, data {}, brak {}",
+            rows.len(),
+            doc("certificate"),
+            doc("source"),
+            doc("date"),
+            doc("none")
+        );
     }
     for tree in db.list_trees().unwrap() {
         let issues = db.consistency_check(tree.id).unwrap();
@@ -32,9 +41,13 @@ fn main() {
         if let Some(dir) = std::env::args().nth(2) {
             let fc = db.file_check(tree.id, std::path::Path::new(&dir)).unwrap();
             let mut by: std::collections::BTreeMap<&str, usize> = Default::default();
-            for i in &fc { *by.entry(i.code).or_default() += 1; }
+            for i in &fc {
+                *by.entry(i.code).or_default() += 1;
+            }
             println!("   kontrola plików: {by:?}");
-            for i in fc.iter().filter(|i| i.severity == "error").take(5) { println!("   [plik] {} — {} {:?}", i.person_name, i.code, i.args); }
+            for i in fc.iter().filter(|i| i.severity == "error").take(5) {
+                println!("   [plik] {} — {} {:?}", i.person_name, i.code, i.args);
+            }
         }
         let dups = db.possible_duplicates(tree.id).unwrap();
         let dc = |c: &str| dups.iter().filter(|g| g.confidence == c).count();

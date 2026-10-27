@@ -26,10 +26,17 @@ fn fixture(data_dir: &Path) -> (Db, Person) {
         let path = format!("{rel}/{name}");
         fs::write(data_dir.join(&path), bytes).unwrap();
         db.add_media_file(&MediaFile {
-            id: Uuid::now_v7(), person_id: p.id, file_path: path, kind: "Photo".into(),
-            description: "opis".into(), date: "ok. 1950".into(), certificate_type: "None".into(),
-            sha256: sha(bytes), size: bytes.len() as u64,
-        }).unwrap();
+            id: Uuid::now_v7(),
+            person_id: p.id,
+            file_path: path,
+            kind: "Photo".into(),
+            description: "opis".into(),
+            date: "ok. 1950".into(),
+            certificate_type: "None".into(),
+            sha256: sha(bytes),
+            size: bytes.len() as u64,
+        })
+        .unwrap();
     }
     (db, p)
 }
@@ -95,9 +102,17 @@ fn import_odrzuca_ucieczke_poza_katalog() {
     let p = Person::new("X", "Y");
     db.insert_person(&p).unwrap();
     db.add_media_file(&MediaFile {
-        id: Uuid::now_v7(), person_id: p.id, file_path: "../../evil.txt".into(), kind: "Other".into(),
-        description: String::new(), date: String::new(), certificate_type: "None".into(), sha256: sha(b"x"), size: 1,
-    }).unwrap();
+        id: Uuid::now_v7(),
+        person_id: p.id,
+        file_path: "../../evil.txt".into(),
+        kind: "Other".into(),
+        description: String::new(),
+        date: String::new(),
+        certificate_type: "None".into(),
+        sha256: sha(b"x"),
+        size: 1,
+    })
+    .unwrap();
     let res = export_genpak(&db, &src, &tmp.path().join("c.genpak"));
     assert!(res.is_err());
 }

@@ -40,12 +40,29 @@ fn svc(category: &str, name: &str, url: &str) -> SearchService {
 /// Województwa z kodami Geneteki (parametr `w`). Dawne województwa II RP na Kresach mapujemy na najbliższy region
 /// dostępny w Genetece: Ukraina (21uk), Białoruś (22br), Litwa (23lt). Kody sprawdzone w wersji C# (2026-07-19).
 pub const VOIVODESHIPS: [(&str, &str); 23] = [
-    ("dolnośląskie", "01ds"), ("kujawsko-pomorskie", "02kp"), ("lubelskie", "03lb"), ("lubuskie", "04ls"), ("łódzkie", "05ld"),
-    ("małopolskie", "06mp"), ("mazowieckie", "07mz"), ("opolskie", "08op"), ("podkarpackie", "09pk"), ("podlaskie", "10pl"),
-    ("pomorskie", "11pm"), ("śląskie", "12sl"), ("świętokrzyskie", "13sk"), ("warmińsko-mazurskie", "14wm"), ("wielkopolskie", "15wp"),
+    ("dolnośląskie", "01ds"),
+    ("kujawsko-pomorskie", "02kp"),
+    ("lubelskie", "03lb"),
+    ("lubuskie", "04ls"),
+    ("łódzkie", "05ld"),
+    ("małopolskie", "06mp"),
+    ("mazowieckie", "07mz"),
+    ("opolskie", "08op"),
+    ("podkarpackie", "09pk"),
+    ("podlaskie", "10pl"),
+    ("pomorskie", "11pm"),
+    ("śląskie", "12sl"),
+    ("świętokrzyskie", "13sk"),
+    ("warmińsko-mazurskie", "14wm"),
+    ("wielkopolskie", "15wp"),
     ("zachodniopomorskie", "16zp"),
-    ("lwowskie", "21uk"), ("stanisławowskie", "21uk"), ("tarnopolskie", "21uk"), ("wołyńskie", "21uk"),
-    ("poleskie", "22br"), ("nowogródzkie", "22br"), ("wileńskie", "23lt"),
+    ("lwowskie", "21uk"),
+    ("stanisławowskie", "21uk"),
+    ("tarnopolskie", "21uk"),
+    ("wołyńskie", "21uk"),
+    ("poleskie", "22br"),
+    ("nowogródzkie", "22br"),
+    ("wileńskie", "23lt"),
 ];
 
 /// Kod Geneteki dla nazwy województwa (dokładnie, bez względu na wielkość liter); None, gdy nieznane.
@@ -92,18 +109,26 @@ pub fn defaults() -> Vec<SearchService> {
 
 /// (Nazwa, STARY domyślny szablon, NOWY szablon): aktualizujemy tylko wpisy z dokładnie starym szablonem.
 const TEMPLATE_MIGRATIONS: &[(&str, &str, &str)] = &[
-    ("FamilySearch",
-     "https://www.familysearch.org/search/record/results?q.givenName={imie}&q.surname={nazwisko}&q.birthLikePlace={miejsce}",
-     "https://www.familysearch.org/search/record/results?q.givenName={imie}&q.surname={nazwisko}"),
-    ("GEDBAS (DE)",
-     "https://gedbas.genealogy.net/search/simple?lastname={nazwisko}&firstname={imie}&placename={miejscowosc}&timelimit=none",
-     "https://gedbas.genealogy.net/search/simple?lastname={nazwisko}&firstname={imie}&placename=&timelimit=none"),
-    ("genealogy.net – metasearch (DE)",
-     "https://meta.genealogy.net/search?lastname={nazwisko}&placename={miejscowosc}",
-     "https://meta.genealogy.net/search?lastname={nazwisko}&placename="),
-    ("Google (ogólnie)",
-     "https://www.google.com/search?q=%22{imie_nazwisko}%22+{miejscowosc}+genealogia",
-     "https://www.google.com/search?q=%22{imie_nazwisko}%22+genealogia"),
+    (
+        "FamilySearch",
+        "https://www.familysearch.org/search/record/results?q.givenName={imie}&q.surname={nazwisko}&q.birthLikePlace={miejsce}",
+        "https://www.familysearch.org/search/record/results?q.givenName={imie}&q.surname={nazwisko}",
+    ),
+    (
+        "GEDBAS (DE)",
+        "https://gedbas.genealogy.net/search/simple?lastname={nazwisko}&firstname={imie}&placename={miejscowosc}&timelimit=none",
+        "https://gedbas.genealogy.net/search/simple?lastname={nazwisko}&firstname={imie}&placename=&timelimit=none",
+    ),
+    (
+        "genealogy.net – metasearch (DE)",
+        "https://meta.genealogy.net/search?lastname={nazwisko}&placename={miejscowosc}",
+        "https://meta.genealogy.net/search?lastname={nazwisko}&placename=",
+    ),
+    (
+        "Google (ogólnie)",
+        "https://www.google.com/search?q=%22{imie_nazwisko}%22+{miejscowosc}+genealogia",
+        "https://www.google.com/search?q=%22{imie_nazwisko}%22+genealogia",
+    ),
 ];
 
 /// Dokłada nowe serwisy domyślne i poprawia nietknięte szablony, ale tylko gdy `seeded_version` < `DEFAULTS_VERSION`
@@ -177,8 +202,14 @@ mod tests {
     use super::*;
 
     fn q() -> SearchQuery {
-        SearchQuery { first_name: "Jan Maria".into(), last_name: "Wróblewski".into(), locality: "Lipnica".into(),
-            voivodeship_name: "małopolskie".into(), geneteka_code: None, country: "Polska".into() }
+        SearchQuery {
+            first_name: "Jan Maria".into(),
+            last_name: "Wróblewski".into(),
+            locality: "Lipnica".into(),
+            voivodeship_name: "małopolskie".into(),
+            geneteka_code: None,
+            country: "Polska".into(),
+        }
     }
 
     #[test]

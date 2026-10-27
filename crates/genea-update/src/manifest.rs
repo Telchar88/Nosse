@@ -32,7 +32,11 @@ pub struct Manifest {
 /// Dozwolone adresy: https, a http tylko na tym komputerze (testy z lokalnym serwerem).
 pub fn url_allowed(url: &str) -> bool {
     let u = url.trim().to_ascii_lowercase();
-    u.starts_with("https://") || u.starts_with("http://127.0.0.1:") || u.starts_with("http://127.0.0.1/") || u.starts_with("http://localhost:") || u.starts_with("http://localhost/")
+    u.starts_with("https://")
+        || u.starts_with("http://127.0.0.1:")
+        || u.starts_with("http://127.0.0.1/")
+        || u.starts_with("http://localhost:")
+        || u.starts_with("http://localhost/")
 }
 
 impl Manifest {

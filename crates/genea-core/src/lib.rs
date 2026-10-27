@@ -7,5 +7,5 @@ pub mod model;
 pub mod research;
 pub mod services;
 
-pub use model::{FamilyMember, Gender, MediaFile, Person, Relation, RelationKind, Residence, Tree, MOVE_REASONS};
 pub use folders::{extract_year, to_db_path};
+pub use model::{FamilyMember, Gender, MediaFile, Person, Relation, RelationKind, Residence, Tree, MOVE_REASONS};

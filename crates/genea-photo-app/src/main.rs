@@ -5,20 +5,20 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bulkfaces;
-mod updates;
 mod facecmd;
 mod link;
 mod queue;
 mod scan;
 mod session;
+mod updates;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use genea_photo_core::filters::gauss_gray;
 use genea_photo_core::exif::{Exif, PhotoMeta};
+use genea_photo_core::filters::gauss_gray;
 use genea_photo_core::imageio;
 use genea_photo_core::pipeline;
 use genea_photo_core::settings::{BrushMode, BrushSettings, RetouchSettings};
@@ -68,7 +68,11 @@ fn list_dir(dir: String) -> Res<Vec<FileEntry>> {
         .flatten()
         .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
         .filter(|e| imageio::is_image_path(&e.path()))
-        .map(|e| FileEntry { name: e.file_name().to_string_lossy().to_string(), path: e.path().to_string_lossy().to_string(), size: e.metadata().map(|m| m.len()).unwrap_or(0) })
+        .map(|e| FileEntry {
+            name: e.file_name().to_string_lossy().to_string(),
+            path: e.path().to_string_lossy().to_string(),
+            size: e.metadata().map(|m| m.len()).unwrap_or(0),
+        })
         .collect();
     v.sort_by(|a, b| session::natural_cmp(&a.name, &b.name));
     Ok(v)
@@ -186,7 +190,11 @@ async fn render(state: tauri::State<'_, AppState>, settings: RetouchSettings, br
         let mut s = state.session.lock().map_err(err)?;
         s.cancel_running();
         let flag = s.new_job();
-        let src = if full_res { s.full_rotated().ok_or("Brak otwartego zdjęcia.")? } else { s.preview().cloned().ok_or("Brak otwartego zdjęcia.")? };
+        let src = if full_res {
+            s.full_rotated().ok_or("Brak otwartego zdjęcia.")?
+        } else {
+            s.preview().cloned().ok_or("Brak otwartego zdjęcia.")?
+        };
         let masks = s.masks_for(src.w, src.h);
         (src, masks, flag)
     };
@@ -279,7 +287,11 @@ fn brush_overlay(state: tauri::State<AppState>) -> Res<Response> {
     }
     let mut out = Vec::new();
     image::ImageEncoder::write_image(
-        image::codecs::png::PngEncoder::new_with_quality(&mut out, image::codecs::png::CompressionType::Fast, image::codecs::png::FilterType::NoFilter),
+        image::codecs::png::PngEncoder::new_with_quality(
+            &mut out,
+            image::codecs::png::CompressionType::Fast,
+            image::codecs::png::FilterType::NoFilter,
+        ),
         &rgba,
         w as u32,
         h as u32,
@@ -319,7 +331,11 @@ fn write_outputs(src_path: &Path, result: &Img, o: &SaveOptions, meta: &MetaEdit
         }
         if let Some(people) = &meta.1 {
             let joined = people.iter().map(|p| p.trim()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("; ");
-            if joined.is_empty() { x.remove(genea_photo_core::exif::TAG_XP_KEYWORDS) } else { x.set_xp(genea_photo_core::exif::TAG_XP_KEYWORDS, &joined) }
+            if joined.is_empty() {
+                x.remove(genea_photo_core::exif::TAG_XP_KEYWORDS)
+            } else {
+                x.set_xp(genea_photo_core::exif::TAG_XP_KEYWORDS, &joined)
+            }
         }
         x.set_ascii(genea_photo_core::exif::TAG_SOFTWARE, &format!("Genea Foto {}", env!("CARGO_PKG_VERSION")));
     })
@@ -329,7 +345,13 @@ fn write_outputs(src_path: &Path, result: &Img, o: &SaveOptions, meta: &MetaEdit
 
 /// Zapisuje bieżące zdjęcie w pełnej rozdzielczości (obrót, pędzel i retusz).
 #[tauri::command]
-async fn save_current(state: tauri::State<'_, AppState>, settings: RetouchSettings, brush: BrushSettings, options: SaveOptions, tree: Option<facecmd::TreeSave>) -> Res<Saved> {
+async fn save_current(
+    state: tauri::State<'_, AppState>,
+    settings: RetouchSettings,
+    brush: BrushSettings,
+    options: SaveOptions,
+    tree: Option<facecmd::TreeSave>,
+) -> Res<Saved> {
     let (path, src, masks, meta, faces_now, preview_dims) = {
         let s = state.session.lock().map_err(err)?;
         let path = s.path().ok_or("Brak otwartego zdjęcia.")?.to_path_buf();
@@ -357,7 +379,9 @@ async fn save_current(state: tauri::State<'_, AppState>, settings: RetouchSettin
     .map_err(err)??;
     // kopie do folderów osób i ramki twarzy — dopiero po zapisie plików wynikowych (z tagami)
     let tree_report = match &tree {
-        Some(ts) => Some(facecmd::copy_to_tree(&state, &files, ts, &tags_text, &faces_now, preview_dims.0, preview_dims.1, out_dims.0, out_dims.1)?),
+        Some(ts) => {
+            Some(facecmd::copy_to_tree(&state, &files, ts, &tags_text, &faces_now, preview_dims.0, preview_dims.1, out_dims.0, out_dims.1)?)
+        }
         None => None,
     };
     Ok(Saved { files, tree: tree_report })
@@ -366,7 +390,14 @@ async fn save_current(state: tauri::State<'_, AppState>, settings: RetouchSettin
 /// „Zapisz jako…”: to samo co zwykły zapis (pełna rozdzielczość, obrót, pędzel, metadane), ale do wskazanego pliku. NIE kopiuje niczego do
 /// drzewa i nie oznacza zdjęcia jako zapisanego — to jednorazowy eksport obok zwykłego obiegu.
 #[tauri::command]
-async fn save_as(state: tauri::State<'_, AppState>, settings: RetouchSettings, brush: BrushSettings, path: String, jpeg_quality: u8, tiff_lzw: bool) -> Res<String> {
+async fn save_as(
+    state: tauri::State<'_, AppState>,
+    settings: RetouchSettings,
+    brush: BrushSettings,
+    path: String,
+    jpeg_quality: u8,
+    tiff_lzw: bool,
+) -> Res<String> {
     let (src_path, src, masks, meta) = {
         let s = state.session.lock().map_err(err)?;
         let p = s.path().ok_or("Brak otwartego zdjęcia.")?.to_path_buf();
@@ -386,7 +417,11 @@ async fn save_as(state: tauri::State<'_, AppState>, settings: RetouchSettings, b
                 m.apply(x);
             }
             if let Some(people) = &meta.1 {
-                if people.is_empty() { x.remove(genea_photo_core::exif::TAG_XP_KEYWORDS) } else { x.set_xp(genea_photo_core::exif::TAG_XP_KEYWORDS, &people.join("; ")) }
+                if people.is_empty() {
+                    x.remove(genea_photo_core::exif::TAG_XP_KEYWORDS)
+                } else {
+                    x.set_xp(genea_photo_core::exif::TAG_XP_KEYWORDS, &people.join("; "))
+                }
             }
             x.set_ascii(genea_photo_core::exif::TAG_SOFTWARE, &format!("Genea Foto {}", env!("CARGO_PKG_VERSION")));
         })
@@ -434,9 +469,14 @@ fn batch_start(app: tauri::AppHandle, state: tauri::State<AppState>, jobs: Vec<B
             let path = PathBuf::from(&job.path);
             let r = (|| -> Res<()> {
                 let img = imageio::load(&path).map_err(err)?;
-                let img = if job.angle.abs() > 0.0 || job.crop.is_some() { straighten::apply(&img, job.angle, job.crop.map(Into::into)) } else { img };
+                let img = if job.angle.abs() > 0.0 || job.crop.is_some() {
+                    straighten::apply(&img, job.angle, job.crop.map(Into::into))
+                } else {
+                    img
+                };
                 let img = img.rotated(job.rotation);
-                let out = pipeline::apply(&img, &job.settings, None, &BrushSettings::default(), Some(&cancel)).map_err(|_| "anulowano".to_string())?;
+                let out = pipeline::apply(&img, &job.settings, None, &BrushSettings::default(), Some(&cancel))
+                    .map_err(|_| "anulowano".to_string())?;
                 write_outputs(&path, &out, &options, &(None, None))?;
                 Ok(())
             })();
@@ -448,7 +488,8 @@ fn batch_start(app: tauri::AppHandle, state: tauri::State<AppState>, jobs: Vec<B
                 BatchProgress { index: i + 1, total, path: job.path, ok: r.is_ok(), message: r.err().unwrap_or_default() },
             );
         }
-        let _ = app.emit("batch-done", serde_json::json!({ "total": total, "failed": failed, "cancelled": cancel.load(Ordering::Relaxed) }));
+        let _ =
+            app.emit("batch-done", serde_json::json!({ "total": total, "failed": failed, "cancelled": cancel.load(Ordering::Relaxed) }));
     });
     Ok(())
 }
@@ -488,7 +529,8 @@ fn get_meta_edit(state: tauri::State<AppState>) -> Res<Option<PhotoMeta>> {
 fn process_queue_item(state: &AppState, item: &queue::QueueItem, options: &SaveOptions, cancel: &AtomicBool) -> Res<()> {
     let path = PathBuf::from(&item.source_file);
     let img = imageio::load(&path).map_err(err)?;
-    let img = if item.angle.abs() > 0.0 || item.crop.is_some() { straighten::apply(&img, item.angle, item.crop.map(Into::into)) } else { img };
+    let img =
+        if item.angle.abs() > 0.0 || item.crop.is_some() { straighten::apply(&img, item.angle, item.crop.map(Into::into)) } else { img };
     let img = img.rotated(item.rotation);
     let out = pipeline::apply(&img, &item.settings, None, &BrushSettings::default(), Some(cancel)).map_err(|_| "anulowano".to_string())?;
     let tags: Vec<String> = item.people.iter().map(|p| p.tag.clone()).collect();
@@ -531,13 +573,17 @@ fn queue_run(app: tauri::AppHandle, state: tauri::State<AppState>, options: Save
             let r = process_queue_item(&state, &item, &options, &cancel);
             match &r {
                 Ok(()) => {
-                    let _ = state.queue.remove(&[item.source_file.clone()]);
+                    let _ = state.queue.remove(std::slice::from_ref(&item.source_file));
                 }
                 Err(_) => failed += 1,
             }
-            let _ = app.emit("batch-progress", BatchProgress { index: i + 1, total, path: item.source_file.clone(), ok: r.is_ok(), message: r.err().unwrap_or_default() });
+            let _ = app.emit(
+                "batch-progress",
+                BatchProgress { index: i + 1, total, path: item.source_file.clone(), ok: r.is_ok(), message: r.err().unwrap_or_default() },
+            );
         }
-        let _ = app.emit("batch-done", serde_json::json!({ "total": total, "failed": failed, "cancelled": cancel.load(Ordering::Relaxed) }));
+        let _ =
+            app.emit("batch-done", serde_json::json!({ "total": total, "failed": failed, "cancelled": cancel.load(Ordering::Relaxed) }));
     });
     Ok(total)
 }
@@ -630,7 +676,12 @@ struct ScanDone {
 fn finish_scan(bmp: &Path, o: &scan::ScanOptions, meta: Option<PhotoMeta>) -> Res<String> {
     let img = imageio::load(bmp).map_err(err)?;
     let ext = scan::extension_of(&o.format);
-    let target = scan::next_file_path(Path::new(&o.dir), &if o.prefix.trim().is_empty() { scan::default_prefix(&today_text()) } else { o.prefix.clone() }, ext, &now_text());
+    let target = scan::next_file_path(
+        Path::new(&o.dir),
+        &if o.prefix.trim().is_empty() { scan::default_prefix(&today_text()) } else { o.prefix.clone() },
+        ext,
+        &now_text(),
+    );
     std::fs::create_dir_all(&o.dir).map_err(|e| format!("Nie można utworzyć katalogu skanów: {e}"))?;
     let mut exif = Exif::default();
     if let Some(m) = &meta {
@@ -706,13 +757,83 @@ fn main() {
         .setup(|app| {
             let app_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&app_dir)?;
-            app.manage(AppState { session: Mutex::new(Session::default()), link: Mutex::new(None), queue: queue::QueueStore { file: app_dir.join("kolejka.json") }, app_dir, batch_cancel: Arc::new(AtomicBool::new(false)), updates: updates::Updates::default() });
+            app.manage(AppState {
+                session: Mutex::new(Session::default()),
+                link: Mutex::new(None),
+                queue: queue::QueueStore { file: app_dir.join("kolejka.json") },
+                app_dir,
+                batch_cancel: Arc::new(AtomicBool::new(false)),
+                updates: updates::Updates::default(),
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            updates::update_startup, updates::update_settings, updates::update_set_auto, updates::update_skip, updates::update_check, updates::update_install, updates::update_cancel, updates::update_restart, updates::quit_app,
-            facecmd::faces_memory_list, facecmd::faces_memory_delete, facecmd::link_open, facecmd::link_close, facecmd::link_persons, facecmd::link_create_person, facecmd::faces_detect, facecmd::faces_list, facecmd::faces_suggest, facecmd::faces_assign, facecmd::faces_unassign, facecmd::faces_reject, facecmd::set_people_tags, facecmd::resolve_conflicts, bulkfaces::seed_scan, bulkfaces::seed_apply, bulkfaces::unknown_scan, bulkfaces::unknown_apply, bulkfaces::face_crop, facecmd::year_of_text, save_as, thumbnail, scan_list, scan_max_dpi, scan_run, scan_dialog, scan_default_prefix, queue_list, queue_put, queue_remove, queue_run, get_meta_edit, list_dir, get_photo_meta, set_photo_meta, open_image, detect_straighten, apply_straighten, apply_crop, applied_source_ops, original_preview, render, rotate, brush_stroke, brush_undo, brush_clear, brush_has_marks, brush_overlay,
-            save_current, batch_start, batch_cancel, get_settings, set_settings, get_presets, builtin_presets, save_user_presets, info
+            updates::update_startup,
+            updates::update_settings,
+            updates::update_set_auto,
+            updates::update_skip,
+            updates::update_check,
+            updates::update_install,
+            updates::update_cancel,
+            updates::update_restart,
+            updates::quit_app,
+            facecmd::faces_memory_list,
+            facecmd::faces_memory_delete,
+            facecmd::link_open,
+            facecmd::link_close,
+            facecmd::link_persons,
+            facecmd::link_create_person,
+            facecmd::faces_detect,
+            facecmd::faces_list,
+            facecmd::faces_suggest,
+            facecmd::faces_assign,
+            facecmd::faces_unassign,
+            facecmd::faces_reject,
+            facecmd::set_people_tags,
+            facecmd::resolve_conflicts,
+            bulkfaces::seed_scan,
+            bulkfaces::seed_apply,
+            bulkfaces::unknown_scan,
+            bulkfaces::unknown_apply,
+            bulkfaces::face_crop,
+            facecmd::year_of_text,
+            save_as,
+            thumbnail,
+            scan_list,
+            scan_max_dpi,
+            scan_run,
+            scan_dialog,
+            scan_default_prefix,
+            queue_list,
+            queue_put,
+            queue_remove,
+            queue_run,
+            get_meta_edit,
+            list_dir,
+            get_photo_meta,
+            set_photo_meta,
+            open_image,
+            detect_straighten,
+            apply_straighten,
+            apply_crop,
+            applied_source_ops,
+            original_preview,
+            render,
+            rotate,
+            brush_stroke,
+            brush_undo,
+            brush_clear,
+            brush_has_marks,
+            brush_overlay,
+            save_current,
+            batch_start,
+            batch_cancel,
+            get_settings,
+            set_settings,
+            get_presets,
+            builtin_presets,
+            save_user_presets,
+            info
         ])
         .run(tauri::generate_context!())
         .expect("błąd uruchamiania aplikacji Genea Foto");

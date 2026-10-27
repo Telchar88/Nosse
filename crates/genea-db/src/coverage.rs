@@ -54,23 +54,46 @@ impl Db {
         let mut persons: HashMap<Uuid, Person> = HashMap::new();
         let mut gender: HashMap<Uuid, String> = HashMap::new();
         {
-            let mut st = self.conn.prepare("SELECT id, first_name, last_name, gender, birth_date, birth_year, death_date FROM persons WHERE deleted_at IS NULL")?;
+            let mut st = self.conn.prepare(
+                "SELECT id, first_name, last_name, gender, birth_date, birth_year, death_date FROM persons WHERE deleted_at IS NULL",
+            )?;
             let rows = st.query_map([], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?, r.get::<_, Option<i32>>(5)?, r.get::<_, String>(6)?))
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, String>(4)?,
+                    r.get::<_, Option<i32>>(5)?,
+                    r.get::<_, String>(6)?,
+                ))
             })?;
             for row in rows {
                 let (id, first, last, g, bd, by, dd) = row?;
                 let id = uuid_of(id);
                 gender.insert(id, g);
-                persons.insert(id, Person { id, name: format!("{last} {first}").trim().to_string(), birth_date: bd, birth_year: by, death_date: dd });
+                persons.insert(
+                    id,
+                    Person { id, name: format!("{last} {first}").trim().to_string(), birth_date: bd, birth_year: by, death_date: dd },
+                );
             }
         }
         // Rodzice: ojciec = pierwszy rodzic niebędący kobietą, matka = pierwszy rodzic płci żeńskiej.
         let mut parents: HashMap<Uuid, (Option<Uuid>, Option<Uuid>)> = HashMap::new();
         let mut spouses: HashMap<(Uuid, Uuid), (String, bool)> = HashMap::new(); // (mąż, żona) -> (data, ma źródło)
         {
-            let mut st = self.conn.prepare("SELECT person1_id, person2_id, kind, date, source_id FROM relationships WHERE deleted_at IS NULL ORDER BY created_at, id")?;
-            let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, Option<String>>(4)?)))?;
+            let mut st = self.conn.prepare(
+                "SELECT person1_id, person2_id, kind, date, source_id FROM relationships WHERE deleted_at IS NULL ORDER BY created_at, id",
+            )?;
+            let rows = st.query_map([], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, Option<String>>(4)?,
+                ))
+            })?;
             for row in rows {
                 let (a, b, kind, date, src) = row?;
                 let (a, b) = (uuid_of(a), uuid_of(b));
@@ -93,7 +116,9 @@ impl Db {
         // Zdarzenia ze źródłem i akty w plikach (istniejące na dysku).
         let mut event_src: HashSet<(Uuid, &'static str)> = HashSet::new(); // (osoba, "birth"|"death")
         {
-            let mut st = self.conn.prepare("SELECT person_id, kind, source_id FROM events WHERE deleted_at IS NULL AND source_id IS NOT NULL AND source_id <> ''")?;
+            let mut st = self.conn.prepare(
+                "SELECT person_id, kind, source_id FROM events WHERE deleted_at IS NULL AND source_id IS NOT NULL AND source_id <> ''",
+            )?;
             let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
             for row in rows {
                 let (p, kind) = row?;
@@ -107,7 +132,9 @@ impl Db {
         }
         let mut certs: HashSet<(Uuid, String)> = HashSet::new();
         {
-            let mut st = self.conn.prepare("SELECT person_id, certificate_type, file_path FROM media_files WHERE deleted_at IS NULL AND certificate_type <> 'None'")?;
+            let mut st = self.conn.prepare(
+                "SELECT person_id, certificate_type, file_path FROM media_files WHERE deleted_at IS NULL AND certificate_type <> 'None'",
+            )?;
             let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?;
             for row in rows {
                 let (p, cert, path) = row?;
@@ -129,7 +156,17 @@ impl Db {
                 continue;
             }
             let Some(p) = id.and_then(|i| persons.get(&i)) else {
-                rows.push(AncestorRow { number, generation, person_id: None, name: String::new(), birth_date: String::new(), birth: "none", marriage: "na", death: "na", death_date: String::new() });
+                rows.push(AncestorRow {
+                    number,
+                    generation,
+                    person_id: None,
+                    name: String::new(),
+                    birth_date: String::new(),
+                    birth: "none",
+                    marriage: "na",
+                    death: "na",
+                    death_date: String::new(),
+                });
                 continue;
             };
             let (father, mother) = parents.get(&p.id).copied().unwrap_or_default();
@@ -164,7 +201,17 @@ impl Db {
             let death = if dl.is_empty() && birth_year.is_some_and(|y| y > current_year - 100) { "na" } else { best(&dl) };
             // Ślub liczymy niżej, dla pary (2n, 2n+1) raz, i wpisujemy do obu wierszy.
             let marriage = "na";
-            rows.push(AncestorRow { number, generation, person_id: Some(p.id), name: p.name.clone(), birth_date: p.birth_date.clone(), birth, marriage, death, death_date: p.death_date.clone() });
+            rows.push(AncestorRow {
+                number,
+                generation,
+                person_id: Some(p.id),
+                name: p.name.clone(),
+                birth_date: p.birth_date.clone(),
+                birth,
+                marriage,
+                death,
+                death_date: p.death_date.clone(),
+            });
         }
         // Ślub: dla pary (2n, 2n+1) liczymy poziom raz i wpisujemy do obu wierszy.
         let index: HashMap<u32, usize> = rows.iter().enumerate().map(|(i, r)| (r.number, i)).collect();

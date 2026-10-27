@@ -35,7 +35,9 @@ pub fn vector_from_b64(s: &str) -> Vec<f32> {
     base64::engine::general_purpose::STANDARD
         .decode(s.trim())
         .unwrap_or_default()
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
         .collect()
 }
@@ -74,11 +76,28 @@ impl Db {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn add_face_embedding(&self, person_id: &str, model: &str, vector: &[f32], quality: f32, source_file: &str, face_box: &str, created_by: &str, negative: bool) -> Result<String> {
+    pub fn add_face_embedding(
+        &self,
+        person_id: &str,
+        model: &str,
+        vector: &[f32],
+        quality: f32,
+        source_file: &str,
+        face_box: &str,
+        created_by: &str,
+        negative: bool,
+    ) -> Result<String> {
         let row = new_row(vec![
-            ("person_id", person_id.into()), ("model_name", model.into()), ("dim", vector.len().to_string()), ("vector_b64", vector_to_b64(vector)),
-            ("is_negative", (negative as i32).to_string()), ("confirmed", (!negative as i32).to_string()), ("quality", quality.to_string()),
-            ("source_file", source_file.into()), ("face_box", face_box.into()), ("created_by", created_by.into()),
+            ("person_id", person_id.into()),
+            ("model_name", model.into()),
+            ("dim", vector.len().to_string()),
+            ("vector_b64", vector_to_b64(vector)),
+            ("is_negative", (negative as i32).to_string()),
+            ("confirmed", (!negative as i32).to_string()),
+            ("quality", quality.to_string()),
+            ("source_file", source_file.into()),
+            ("face_box", face_box.into()),
+            ("created_by", created_by.into()),
         ]);
         self.raw_upsert("face_embeddings", &row)?;
         Ok(row.id)
@@ -92,14 +111,32 @@ impl Db {
     /// Ramka twarzy osoby na zdjęciu o danej TREŚCI (rozmiar + SHA-256 szesnastkowo wielkimi literami — jak `PhotoFaceService::identify`
     /// w aplikacji Genea). Jedna ramka na osobę na zdjęciu: istniejąca jest aktualizowana.
     #[allow(clippy::too_many_arguments)]
-    pub fn upsert_face_mark(&self, person_id: &str, file_length: u64, file_hash: &str, file_name: &str, x: i32, y: i32, w: i32, h: i32) -> Result<()> {
+    pub fn upsert_face_mark(
+        &self,
+        person_id: &str,
+        file_length: u64,
+        file_hash: &str,
+        file_name: &str,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+    ) -> Result<()> {
         let existing = self.raw_rows("photo_face_marks")?.into_iter().find(|r| {
-            r.deleted_at.is_none() && text(r, "person_id") == person_id && text(r, "file_hash").eq_ignore_ascii_case(file_hash) && text(r, "file_length") == file_length.to_string()
+            r.deleted_at.is_none()
+                && text(r, "person_id") == person_id
+                && text(r, "file_hash").eq_ignore_ascii_case(file_hash)
+                && text(r, "file_length") == file_length.to_string()
         });
         let mut row = existing.unwrap_or_else(|| new_row(vec![("person_id", person_id.into())]));
         for (k, v) in [
-            ("file_length", file_length.to_string()), ("file_hash", file_hash.to_uppercase()), ("file_name", file_name.into()),
-            ("x", x.to_string()), ("y", y.to_string()), ("w", w.to_string()), ("h", h.to_string()),
+            ("file_length", file_length.to_string()),
+            ("file_hash", file_hash.to_uppercase()),
+            ("file_name", file_name.into()),
+            ("x", x.to_string()),
+            ("y", y.to_string()),
+            ("w", w.to_string()),
+            ("h", h.to_string()),
         ] {
             row.fields.insert(k.into(), Some(v));
         }

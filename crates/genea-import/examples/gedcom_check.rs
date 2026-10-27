@@ -15,8 +15,14 @@ fn main() {
     println!("Osoby z datą urodzenia: {}", src.persons.iter().filter(|p| f(p, |p| !p.birth_date.is_empty())).count());
     println!("Osoby z miejscem urodzenia: {}", src.persons.iter().filter(|p| f(p, |p| !p.birth_place.is_empty())).count());
     println!("Kobiety z nazwiskiem panieńskim: {}", src.persons.iter().filter(|p| f(p, |p| !p.maiden_name.is_empty())).count());
-    println!("Osoby z wierszem „Nazwisko po mężu” w uwagach: {}", src.persons.iter().filter(|p| f(p, |p| p.notes.iter().any(|n| n.starts_with("Nazwisko po mężu")))).count());
-    println!("Miejsca zamieszkania (bez urodzenia): {}", src.persons.iter().map(|p| p.residences.iter().filter(|r| r.reason != "Birth").count()).sum::<usize>());
+    println!(
+        "Osoby z wierszem „Nazwisko po mężu” w uwagach: {}",
+        src.persons.iter().filter(|p| f(p, |p| p.notes.iter().any(|n| n.starts_with("Nazwisko po mężu")))).count()
+    );
+    println!(
+        "Miejsca zamieszkania (bez urodzenia): {}",
+        src.persons.iter().map(|p| p.residences.iter().filter(|r| r.reason != "Birth").count()).sum::<usize>()
+    );
     println!("Ostrzeżenia: {}", src.warnings.len());
     for w in src.warnings.iter().take(20) {
         println!("  - {w}");

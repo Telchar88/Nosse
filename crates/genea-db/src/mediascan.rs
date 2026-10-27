@@ -49,14 +49,24 @@ impl Db {
             }
             for (sub, kind) in BUCKETS {
                 let Ok(rd) = std::fs::read_dir(data_dir.join(&folder).join(sub)) else { continue };
-                let mut names: Vec<String> = rd.flatten().filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false)).map(|e| e.file_name().to_string_lossy().to_string()).collect();
+                let mut names: Vec<String> = rd
+                    .flatten()
+                    .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+                    .map(|e| e.file_name().to_string_lossy().to_string())
+                    .collect();
                 names.sort();
                 for name in names {
                     let rel = folders::to_db_path(&Path::new(&folder).join(sub).join(&name));
                     if known.contains(&rel.to_lowercase()) {
                         continue;
                     }
-                    found.push(FoundFile { person_id: Uuid::parse_str(&id).unwrap_or_default(), person: format!("{last} {first}").trim().to_string(), rel_path: rel, file_name: name, kind });
+                    found.push(FoundFile {
+                        person_id: Uuid::parse_str(&id).unwrap_or_default(),
+                        person: format!("{last} {first}").trim().to_string(),
+                        rel_path: rel,
+                        file_name: name,
+                        kind,
+                    });
                 }
             }
         }
@@ -80,8 +90,15 @@ impl Db {
                     with_desc += 1;
                 }
                 db.add_media_file(&MediaFile {
-                    id: Uuid::now_v7(), person_id: f.person_id, file_path: f.rel_path.clone(), kind: f.kind.into(), description,
-                    date: String::new(), certificate_type: "None".into(), sha256: sha, size,
+                    id: Uuid::now_v7(),
+                    person_id: f.person_id,
+                    file_path: f.rel_path.clone(),
+                    kind: f.kind.into(),
+                    description,
+                    date: String::new(),
+                    certificate_type: "None".into(),
+                    sha256: sha,
+                    size,
                 })?;
                 added += 1;
             }
@@ -110,10 +127,26 @@ mod tests {
         std::fs::write(data.join(&rel).join("dokumenty/akt.pdf"), b"B").unwrap();
         std::fs::write(data.join(&rel).join("inne/x.bin"), b"C").unwrap();
         // jeden już zarejestrowany (wielkość liter w ścieżce bez znaczenia)
-        db.add_media_file(&MediaFile { id: Uuid::now_v7(), person_id: p.id, file_path: format!("{rel}/zdjecia/A.JPG"), kind: "Photo".into(), description: String::new(), date: String::new(), certificate_type: "None".into(), sha256: "x".into(), size: 1 }).unwrap();
+        db.add_media_file(&MediaFile {
+            id: Uuid::now_v7(),
+            person_id: p.id,
+            file_path: format!("{rel}/zdjecia/A.JPG"),
+            kind: "Photo".into(),
+            description: String::new(),
+            date: String::new(),
+            certificate_type: "None".into(),
+            sha256: "x".into(),
+            size: 1,
+        })
+        .unwrap();
         let found = db.find_unregistered(tree.id, data).unwrap();
-        assert_eq!(found.iter().map(|f| (f.file_name.as_str(), f.kind)).collect::<Vec<_>>(), vec![("akt.pdf", "Document"), ("x.bin", "Other")]);
-        let (added, with) = db.register_found(data, &found, |p| if p.extension().is_some_and(|e| e == "pdf") { "opis".into() } else { String::new() }).unwrap();
+        assert_eq!(
+            found.iter().map(|f| (f.file_name.as_str(), f.kind)).collect::<Vec<_>>(),
+            vec![("akt.pdf", "Document"), ("x.bin", "Other")]
+        );
+        let (added, with) = db
+            .register_found(data, &found, |p| if p.extension().is_some_and(|e| e == "pdf") { "opis".into() } else { String::new() })
+            .unwrap();
         assert_eq!((added, with), (2, 1));
         assert!(db.find_unregistered(tree.id, data).unwrap().is_empty());
         let media = db.list_person_media(p.id).unwrap();

@@ -1,9 +1,22 @@
 //! Rozbijanie zapisu miejsca „Miejscowość, województwo, kraj" na części.
 
 const VOIVODESHIPS: [&str; 16] = [
-    "dolnośląskie", "kujawsko-pomorskie", "lubelskie", "lubuskie", "łódzkie", "małopolskie", "mazowieckie",
-    "opolskie", "podkarpackie", "podlaskie", "pomorskie", "śląskie", "świętokrzyskie", "warmińsko-mazurskie",
-    "wielkopolskie", "zachodniopomorskie",
+    "dolnośląskie",
+    "kujawsko-pomorskie",
+    "lubelskie",
+    "lubuskie",
+    "łódzkie",
+    "małopolskie",
+    "mazowieckie",
+    "opolskie",
+    "podkarpackie",
+    "podlaskie",
+    "pomorskie",
+    "śląskie",
+    "świętokrzyskie",
+    "warmińsko-mazurskie",
+    "wielkopolskie",
+    "zachodniopomorskie",
 ];
 
 /// Zwraca nazwę województwa (małymi literami), jeśli tekst nim jest („Małopolskie", „woj. małopolskie",

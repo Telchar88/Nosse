@@ -24,9 +24,22 @@ fn live(db: &Db, table: &str) -> Vec<RawRow> {
 }
 
 fn relationship(db: &Db, a: Uuid, b: Uuid, kind: &str) {
-    let fields = [("person1_id", a.to_string()), ("person2_id", b.to_string()), ("kind", kind.to_string()), ("date", String::new()), ("place", String::new()), ("notes", String::new())]
-        .into_iter().map(|(k, v)| (k.to_string(), Some(v))).collect();
-    db.raw_upsert("relationships", &RawRow { id: Uuid::now_v7().to_string(), created_at: "t".into(), modified_at: "t".into(), deleted_at: None, fields }).unwrap();
+    let fields = [
+        ("person1_id", a.to_string()),
+        ("person2_id", b.to_string()),
+        ("kind", kind.to_string()),
+        ("date", String::new()),
+        ("place", String::new()),
+        ("notes", String::new()),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), Some(v)))
+    .collect();
+    db.raw_upsert(
+        "relationships",
+        &RawRow { id: Uuid::now_v7().to_string(), created_at: "t".into(), modified_at: "t".into(), deleted_at: None, fields },
+    )
+    .unwrap();
 }
 
 #[test]
@@ -47,9 +60,17 @@ fn kopia_drzewa_odtwarza_sie_jako_nowe_drzewo_z_plikami_i_powiazaniami() {
     let path = format!("{rel}/dokumenty/akt_ąę.pdf");
     fs::write(data.join(&path), bytes).unwrap();
     db.add_media_file(&MediaFile {
-        id: Uuid::now_v7(), person_id: jan.id, file_path: path.clone(), kind: "Document".into(), description: "akt".into(),
-        date: "1900".into(), certificate_type: "BirthCertificate".into(), sha256: sha(bytes), size: bytes.len() as u64,
-    }).unwrap();
+        id: Uuid::now_v7(),
+        person_id: jan.id,
+        file_path: path.clone(),
+        kind: "Document".into(),
+        description: "akt".into(),
+        date: "1900".into(),
+        certificate_type: "BirthCertificate".into(),
+        sha256: sha(bytes),
+        size: bytes.len() as u64,
+    })
+    .unwrap();
     relationship(&db, jan.id, anna.id, "Spouse");
     // relacja do osoby spoza drzewa NIE trafia do kopii
     relationship(&db, obcy.id, jan.id, "ParentChild");
@@ -74,7 +95,8 @@ fn kopia_drzewa_odtwarza_sie_jako_nowe_drzewo_z_plikami_i_powiazaniami() {
     assert!(data.join(&path).is_file(), "oryginał nietknięty");
     // małżeństwo odtworzone między NOWYMI osobami
     let new_ids: Vec<String> = db.list_persons(r.tree_id).unwrap().iter().map(|p| p.id.to_string()).collect();
-    let spouses: Vec<_> = live(&db, "relationships").into_iter().filter(|x| new_ids.contains(x.fields["person1_id"].as_ref().unwrap())).collect();
+    let spouses: Vec<_> =
+        live(&db, "relationships").into_iter().filter(|x| new_ids.contains(x.fields["person1_id"].as_ref().unwrap())).collect();
     assert_eq!(spouses.len(), 1);
     assert!(new_ids.contains(spouses[0].fields["person2_id"].as_ref().unwrap()));
 
@@ -98,8 +120,10 @@ fn kopia_drzewa_odtwarza_sie_jako_nowe_drzewo_z_plikami_i_powiazaniami() {
             let mut e = src.by_index(i).unwrap();
             let mut buf = Vec::new();
             e.read_to_end(&mut buf).unwrap();
-            if e.name().ends_with(".pdf") { buf = b"ZEPSUTE".to_vec(); }
-            out.start_file(e.name().to_string(), zip::write::SimpleFileOptions::default()).unwrap();
+            if e.name().unwrap().ends_with(".pdf") {
+                buf = b"ZEPSUTE".to_vec();
+            }
+            out.start_file(e.name().unwrap().to_string(), zip::write::SimpleFileOptions::default()).unwrap();
             out.write_all(&buf).unwrap();
         }
         out.finish().unwrap();

@@ -43,7 +43,11 @@ pub fn apply(
 ) -> Result<Img, Cancelled> {
     let mut cur = src.clone();
     let check = || -> Result<(), Cancelled> {
-        if cancel.map(|c| c.load(Ordering::Relaxed)).unwrap_or(false) { Err(Cancelled) } else { Ok(()) }
+        if cancel.map(|c| c.load(Ordering::Relaxed)).unwrap_or(false) {
+            Err(Cancelled)
+        } else {
+            Ok(())
+        }
     };
     let brush_step = |cur: &mut Img, mode: BrushMode| -> Result<(), Cancelled> {
         check()?;
@@ -56,15 +60,45 @@ pub fn apply(
     };
 
     brush_step(&mut cur, BrushMode::Heal)?;
-    if s.white_balance { check()?; cur = white_balance(&cur); }
-    if s.auto_levels { check()?; cur = auto_levels(&cur); }
-    if s.despeckle > 0 { check()?; cur = despeckle(&cur, zakres(s.despeckle, DESPECKLE)); }
-    if s.crease > 0 { check()?; cur = remove_creases(&cur, zakres(s.crease, CREASE)); }
-    if s.denoise > 0 { check()?; cur = denoise(&cur, s.denoise); }
-    if s.clarity > 0 { check()?; cur = clarity(&cur, zakres(s.clarity, CLARITY)); }
-    if s.brightness != 0 || s.contrast != 0 { check()?; cur = brightness_contrast(&cur, s.brightness, s.contrast as f64 * MOC_KONTRAST); }
-    if s.grayscale { check()?; cur = gray_to_rgb(&to_gray(&cur)); } else if s.saturation != 0 { check()?; cur = saturation(&cur, s.saturation); }
-    if s.sharpen > 0 { check()?; cur = sharpen(&cur, s.sharpen, s.sharpen_radius); }
+    if s.white_balance {
+        check()?;
+        cur = white_balance(&cur);
+    }
+    if s.auto_levels {
+        check()?;
+        cur = auto_levels(&cur);
+    }
+    if s.despeckle > 0 {
+        check()?;
+        cur = despeckle(&cur, zakres(s.despeckle, DESPECKLE));
+    }
+    if s.crease > 0 {
+        check()?;
+        cur = remove_creases(&cur, zakres(s.crease, CREASE));
+    }
+    if s.denoise > 0 {
+        check()?;
+        cur = denoise(&cur, s.denoise);
+    }
+    if s.clarity > 0 {
+        check()?;
+        cur = clarity(&cur, zakres(s.clarity, CLARITY));
+    }
+    if s.brightness != 0 || s.contrast != 0 {
+        check()?;
+        cur = brightness_contrast(&cur, s.brightness, s.contrast as f64 * MOC_KONTRAST);
+    }
+    if s.grayscale {
+        check()?;
+        cur = gray_to_rgb(&to_gray(&cur));
+    } else if s.saturation != 0 {
+        check()?;
+        cur = saturation(&cur, s.saturation);
+    }
+    if s.sharpen > 0 {
+        check()?;
+        cur = sharpen(&cur, s.sharpen, s.sharpen_radius);
+    }
 
     // wykończenie ręczne — PO wyostrzaniu, inaczej wyostrzanie cofnęłoby wygładzanie
     brush_step(&mut cur, BrushMode::Smooth)?;
@@ -299,7 +333,8 @@ mod tests {
         let mut img = scene();
         let clean = img.clone();
         for (x, y) in [(50usize, 40usize), (51, 40), (50, 41), (51, 41)] {
-            img.data[(y * 200 + x) * 3..(y * 200 + x) * 3 + 3].copy_from_slice(&[255, 255, 255]); // plamka 2x2
+            img.data[(y * 200 + x) * 3..(y * 200 + x) * 3 + 3].copy_from_slice(&[255, 255, 255]);
+            // plamka 2x2
         }
         // duży jasny prostokąt (np. okno) — NIE jest plamką
         for y in 90..110 {
@@ -376,7 +411,8 @@ mod tests {
         }
         let mut masks = BrushMasks::new();
         masks.insert(BrushMode::Heal, mask);
-        let out = apply(&img, &RetouchSettings::default(), Some(&masks), &BrushSettings { size: 20, softness: 0, strength: 100 }, None).unwrap();
+        let out =
+            apply(&img, &RetouchSettings::default(), Some(&masks), &BrushSettings { size: 20, softness: 0, strength: 100 }, None).unwrap();
         let err = (out.px(85, 65)[0] as i32 - clean.px(85, 65)[0] as i32).abs();
         assert!(err <= 12, "{err}");
         assert_eq!(out.px(10, 10), img.px(10, 10));

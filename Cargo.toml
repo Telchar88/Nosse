@@ -17,11 +17,11 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 rusqlite = { version = "0.32", features = ["bundled"] }
 tempfile = "3"
 serde_json = "1"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 ureq = { version = "2", features = ["json"] }
 base64 = "0.22"
 calamine = "0.37"
-rust_xlsxwriter = "0.79"
+rust_xlsxwriter = "0.101"
 encoding_rs = "0.8"
 
 # Zależności zoptymalizowane także w trybie dev: dekodowanie dużych skanów (TIFF), skróty SHA-256 i ZIP są wtedy kilkakrotnie szybsze.

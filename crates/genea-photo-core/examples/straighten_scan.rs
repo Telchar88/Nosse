@@ -1,5 +1,4 @@
 //! Przegląd katalogu: ile zdjęć dostaje propozycję prostowania/kadru. straighten_scan <katalog>
-use std::path::Path;
 use genea_photo_core::{imageio, straighten};
 
 fn main() {

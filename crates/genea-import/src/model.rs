@@ -59,14 +59,17 @@ impl ImportedPerson {
     /// Miejsce urodzenia staje się pierwszym miejscem zamieszkania (powód: Urodzenie).
     pub fn add_birth_residence(&mut self) {
         if !self.birth_place.is_empty() {
-            self.residences.insert(0, ImportedResidence {
-                city: self.birth_place.clone(),
-                region: self.birth_voivodeship.clone(),
-                country: self.birth_country.clone(),
-                date: self.birth_date.clone(),
-                reason: "Birth".into(),
-                ..Default::default()
-            });
+            self.residences.insert(
+                0,
+                ImportedResidence {
+                    city: self.birth_place.clone(),
+                    region: self.birth_voivodeship.clone(),
+                    country: self.birth_country.clone(),
+                    date: self.birth_date.clone(),
+                    reason: "Birth".into(),
+                    ..Default::default()
+                },
+            );
         }
     }
 

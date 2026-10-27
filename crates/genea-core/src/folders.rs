@@ -7,8 +7,8 @@ pub const SUBFOLDERS: [&str; 3] = ["zdjecia", "dokumenty", "inne"];
 
 /// Zastrzeżone nazwy plików w Windows (bez względu na wielkość liter i rozszerzenie).
 const WINDOWS_RESERVED: [&str; 22] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-    "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4",
+    "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
 /// Najdłuższa nazwa pojedynczego elementu ścieżki (znaki). Zapas względem limitu 255 w Windows i Linuksie.
@@ -73,7 +73,11 @@ pub fn extract_year(date: &str) -> Option<i32> {
 /// Nazwa podfolderu nazwiska (puste nazwisko -> "Nieznane").
 pub fn surname_folder(last_name: &str) -> String {
     let s = sanitize(last_name);
-    if s.is_empty() { "Nieznane".to_string() } else { s }
+    if s.is_empty() {
+        "Nieznane".to_string()
+    } else {
+        s
+    }
 }
 
 /// `Nazwisko_Imię_Rok`; z kilku imion bierzemy tylko pierwsze.
@@ -159,10 +163,7 @@ mod tests {
 
     #[test]
     fn sciezka() {
-        assert_eq!(
-            person_relative_path("Józef", "Wróblewski", Some(1947)),
-            PathBuf::from("Wróblewski/Wróblewski_Józef_1947")
-        );
+        assert_eq!(person_relative_path("Józef", "Wróblewski", Some(1947)), PathBuf::from("Wróblewski/Wróblewski_Józef_1947"));
     }
 
     #[test]

@@ -131,10 +131,17 @@ impl Db {
             let existing = db.live("scan_books")?.into_iter().find(|b| text(b, "folder_path").eq_ignore_ascii_case(folder));
             let is_new = existing.is_none();
             let mut book = existing.unwrap_or_else(|| {
-                row(Uuid::now_v7().to_string(), vec![
-                    ("folder_path", folder.into()), ("name", name.into()), ("file_count", "0".into()),
-                    ("last_file_name", String::new()), ("last_page", "1".into()), ("last_opened_at", String::new()),
-                ])
+                row(
+                    Uuid::now_v7().to_string(),
+                    vec![
+                        ("folder_path", folder.into()),
+                        ("name", name.into()),
+                        ("file_count", "0".into()),
+                        ("last_file_name", String::new()),
+                        ("last_page", "1".into()),
+                        ("last_opened_at", String::new()),
+                    ],
+                )
             });
             let resume_file = Some(text(&book, "last_file_name")).filter(|s| !s.is_empty());
             let resume_page = num(&book, "last_page").max(1);
@@ -155,9 +162,18 @@ impl Db {
                     }
                     None => {
                         added += 1;
-                        db.raw_upsert("scan_files", &row(Uuid::now_v7().to_string(), vec![
-                            ("book_id", book.id.clone()), ("file_name", n.clone()), ("sort_index", i.to_string()), ("missing", "0".into()),
-                        ]))?;
+                        db.raw_upsert(
+                            "scan_files",
+                            &row(
+                                Uuid::now_v7().to_string(),
+                                vec![
+                                    ("book_id", book.id.clone()),
+                                    ("file_name", n.clone()),
+                                    ("sort_index", i.to_string()),
+                                    ("missing", "0".into()),
+                                ],
+                            ),
+                        )?;
                     }
                 }
             }
@@ -220,7 +236,11 @@ impl Db {
         if name.is_empty() {
             return Err(DbError::Invalid("Nazwa księgi nie może być pusta.".into()));
         }
-        let mut b = self.live("scan_books")?.into_iter().find(|b| b.id == book_id).ok_or_else(|| DbError::Invalid("Nie ma takiej księgi.".into()))?;
+        let mut b = self
+            .live("scan_books")?
+            .into_iter()
+            .find(|b| b.id == book_id)
+            .ok_or_else(|| DbError::Invalid("Nie ma takiej księgi.".into()))?;
         b.fields.insert("name".into(), Some(name.into()));
         self.raw_upsert("scan_books", &b)
     }
@@ -261,10 +281,16 @@ impl Db {
                     }
                 }
             }
-            let mut rec = row(r.id.to_string(), vec![
-                ("book_id", r.book_id.clone()), ("file_name", r.file_name.clone()), ("page", r.page.to_string()),
-                ("kind", r.kind.clone()), ("note", r.note.clone()),
-            ]);
+            let mut rec = row(
+                r.id.to_string(),
+                vec![
+                    ("book_id", r.book_id.clone()),
+                    ("file_name", r.file_name.clone()),
+                    ("page", r.page.to_string()),
+                    ("kind", r.kind.clone()),
+                    ("note", r.note.clone()),
+                ],
+            );
             if let Some(old) = db.raw_rows("scan_bookmarks")?.into_iter().find(|o| o.id == rec.id) {
                 rec.created_at = old.created_at;
             }
@@ -274,7 +300,8 @@ impl Db {
 
     pub fn delete_bookmark(&self, id: Uuid) -> Result<()> {
         let t = chrono::Utc::now().to_rfc3339();
-        self.conn.execute("UPDATE scan_bookmarks SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1", rusqlite::params![id.to_string(), t])?;
+        self.conn
+            .execute("UPDATE scan_bookmarks SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1", rusqlite::params![id.to_string(), t])?;
         Ok(())
     }
 

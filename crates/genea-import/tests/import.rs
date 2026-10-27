@@ -1,3 +1,6 @@
+// Testy budują dane krok po kroku (Default + przypisania) - czytelniej niż długi literał ze struct update.
+#![allow(clippy::field_reassign_with_default)]
+
 use std::fs;
 
 use genea_core::Gender;
@@ -22,14 +25,20 @@ fn plik_wzorcowy_odczyt() {
     let jozef = &src.persons[0];
     assert_eq!((jozef.first_name.as_str(), jozef.last_name.as_str()), ("Józef Antoni", "Wróblewski"));
     assert_eq!(jozef.birth_date, "22 lutego 1947");
-    assert_eq!((jozef.birth_place.as_str(), jozef.birth_voivodeship.as_str(), jozef.birth_country.as_str()), ("Wieliczka", "małopolskie", "Polska"));
+    assert_eq!(
+        (jozef.birth_place.as_str(), jozef.birth_voivodeship.as_str(), jozef.birth_country.as_str()),
+        ("Wieliczka", "małopolskie", "Polska")
+    );
     assert_eq!(jozef.death_date, "ok. 2010");
     assert_eq!(jozef.cemetery, "Cmentarz Rakowicki, Kraków");
     assert_eq!(jozef.occupation, "górnik");
     // pierwsze miejsce = urodzenie, drugie = RESI z ulicą
     assert_eq!(jozef.residences.len(), 2);
     assert_eq!((jozef.residences[0].reason.as_str(), jozef.residences[0].city.as_str()), ("Birth", "Wieliczka"));
-    assert_eq!((jozef.residences[1].street.as_str(), jozef.residences[1].city.as_str(), jozef.residences[1].date.as_str()), ("ul. Długa 12", "Kraków", "1975"));
+    assert_eq!(
+        (jozef.residences[1].street.as_str(), jozef.residences[1].city.as_str(), jozef.residences[1].date.as_str()),
+        ("ul. Długa 12", "Kraków", "1975")
+    );
 
     // kobieta z jednoznacznym _MARNM: nazwisko po mężu, panieńskie z NAME; polska data z kropkami
     let anna = &src.persons[1];
@@ -128,12 +137,19 @@ fn skala_645_osob_199_rodzin() {
         if female {
             t += &format!("2 _MARNM Mężowskie{}\r\n", i % 40);
         }
-        t += &format!("1 SEX {}\r\n1 BIRT\r\n2 DATE {}\r\n2 PLAC Miasto{}, małopolskie, Polska\r\n", if female { "F" } else { "M" }, dates[i % dates.len()], i % 30);
+        t += &format!(
+            "1 SEX {}\r\n1 BIRT\r\n2 DATE {}\r\n2 PLAC Miasto{}, małopolskie, Polska\r\n",
+            if female { "F" } else { "M" },
+            dates[i % dates.len()],
+            i % 30
+        );
     }
     for f in 1..=199 {
         let (h, w) = (f * 2 - 1, f * 2);
         t += &format!("0 @F{f}@ FAM\r\n1 HUSB @I{h}@\r\n1 WIFE @I{w}@\r\n");
-        if f * 2 + 1 <= 645 { t += &format!("1 CHIL @I{}@\r\n", f * 2 + 1); }
+        if f * 2 < 645 {
+            t += &format!("1 CHIL @I{}@\r\n", f * 2 + 1);
+        }
         t += "1 MARR\r\n2 DATE 1 JAN 1900\r\n";
     }
     t += "0 TRLR\r\n";
@@ -188,7 +204,10 @@ fn excel_szablon_i_odczyt() {
     assert_eq!(src.persons.len(), 2);
     assert_eq!(src.warnings.len(), 1);
     let jan = &src.persons[0];
-    assert_eq!((jan.last_name.as_str(), jan.birth_date.as_str(), jan.gender, jan.occupation.as_str()), ("Kowalski", "1918", Some(true), "stolarz"));
+    assert_eq!(
+        (jan.last_name.as_str(), jan.birth_date.as_str(), jan.gender, jan.occupation.as_str()),
+        ("Kowalski", "1918", Some(true), "stolarz")
+    );
     assert_eq!(jan.residences[0].reason, "Birth");
     let ewa = &src.persons[1];
     assert_eq!((ewa.birth_date.as_str(), ewa.gender), ("22 lutego 1968", Some(false)));
@@ -210,17 +229,36 @@ fn eksport_gedcom_i_ponowny_import_zgadzaja_sie() {
     use genea_db::Db;
     let db = Db::open_in_memory().unwrap();
     let t = db.create_tree("Rodzina Testowa").unwrap();
-    let mut jan = Person::new("Jan Maria", "Kowalski"); jan.gender = Gender::Male; jan.birth_date = "22 lutego 1900".into(); jan.birth_place = "Lipnica".into();
-    jan.birth_voivodeship = "małopolskie".into(); jan.birth_country = "Polska".into(); jan.death_date = "ok. 1960".into(); jan.death_cemetery = "Rakowicki".into(); jan.notes = "linia 1\nlinia 2".into();
-    let mut ewa = Person::new("Ewa", "Kowalska"); ewa.gender = Gender::Female; ewa.maiden_name = "Nowak".into();
-    let mut dziecko = Person::new("Adam", "Kowalski"); dziecko.gender = Gender::Male; dziecko.birth_date = "1925".into();
-    for p in [&jan, &ewa, &dziecko] { db.insert_person(p).unwrap(); db.add_person_to_tree(t.id, p.id, "").unwrap(); }
+    let mut jan = Person::new("Jan Maria", "Kowalski");
+    jan.gender = Gender::Male;
+    jan.birth_date = "22 lutego 1900".into();
+    jan.birth_place = "Lipnica".into();
+    jan.birth_voivodeship = "małopolskie".into();
+    jan.birth_country = "Polska".into();
+    jan.death_date = "ok. 1960".into();
+    jan.death_cemetery = "Rakowicki".into();
+    jan.notes = "linia 1\nlinia 2".into();
+    let mut ewa = Person::new("Ewa", "Kowalska");
+    ewa.gender = Gender::Female;
+    ewa.maiden_name = "Nowak".into();
+    let mut dziecko = Person::new("Adam", "Kowalski");
+    dziecko.gender = Gender::Male;
+    dziecko.birth_date = "1925".into();
+    for p in [&jan, &ewa, &dziecko] {
+        db.insert_person(p).unwrap();
+        db.add_person_to_tree(t.id, p.id, "").unwrap();
+    }
     db.link_relative(jan.id, ewa.id, Relation::Wife, None).unwrap();
     let rel = db.family_of(jan.id).unwrap()[0].relationship_id;
     db.update_relationship(rel, "1920", "Kraków", "").unwrap();
     db.link_relative(jan.id, dziecko.id, Relation::Son, Some(ewa.id)).unwrap();
     let mut res = genea_core::Residence::default();
-    res.id = uuid::Uuid::now_v7(); res.person_id = jan.id; res.street = "Długa".into(); res.house_number = "12".into(); res.city = "Kraków".into(); res.date_from = "1930".into();
+    res.id = uuid::Uuid::now_v7();
+    res.person_id = jan.id;
+    res.street = "Długa".into();
+    res.house_number = "12".into();
+    res.city = "Kraków".into();
+    res.date_from = "1930".into();
     db.save_residence(&res).unwrap();
 
     let text = genea_import::export_gedcom(&db, &t).unwrap();
@@ -230,7 +268,10 @@ fn eksport_gedcom_i_ponowny_import_zgadzaja_sie() {
     assert_eq!(src.persons.len(), 3);
     let by = |first: &str| src.persons.iter().find(|p| p.first_name == first).unwrap();
     let j = by("Jan Maria");
-    assert_eq!((j.last_name.as_str(), j.birth_date.as_str(), j.birth_place.as_str(), j.cemetery.as_str()), ("Kowalski", "22 lutego 1900", "Lipnica", "Rakowicki"));
+    assert_eq!(
+        (j.last_name.as_str(), j.birth_date.as_str(), j.birth_place.as_str(), j.cemetery.as_str()),
+        ("Kowalski", "22 lutego 1900", "Lipnica", "Rakowicki")
+    );
     assert_eq!(j.notes.join("\n"), "linia 1\nlinia 2");
     // import dokłada miejsce urodzenia jako pierwsze miejsce zamieszkania; drugie to nasz RESI z ulicą i miastem
     assert_eq!(j.residences.len(), 2);

@@ -42,7 +42,11 @@ impl Program {
     }
     /// Program startowy rozpoznaje, kim jest, po WŁASNEJ nazwie pliku (ten sam plik skopiowany pod dwiema nazwami).
     pub fn from_launcher_name(name: &str) -> Program {
-        if name.to_lowercase().contains("foto") { Program::Foto } else { Program::Genea }
+        if name.to_lowercase().contains("foto") {
+            Program::Foto
+        } else {
+            Program::Genea
+        }
     }
     pub const ALL: [Program; 2] = [Program::Genea, Program::Foto];
 }
@@ -90,7 +94,13 @@ impl Layout {
     /// Wersje obecne w `wersje/` (z oboma programami), od najnowszej.
     pub fn installed(&self) -> Vec<String> {
         let mut v: Vec<String> = std::fs::read_dir(self.versions())
-            .map(|rd| rd.flatten().filter_map(|e| e.file_name().to_str().map(String::from)).filter(|n| is_version(n)).filter(|n| self.exe_of(n, Program::Genea).is_file()).collect())
+            .map(|rd| {
+                rd.flatten()
+                    .filter_map(|e| e.file_name().to_str().map(String::from))
+                    .filter(|n| is_version(n))
+                    .filter(|n| self.exe_of(n, Program::Genea).is_file())
+                    .collect()
+            })
             .unwrap_or_default();
         v.sort_by(|a, b| cmp_versions(b, a));
         v
@@ -120,7 +130,8 @@ pub fn plan_launch(mut st: InstallState, present: impl Fn(&str) -> bool, newest:
         }
         st.pending.clear();
     }
-    let ask = (!st.confirmed && st.attempts >= 1 && !st.previous.is_empty() && present(&st.previous)).then(|| (st.current.clone(), st.previous.clone()));
+    let ask = (!st.confirmed && st.attempts >= 1 && !st.previous.is_empty() && present(&st.previous))
+        .then(|| (st.current.clone(), st.previous.clone()));
     LaunchPlan { state: st, ask_rollback: ask }
 }
 
@@ -181,7 +192,10 @@ mod tests {
         assert_eq!(p2.ask_rollback, Some(("2.0.2".into(), "2.0.1".into())));
         let mut s2 = p2.state;
         assert_eq!(apply_rollback(&mut s2, true).as_deref(), Some("2.0.2"));
-        assert_eq!((s2.current.as_str(), s2.previous.as_str(), s2.confirmed, s2.rejected.clone()), ("2.0.1", "", true, vec!["2.0.2".to_string()]));
+        assert_eq!(
+            (s2.current.as_str(), s2.previous.as_str(), s2.confirmed, s2.rejected.clone()),
+            ("2.0.1", "", true, vec!["2.0.2".to_string()])
+        );
         count_attempt(&mut s2);
         assert_eq!(s2.attempts, 0, "potwierdzona wersja nie liczy prób");
     }

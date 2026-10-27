@@ -21,17 +21,33 @@ pub fn gray_to_rgb(g: &Gray) -> Img {
 }
 
 fn srgb_to_linear(v: f32) -> f32 {
-    if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
 }
 fn linear_to_srgb(v: f32) -> f32 {
-    if v <= 0.0031308 { 12.92 * v } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }
+    if v <= 0.0031308 {
+        12.92 * v
+    } else {
+        1.055 * v.powf(1.0 / 2.4) - 0.055
+    }
 }
 
 fn lab_f(t: f32) -> f32 {
-    if t > 0.008856 { t.cbrt() } else { 7.787 * t + 16.0 / 116.0 }
+    if t > 0.008856 {
+        t.cbrt()
+    } else {
+        7.787 * t + 16.0 / 116.0
+    }
 }
 fn lab_finv(t: f32) -> f32 {
-    if t > 0.206893 { t * t * t } else { (t - 16.0 / 116.0) / 7.787 }
+    if t > 0.206893 {
+        t * t * t
+    } else {
+        (t - 16.0 / 116.0) / 7.787
+    }
 }
 
 const XN: f32 = 0.950456;
@@ -72,7 +88,7 @@ pub fn from_lab(l: &Gray, a: &Gray, b: &Gray) -> Img {
         let x = lab_finv(fx) * XN;
         let z = lab_finv(fz) * ZN;
         let y = if ll > 7.9996 { y } else { lab_finv(fy) };
-        let r = 3.240479 * x - 1.537150 * y - 0.498535 * z;
+        let r = 3.240479 * x - 1.537_15 * y - 0.498535 * z;
         let g = -0.969256 * x + 1.875991 * y + 0.041556 * z;
         let bl = 0.055648 * x - 0.204043 * y + 1.057311 * z;
         px[0] = sat(linear_to_srgb(r.clamp(0.0, 1.0)) * 255.0);

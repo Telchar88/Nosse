@@ -22,19 +22,26 @@ fn s(v: &str) -> Option<String> {
 
 impl Db {
     fn put_row(&self, table: &str, id: Uuid, fields: Vec<(&str, Option<String>)>) -> Result<()> {
-        let created: Option<String> = self.conn.query_row(&format!("SELECT created_at FROM {table} WHERE id = ?1"), [id.to_string()], |r| r.get(0)).optional()?;
-        self.raw_upsert(table, &RawRow {
-            id: id.to_string(),
-            created_at: created.unwrap_or_else(now),
-            modified_at: now(),
-            deleted_at: None,
-            fields: fields.into_iter().map(|(k, v)| (k.to_string(), v)).collect::<BTreeMap<_, _>>(),
-        })
+        let created: Option<String> =
+            self.conn.query_row(&format!("SELECT created_at FROM {table} WHERE id = ?1"), [id.to_string()], |r| r.get(0)).optional()?;
+        self.raw_upsert(
+            table,
+            &RawRow {
+                id: id.to_string(),
+                created_at: created.unwrap_or_else(now),
+                modified_at: now(),
+                deleted_at: None,
+                fields: fields.into_iter().map(|(k, v)| (k.to_string(), v)).collect::<BTreeMap<_, _>>(),
+            },
+        )
     }
 
     fn soft_delete(&self, table: &str, id: Uuid) -> Result<()> {
         let t = now();
-        self.conn.execute(&format!("UPDATE {table} SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1 AND deleted_at IS NULL"), params![id.to_string(), t])?;
+        self.conn.execute(
+            &format!("UPDATE {table} SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1 AND deleted_at IS NULL"),
+            params![id.to_string(), t],
+        )?;
         Ok(())
     }
 
@@ -60,14 +67,21 @@ impl Db {
 
     /// Wszystkie tropy osób z drzewa (widok „całe drzewo”).
     pub fn list_tree_leads(&self, tree_id: Uuid) -> Result<Vec<LeadView>> {
-        self.leads_where("l.person_id IN (SELECT person_id FROM tree_persons WHERE tree_id = ?1 AND deleted_at IS NULL)", tree_id.to_string())
+        self.leads_where(
+            "l.person_id IN (SELECT person_id FROM tree_persons WHERE tree_id = ?1 AND deleted_at IS NULL)",
+            tree_id.to_string(),
+        )
     }
 
     pub fn save_lead(&self, l: &LeadRecord) -> Result<()> {
         if l.text.trim().is_empty() && l.url.trim().is_empty() {
             return Err(DbError::Invalid("Podaj opis albo adres tropu.".into()));
         }
-        self.put_row("research_leads", l.id, vec![("person_id", Some(l.person_id.to_string())), ("text", txt(&l.text)), ("url", txt(&l.url))])
+        self.put_row(
+            "research_leads",
+            l.id,
+            vec![("person_id", Some(l.person_id.to_string())), ("text", txt(&l.text)), ("url", txt(&l.url))],
+        )
     }
 
     pub fn delete_lead(&self, id: Uuid) -> Result<()> {
@@ -81,7 +95,15 @@ impl Db {
             "SELECT id, person_id, question, status, answer, created_on, closed_on FROM research_questions WHERE person_id = ?1 AND deleted_at IS NULL ORDER BY created_at, id",
         )?;
         let rows = st.query_map([person_id.to_string()], |r| {
-            Ok(QuestionRecord { id: uuid_of(r.get(0)?), person_id: uuid_of(r.get(1)?), question: r.get(2)?, status: r.get(3)?, answer: r.get(4)?, created_on: r.get(5)?, closed_on: r.get(6)? })
+            Ok(QuestionRecord {
+                id: uuid_of(r.get(0)?),
+                person_id: uuid_of(r.get(1)?),
+                question: r.get(2)?,
+                status: r.get(3)?,
+                answer: r.get(4)?,
+                created_on: r.get(5)?,
+                closed_on: r.get(6)?,
+            })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -96,16 +118,25 @@ impl Db {
         if q.status == "Answered" && q.answer.trim().is_empty() {
             return Err(DbError::Invalid("Pytanie rozstrzygnięte wymaga wpisanego ustalenia.".into()));
         }
-        self.put_row("research_questions", q.id, vec![
-            ("person_id", Some(q.person_id.to_string())), ("question", txt(&q.question)), ("status", txt(&q.status)), ("answer", s(&q.answer)),
-            ("created_on", txt(&q.created_on)), ("closed_on", txt(&q.closed_on)),
-        ])
+        self.put_row(
+            "research_questions",
+            q.id,
+            vec![
+                ("person_id", Some(q.person_id.to_string())),
+                ("question", txt(&q.question)),
+                ("status", txt(&q.status)),
+                ("answer", s(&q.answer)),
+                ("created_on", txt(&q.created_on)),
+                ("closed_on", txt(&q.closed_on)),
+            ],
+        )
     }
 
     /// Usuwa pytanie i odpina je od wpisów dziennika (same wpisy zostają).
     pub fn delete_question(&self, id: Uuid) -> Result<()> {
         let t = now();
-        self.conn.execute("UPDATE research_log SET question_id = NULL, modified_at = ?2 WHERE question_id = ?1", params![id.to_string(), t])?;
+        self.conn
+            .execute("UPDATE research_log SET question_id = NULL, modified_at = ?2 WHERE question_id = ?1", params![id.to_string(), t])?;
         self.soft_delete("research_questions", id)
     }
 
@@ -117,8 +148,14 @@ impl Db {
         )?;
         let rows = st.query_map([person_id.to_string()], |r| {
             Ok(LogRecord {
-                id: uuid_of(r.get(0)?), person_id: uuid_of(r.get(1)?), question_id: opt(r.get(2)?), searched_on: r.get(3)?, searched_where: r.get(4)?,
-                outcome: r.get(5)?, notes: r.get(6)?, source_id: opt(r.get(7)?),
+                id: uuid_of(r.get(0)?),
+                person_id: uuid_of(r.get(1)?),
+                question_id: opt(r.get(2)?),
+                searched_on: r.get(3)?,
+                searched_where: r.get(4)?,
+                outcome: r.get(5)?,
+                notes: r.get(6)?,
+                source_id: opt(r.get(7)?),
             })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
@@ -131,10 +168,19 @@ impl Db {
         if !LOG_OUTCOMES.contains(&l.outcome.as_str()) {
             return Err(DbError::Invalid(format!("Nieznany wynik poszukiwań: {}.", l.outcome)));
         }
-        self.put_row("research_log", l.id, vec![
-            ("person_id", Some(l.person_id.to_string())), ("question_id", l.question_id.map(|u| u.to_string())), ("searched_on", txt(&l.searched_on)),
-            ("searched_where", txt(&l.searched_where)), ("outcome", txt(&l.outcome)), ("notes", s(&l.notes)), ("source_id", l.source_id.map(|u| u.to_string())),
-        ])
+        self.put_row(
+            "research_log",
+            l.id,
+            vec![
+                ("person_id", Some(l.person_id.to_string())),
+                ("question_id", l.question_id.map(|u| u.to_string())),
+                ("searched_on", txt(&l.searched_on)),
+                ("searched_where", txt(&l.searched_where)),
+                ("outcome", txt(&l.outcome)),
+                ("notes", s(&l.notes)),
+                ("source_id", l.source_id.map(|u| u.to_string())),
+            ],
+        )
     }
 
     pub fn delete_log(&self, id: Uuid) -> Result<()> {
@@ -153,8 +199,15 @@ impl Db {
         let rows = st.query_map([tree_id.to_string()], |r| {
             Ok(ReviewView {
                 item: ReviewRecord {
-                    id: uuid_of(r.get(0)?), person_id: uuid_of(r.get(1)?), kind: r.get(2)?, description: r.get(3)?, status: r.get(4)?, origin: r.get(5)?,
-                    notes: r.get(6)?, created_on: r.get(7)?, resolved_on: r.get(8)?,
+                    id: uuid_of(r.get(0)?),
+                    person_id: uuid_of(r.get(1)?),
+                    kind: r.get(2)?,
+                    description: r.get(3)?,
+                    status: r.get(4)?,
+                    origin: r.get(5)?,
+                    notes: r.get(6)?,
+                    created_on: r.get(7)?,
+                    resolved_on: r.get(8)?,
                 },
                 person_name: r.get::<_, String>(9)?.trim().to_string(),
             })
@@ -167,12 +220,27 @@ impl Db {
             return Err(DbError::Invalid(format!("Nieznany stan pozycji: {}.", r.status)));
         }
         let today = now()[..10].to_string();
-        let resolved = if r.status == "Open" { String::new() } else if r.resolved_on.is_empty() { today.clone() } else { r.resolved_on.clone() };
-        self.put_row("review_items", r.id, vec![
-            ("person_id", Some(r.person_id.to_string())), ("kind", txt(&r.kind)), ("description", s(&r.description)), ("status", txt(&r.status)),
-            ("origin", txt(&r.origin)), ("notes", s(&r.notes)), ("created_on", Some(if r.created_on.is_empty() { today } else { r.created_on.clone() })),
-            ("resolved_on", Some(resolved)),
-        ])
+        let resolved = if r.status == "Open" {
+            String::new()
+        } else if r.resolved_on.is_empty() {
+            today.clone()
+        } else {
+            r.resolved_on.clone()
+        };
+        self.put_row(
+            "review_items",
+            r.id,
+            vec![
+                ("person_id", Some(r.person_id.to_string())),
+                ("kind", txt(&r.kind)),
+                ("description", s(&r.description)),
+                ("status", txt(&r.status)),
+                ("origin", txt(&r.origin)),
+                ("notes", s(&r.notes)),
+                ("created_on", Some(if r.created_on.is_empty() { today } else { r.created_on.clone() })),
+                ("resolved_on", Some(resolved)),
+            ],
+        )
     }
 
     pub fn delete_review(&self, id: Uuid) -> Result<()> {
@@ -196,8 +264,15 @@ impl Db {
                 continue;
             }
             self.save_review(&ReviewRecord {
-                id: Uuid::now_v7(), person_id: i.person_id, kind: "check".into(), description: desc, status: "Open".into(), origin: "kontrola".into(),
-                notes: String::new(), created_on: String::new(), resolved_on: String::new(),
+                id: Uuid::now_v7(),
+                person_id: i.person_id,
+                kind: "check".into(),
+                description: desc,
+                status: "Open".into(),
+                origin: "kontrola".into(),
+                notes: String::new(),
+                created_on: String::new(),
+                resolved_on: String::new(),
             })?;
             added += 1;
         }
@@ -213,8 +288,17 @@ impl Db {
         )?;
         let rows = st.query_map([person_id.to_string()], |r| {
             Ok(CommentRecord {
-                id: uuid_of(r.get(0)?), person_id: uuid_of(r.get(1)?), text: r.get(2)?, author: r.get(3)?, created_on: r.get(4)?, updated_on: r.get(5)?, origin: r.get(6)?,
-                external_id: r.get(7)?, external_status: r.get(8)?, external_version: r.get(9)?, remark: r.get(10)?,
+                id: uuid_of(r.get(0)?),
+                person_id: uuid_of(r.get(1)?),
+                text: r.get(2)?,
+                author: r.get(3)?,
+                created_on: r.get(4)?,
+                updated_on: r.get(5)?,
+                origin: r.get(6)?,
+                external_id: r.get(7)?,
+                external_status: r.get(8)?,
+                external_version: r.get(9)?,
+                remark: r.get(10)?,
             })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
@@ -226,21 +310,34 @@ impl Db {
             return Err(DbError::Invalid("Komentarz nie może być pusty.".into()));
         }
         let today = now()[..10].to_string();
-        let prev: Option<(String, String)> =
-            self.conn.query_row("SELECT text, remark FROM person_comments WHERE id = ?1 AND deleted_at IS NULL", [c.id.to_string()], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+        let prev: Option<(String, String)> = self
+            .conn
+            .query_row("SELECT text, remark FROM person_comments WHERE id = ?1 AND deleted_at IS NULL", [c.id.to_string()], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .optional()?;
         let mut remark = c.remark.clone();
         if let Some((old_text, old_remark)) = &prev {
             if !c.origin.is_empty() && old_text.trim() != c.text.trim() {
                 remark = format!("{old_remark}{}[{today}] poprzednia treść: {old_text}", if old_remark.is_empty() { "" } else { "\n" });
             }
         }
-        self.put_row("person_comments", c.id, vec![
-            ("person_id", Some(c.person_id.to_string())), ("text", s(&c.text)), ("author", txt(&c.author)),
-            ("created_on", Some(if c.created_on.is_empty() { today.clone() } else { c.created_on.clone() })),
-            ("updated_on", Some(if prev.is_some() { today } else { c.updated_on.clone() })), ("origin", txt(&c.origin)),
-            ("external_id", txt(&c.external_id)), ("external_status", txt(&c.external_status)),
-            ("external_version", c.external_version.map(|v| v.to_string())), ("remark", s(&remark)),
-        ])
+        self.put_row(
+            "person_comments",
+            c.id,
+            vec![
+                ("person_id", Some(c.person_id.to_string())),
+                ("text", s(&c.text)),
+                ("author", txt(&c.author)),
+                ("created_on", Some(if c.created_on.is_empty() { today.clone() } else { c.created_on.clone() })),
+                ("updated_on", Some(if prev.is_some() { today } else { c.updated_on.clone() })),
+                ("origin", txt(&c.origin)),
+                ("external_id", txt(&c.external_id)),
+                ("external_status", txt(&c.external_status)),
+                ("external_version", c.external_version.map(|v| v.to_string())),
+                ("remark", s(&remark)),
+            ],
+        )
     }
 
     pub fn delete_comment(&self, id: Uuid) -> Result<()> {

@@ -72,7 +72,8 @@ pub fn encode_with_exif(img: &Img, ext: &str, jpeg_quality: u8, tiff_lzw: bool, 
         }
         "png" => {
             let e = image::codecs::png::PngEncoder::new(&mut out);
-            image::ImageEncoder::write_image(e, &img.data, img.w as u32, img.h as u32, image::ExtendedColorType::Rgb8).map_err(|x| enc(&x))?;
+            image::ImageEncoder::write_image(e, &img.data, img.w as u32, img.h as u32, image::ExtendedColorType::Rgb8)
+                .map_err(|x| enc(&x))?;
         }
         "tif" | "tiff" => {
             let mut cur = Cursor::new(Vec::new());
@@ -83,7 +84,9 @@ pub fn encode_with_exif(img: &Img, ext: &str, jpeg_quality: u8, tiff_lzw: bool, 
                 }
                 let exif = exif.filter(|x| !x.is_empty());
                 // pod-katalogi Exif i GPS muszą powstać PRZED katalogiem obrazu (wskazujemy je z IFD0)
-                let sub = |e: &mut tiff::encoder::TiffEncoder<&mut Cursor<Vec<u8>>>, entries: &[crate::exif::Entry]| -> Result<Option<u32>, ImageIoError> {
+                let sub = |e: &mut tiff::encoder::TiffEncoder<&mut Cursor<Vec<u8>>>,
+                           entries: &[crate::exif::Entry]|
+                 -> Result<Option<u32>, ImageIoError> {
                     if entries.is_empty() {
                         return Ok(None);
                     }
@@ -207,7 +210,8 @@ mod tests {
         let retouched = Img::filled(30, 40, [50, 60, 70]);
         let tif = dir.path().join("wynik.tif");
         // wynik do TIFF i JPEG oraz NADPISANIE źródła
-        save_with_metadata(&retouched, &src, &[tif.clone(), src.clone()], 90, true, |x| x.set_ascii(TAG_SOFTWARE, "Genea Foto test")).unwrap();
+        save_with_metadata(&retouched, &src, &[tif.clone(), src.clone()], 90, true, |x| x.set_ascii(TAG_SOFTWARE, "Genea Foto test"))
+            .unwrap();
         for p in [&tif, &src] {
             let back = Exif::from_file(p).unwrap_or_else(|| panic!("brak EXIF w {p:?}"));
             assert_eq!(back.get_ascii(TAG_IMAGE_DESCRIPTION).unwrap(), "Ślub dziadków 1932", "{p:?}");

@@ -1,0 +1,34 @@
+# Kontrola zależności: licencje, znane luki, źródła. Uruchamia ją CI (cargo-deny) i lokalnie `cargo deny check`.
+
+[graph]
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+
+[advisories]
+# Pakiety oznaczone jako niekonserwowane (nie luka bezpieczeństwa), wchodzące wyłącznie przez Tauri/D-Bus na Linuksie;
+# nie mamy na nie wpływu. Wracamy do tych wpisów przy każdej aktualizacji Tauri.
+ignore = [
+    { id = "RUSTSEC-2024-0370", reason = "proc-macro-error - makro czasu budowy w zależnościach GTK/Tauri (tylko Linux)" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names - zależność Tauri (tylko Linux), brak bezpiecznego zamiennika" },
+    { id = "RUSTSEC-2026-0370", reason = "zvariant - zależność Tauri (tylko Linux), brak bezpiecznego zamiennika" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive - zależność Tauri (tylko Linux), brak bezpiecznego zamiennika" },
+]
+
+[licenses]
+# Projekt jest na GPL-3.0-or-later; poniżej wyłącznie licencje z nią zgodne (permisywne + słaby copyleft na poziomie plików).
+allow = [
+    "GPL-3.0-or-later",
+    "MIT", "MIT-0", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "ISC", "Zlib",
+    "Unicode-3.0", "Unlicense", "CC0-1.0", "BlueOak-1.0.0", "CDLA-Permissive-2.0",
+    "MPL-2.0",           # cssparser, selectors, option-ext (zależności Tauri) - copyleft tylko dla zmian w tych plikach
+    "LGPL-2.1-or-later", # r-efi (UEFI; podwójna licencja z MIT/Apache, nieużywany na Windows/Linux)
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

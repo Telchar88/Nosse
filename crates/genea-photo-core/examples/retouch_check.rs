@@ -22,7 +22,11 @@ fn main() {
         for y in 0..m.h {
             for x in 0..m.w {
                 let px = if x < l.w {
-                    if y < l.h { l.px(x, y) } else { [0, 0, 0] }
+                    if y < l.h {
+                        l.px(x, y)
+                    } else {
+                        [0, 0, 0]
+                    }
                 } else if x >= l.w + 6 && y < r.h {
                     r.px(x - l.w - 6, y)
                 } else {

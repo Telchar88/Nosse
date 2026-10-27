@@ -46,7 +46,11 @@ pub fn detect(src: &Img) -> Option<Suggestion> {
     // liczymy na zmniejszonej kopii — szybciej i mniej wrażliwe na ziarno papieru
     let work = 1000usize;
     let k = (work as f64 / src.w.max(src.h) as f64).min(1.0);
-    let small = if k < 1.0 { src.resized(((src.w as f64 * k).round() as usize).max(1), ((src.h as f64 * k).round() as usize).max(1)) } else { src.clone() };
+    let small = if k < 1.0 {
+        src.resized(((src.w as f64 * k).round() as usize).max(1), ((src.h as f64 * k).round() as usize).max(1))
+    } else {
+        src.clone()
+    };
     let (sw, sh) = (small.w, small.h);
 
     let (bg, tol) = background_at_edge(&small)?;
@@ -99,8 +103,12 @@ pub fn detect(src: &Img) -> Option<Suggestion> {
     }
     // przekrzywienie sprowadzone do (-45, 45]; zwracamy wartość PRZECIWNĄ (o ile obrócić)
     let mut tilt = rect.angle_deg;
-    while tilt > 45.0 { tilt -= 90.0; }
-    while tilt <= -45.0 { tilt += 90.0; }
+    while tilt > 45.0 {
+        tilt -= 90.0;
+    }
+    while tilt <= -45.0 {
+        tilt += 90.0;
+    }
     let mut angle = -tilt;
     // przekrzywienie o więcej niż kilkanaście stopni to raczej błąd wykrycia — wtedy tylko kadrujemy
     if angle.abs() > 12.0 {
@@ -307,8 +315,12 @@ pub fn min_area_rect(hull: &[(f64, f64)]) -> Rot {
             let (cu, cv) = ((u0 + u1) / 2.0, (v0 + v1) / 2.0);
             let (cx, cy) = (cu * ux + cv * vx, cu * uy + cv * vy);
             let mut angle = uy.atan2(ux).to_degrees();
-            while angle > 45.0 { angle -= 90.0; }
-            while angle <= -45.0 { angle += 90.0; }
+            while angle > 45.0 {
+                angle -= 90.0;
+            }
+            while angle <= -45.0 {
+                angle += 90.0;
+            }
             // po sprowadzeniu kąta o ±90° zamieniamy osie: w ↔ h
             let turned = ((uy.atan2(ux).to_degrees() - angle) / 90.0).round() as i32;
             let (w, h) = if turned % 2 == 0 { (u1 - u0, v1 - v0) } else { (v1 - v0, u1 - u0) };
@@ -348,7 +360,13 @@ fn cubic_w(t: f64) -> [f64; 4] {
     let a = -0.5;
     let w = |x: f64| {
         let x = x.abs();
-        if x <= 1.0 { (a + 2.0) * x.powi(3) - (a + 3.0) * x * x + 1.0 } else if x < 2.0 { a * x.powi(3) - 5.0 * a * x * x + 8.0 * a * x - 4.0 * a } else { 0.0 }
+        if x <= 1.0 {
+            (a + 2.0) * x.powi(3) - (a + 3.0) * x * x + 1.0
+        } else if x < 2.0 {
+            a * x.powi(3) - 5.0 * a * x * x + 8.0 * a * x - 4.0 * a
+        } else {
+            0.0
+        }
     };
     [w(t + 1.0), w(t), w(1.0 - t), w(2.0 - t)]
 }

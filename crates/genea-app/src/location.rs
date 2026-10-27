@@ -29,7 +29,10 @@ pub fn resolve_data_dir(default_dir: &Path) -> (PathBuf, Option<String>) {
             if std::fs::create_dir_all(&dir).is_ok() && dir.is_dir() {
                 (dir, None)
             } else {
-                (default_dir.to_path_buf(), Some(format!("Nie można użyć folderu danych „{p}” (dysk niedostępny?). Użyto domyślnego: {}.", default_dir.display())))
+                (
+                    default_dir.to_path_buf(),
+                    Some(format!("Nie można użyć folderu danych „{p}” (dysk niedostępny?). Użyto domyślnego: {}.", default_dir.display())),
+                )
             }
         }
     }

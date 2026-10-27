@@ -11,6 +11,9 @@ fn main() {
     let shape: Vec<usize> = std::env::args().skip(2).map(|s| s.parse().unwrap()).collect();
     if shape.len() == 4 {
         let r = m.with_input_fact(0, f32::fact(shape.clone()).into()).and_then(|m| m.into_optimized());
-        match r { Ok(_) => println!("OK {shape:?}"), Err(e) => println!("BŁĄD {shape:?}: {e:#}") }
+        match r {
+            Ok(_) => println!("OK {shape:?}"),
+            Err(e) => println!("BŁĄD {shape:?}: {e:#}"),
+        }
     }
 }

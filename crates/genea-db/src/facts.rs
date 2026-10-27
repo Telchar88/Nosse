@@ -21,10 +21,8 @@ fn txt(v: &str) -> Option<String> {
 impl Db {
     /// Wstawia albo aktualizuje rekord (zachowuje `created_at`).
     fn put(&self, table: &str, id: Uuid, fields: Vec<(&str, Option<String>)>) -> Result<()> {
-        let created: Option<String> = self
-            .conn
-            .query_row(&format!("SELECT created_at FROM {table} WHERE id = ?1"), [id.to_string()], |r| r.get(0))
-            .optional()?;
+        let created: Option<String> =
+            self.conn.query_row(&format!("SELECT created_at FROM {table} WHERE id = ?1"), [id.to_string()], |r| r.get(0)).optional()?;
         let row = RawRow {
             id: id.to_string(),
             created_at: created.unwrap_or_else(now),
@@ -72,11 +70,21 @@ impl Db {
         if s.name.trim().is_empty() {
             return Err(DbError::Invalid("Źródło musi mieć nazwę.".into()));
         }
-        self.put("sources", s.id, vec![
-            ("name", txt(&s.name)), ("kind", txt(&s.kind)), ("file_path", Some(s.file_path.trim().to_string())), ("url", txt(&s.url)),
-            ("notes", Some(s.notes.clone())), ("person_id", s.person_id.map(|u| u.to_string())), ("repository", txt(&s.repository)),
-            ("reference", txt(&s.reference)), ("accessed_at", txt(&s.accessed_at)),
-        ])
+        self.put(
+            "sources",
+            s.id,
+            vec![
+                ("name", txt(&s.name)),
+                ("kind", txt(&s.kind)),
+                ("file_path", Some(s.file_path.trim().to_string())),
+                ("url", txt(&s.url)),
+                ("notes", Some(s.notes.clone())),
+                ("person_id", s.person_id.map(|u| u.to_string())),
+                ("repository", txt(&s.repository)),
+                ("reference", txt(&s.reference)),
+                ("accessed_at", txt(&s.accessed_at)),
+            ],
+        )
     }
 
     /// Usuwa źródło (miękko) i odłącza je od faktów, które się na nie powoływały.
@@ -117,7 +125,13 @@ impl Db {
             "SELECT id, role, person_id, name, notes FROM event_participants WHERE {column} = ?1 AND deleted_at IS NULL ORDER BY created_at, id"
         ))?;
         let rows = st.query_map([owner.to_string()], |r| {
-            Ok(ParticipantRecord { id: Some(uuid_of(r.get(0)?)), role: r.get(1)?, person_id: opt_uuid(r.get(2)?), name: r.get(3)?, notes: r.get(4)? })
+            Ok(ParticipantRecord {
+                id: Some(uuid_of(r.get(0)?)),
+                role: r.get(1)?,
+                person_id: opt_uuid(r.get(2)?),
+                name: r.get(3)?,
+                notes: r.get(4)?,
+            })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -134,10 +148,18 @@ impl Db {
                 continue;
             }
             let (event, rel) = if column == "event_id" { (Some(owner.to_string()), None) } else { (None, Some(owner.to_string())) };
-            self.put("event_participants", Uuid::now_v7(), vec![
-                ("role", txt(&p.role)), ("person_id", p.person_id.map(|u| u.to_string())), ("name", txt(&p.name)),
-                ("event_id", event), ("relationship_id", rel), ("notes", txt(&p.notes)),
-            ])?;
+            self.put(
+                "event_participants",
+                Uuid::now_v7(),
+                vec![
+                    ("role", txt(&p.role)),
+                    ("person_id", p.person_id.map(|u| u.to_string())),
+                    ("name", txt(&p.name)),
+                    ("event_id", event),
+                    ("relationship_id", rel),
+                    ("notes", txt(&p.notes)),
+                ],
+            )?;
         }
         Ok(())
     }
@@ -148,10 +170,18 @@ impl Db {
             return Err(DbError::Invalid("Podaj rodzaj zdarzenia.".into()));
         }
         self.with_transaction(|db| {
-            db.put("events", e.id, vec![
-                ("person_id", Some(e.person_id.to_string())), ("kind", txt(&e.kind)), ("date", txt(&e.date)), ("place", txt(&e.place)),
-                ("notes", Some(e.notes.clone())), ("source_id", e.source_id.map(|u| u.to_string())),
-            ])?;
+            db.put(
+                "events",
+                e.id,
+                vec![
+                    ("person_id", Some(e.person_id.to_string())),
+                    ("kind", txt(&e.kind)),
+                    ("date", txt(&e.date)),
+                    ("place", txt(&e.place)),
+                    ("notes", Some(e.notes.clone())),
+                    ("source_id", e.source_id.map(|u| u.to_string())),
+                ],
+            )?;
             db.replace_participants("event_id", e.id, participants)
         })
     }
@@ -159,13 +189,24 @@ impl Db {
     pub fn delete_event(&self, id: Uuid) -> Result<()> {
         let t = now();
         let id = id.to_string();
-        self.conn.execute("UPDATE event_participants SET deleted_at = ?2, modified_at = ?2 WHERE event_id = ?1 AND deleted_at IS NULL", params![id, t])?;
+        self.conn.execute(
+            "UPDATE event_participants SET deleted_at = ?2, modified_at = ?2 WHERE event_id = ?1 AND deleted_at IS NULL",
+            params![id, t],
+        )?;
         self.conn.execute("UPDATE events SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1", params![id, t])?;
         Ok(())
     }
 
     /// Dane małżeństwa (relacja Spouse): data, miejsce, uwagi, źródło i świadkowie.
-    pub fn save_marriage(&self, relationship_id: Uuid, date: &str, place: &str, notes: &str, source_id: Option<Uuid>, witnesses: &[ParticipantRecord]) -> Result<()> {
+    pub fn save_marriage(
+        &self,
+        relationship_id: Uuid,
+        date: &str,
+        place: &str,
+        notes: &str,
+        source_id: Option<Uuid>,
+        witnesses: &[ParticipantRecord],
+    ) -> Result<()> {
         self.with_transaction(|db| {
             db.update_relationship(relationship_id, date.trim(), place.trim(), notes.trim())?;
             db.conn.execute(
@@ -186,7 +227,12 @@ impl Db {
     }
 
     fn source_name(&self, id: Option<Uuid>) -> String {
-        id.and_then(|i| self.conn.query_row("SELECT name FROM sources WHERE id = ?1 AND deleted_at IS NULL", [i.to_string()], |r| r.get::<_, String>(0)).ok()).unwrap_or_default()
+        id.and_then(|i| {
+            self.conn
+                .query_row("SELECT name FROM sources WHERE id = ?1 AND deleted_at IS NULL", [i.to_string()], |r| r.get::<_, String>(0))
+                .ok()
+        })
+        .unwrap_or_default()
     }
 
     fn participant_views(&self, list: Vec<ParticipantRecord>) -> Vec<ParticipantView> {
@@ -195,7 +241,11 @@ impl Db {
                 name: match p.person_id {
                     Some(id) => {
                         let n = self.display_name(id);
-                        if n.is_empty() { p.name.clone() } else { n }
+                        if n.is_empty() {
+                            p.name.clone()
+                        } else {
+                            n
+                        }
                     }
                     None => p.name.clone(),
                 },
@@ -213,27 +263,51 @@ impl Db {
         for e in self.list_events(person_id)? {
             let participants = self.participant_views(self.participants_by("event_id", e.id)?);
             facts.push(FactView {
-                owner: "event".into(), id: e.id, kind: e.kind, date: e.date, place: e.place, notes: e.notes,
-                source_name: self.source_name(e.source_id), source_id: e.source_id, participants, other_person: None, certified: false,
+                owner: "event".into(),
+                id: e.id,
+                kind: e.kind,
+                date: e.date,
+                place: e.place,
+                notes: e.notes,
+                source_name: self.source_name(e.source_id),
+                source_id: e.source_id,
+                participants,
+                other_person: None,
+                certified: false,
             });
         }
         for m in self.family_of(person_id)?.into_iter().filter(|m| m.role == "spouse") {
             let source_id: Option<Uuid> = opt_uuid(
-                self.conn.query_row("SELECT source_id FROM relationships WHERE id = ?1", [m.relationship_id.to_string()], |r| r.get(0)).optional()?.flatten(),
+                self.conn
+                    .query_row("SELECT source_id FROM relationships WHERE id = ?1", [m.relationship_id.to_string()], |r| r.get(0))
+                    .optional()?
+                    .flatten(),
             );
             let participants = self.participant_views(self.participants_by("relationship_id", m.relationship_id)?);
             facts.push(FactView {
-                owner: "marriage".into(), id: m.relationship_id, kind: "Marriage".into(), date: m.date, place: m.place, notes: m.notes,
-                source_name: self.source_name(source_id), source_id, participants,
-                other_person: Some(PersonRef { id: m.person.id, name: format!("{} {}", m.person.last_name, m.person.first_name).trim().to_string() }),
+                owner: "marriage".into(),
+                id: m.relationship_id,
+                kind: "Marriage".into(),
+                date: m.date,
+                place: m.place,
+                notes: m.notes,
+                source_name: self.source_name(source_id),
+                source_id,
+                participants,
+                other_person: Some(PersonRef {
+                    id: m.person.id,
+                    name: format!("{} {}", m.person.last_name, m.person.first_name).trim().to_string(),
+                }),
                 certified: false,
             });
         }
         // Znacznik „ma źródło”: urodzenie ← chrzest/urodzenie; zgon ← zgon, a gdy go brak, pochówek.
-        let has_source = |kinds: &[&str]| facts.iter().any(|f| f.owner == "event" && kinds.contains(&f.kind.as_str()) && f.source_id.is_some());
+        let has_source =
+            |kinds: &[&str]| facts.iter().any(|f| f.owner == "event" && kinds.contains(&f.kind.as_str()) && f.source_id.is_some());
         let badge = |kinds: &[&str]| if has_source(kinds) { "source".to_string() } else { String::new() };
         let birth_badge = badge(&["Baptism", "Birth"]);
-        let death_badge = if facts.iter().any(|f| f.owner == "event" && f.kind == "Death") { badge(&["Death"]) } else { badge(&["Burial"]) };
+        let death_badge =
+            if facts.iter().any(|f| f.owner == "event" && f.kind == "Death") { badge(&["Death"]) } else { badge(&["Burial"]) };
         Ok(FactsView { facts, birth_badge, death_badge })
     }
 }

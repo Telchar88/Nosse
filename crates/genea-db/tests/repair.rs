@@ -6,9 +6,17 @@ use uuid::Uuid;
 
 fn add_media(db: &Db, p: &Person, path: &str, kind: &str) {
     db.add_media_file(&MediaFile {
-        id: Uuid::now_v7(), person_id: p.id, file_path: path.into(), kind: kind.into(), description: String::new(),
-        date: String::new(), certificate_type: "None".into(), sha256: "x".into(), size: 1,
-    }).unwrap();
+        id: Uuid::now_v7(),
+        person_id: p.id,
+        file_path: path.into(),
+        kind: kind.into(),
+        description: String::new(),
+        date: String::new(),
+        certificate_type: "None".into(),
+        sha256: "x".into(),
+        size: 1,
+    })
+    .unwrap();
 }
 
 #[test]

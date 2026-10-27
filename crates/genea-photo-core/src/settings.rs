@@ -74,10 +74,48 @@ impl RetouchSettings {
         vec![
             RetouchSettings { name: "Bez zmian".into(), ..d() },
             RetouchSettings { name: "Delikatny".into(), denoise: 20, despeckle: 50, sharpen: 25, clarity: 50, ..d() },
-            RetouchSettings { name: "Stare zdjęcie".into(), auto_levels: true, denoise: 45, despeckle: 100, crease: 50, clarity: 100, sharpen: 35, sharpen_radius: 6, ..d() },
-            RetouchSettings { name: "Mocne czyszczenie".into(), auto_levels: true, denoise: 70, despeckle: 100, crease: 100, clarity: 83, sharpen: 40, sharpen_radius: 6, ..d() },
-            RetouchSettings { name: "Sepia -> czerń i biel".into(), auto_levels: true, grayscale: true, denoise: 35, despeckle: 90, clarity: 83, sharpen: 30, ..d() },
-            RetouchSettings { name: "Skan dokumentu".into(), auto_levels: true, grayscale: true, contrast: 100, despeckle: 80, sharpen: 50, sharpen_radius: 3, ..d() },
+            RetouchSettings {
+                name: "Stare zdjęcie".into(),
+                auto_levels: true,
+                denoise: 45,
+                despeckle: 100,
+                crease: 50,
+                clarity: 100,
+                sharpen: 35,
+                sharpen_radius: 6,
+                ..d()
+            },
+            RetouchSettings {
+                name: "Mocne czyszczenie".into(),
+                auto_levels: true,
+                denoise: 70,
+                despeckle: 100,
+                crease: 100,
+                clarity: 83,
+                sharpen: 40,
+                sharpen_radius: 6,
+                ..d()
+            },
+            RetouchSettings {
+                name: "Sepia -> czerń i biel".into(),
+                auto_levels: true,
+                grayscale: true,
+                denoise: 35,
+                despeckle: 90,
+                clarity: 83,
+                sharpen: 30,
+                ..d()
+            },
+            RetouchSettings {
+                name: "Skan dokumentu".into(),
+                auto_levels: true,
+                grayscale: true,
+                contrast: 100,
+                despeckle: 80,
+                sharpen: 50,
+                sharpen_radius: 3,
+                ..d()
+            },
         ]
     }
 }

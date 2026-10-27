@@ -13,8 +13,8 @@ net = ["dep:ureq"]
 sign = ["p256/pkcs8", "pkcs8/encryption", "pkcs8/pem"]
 
 [dependencies]
-p256 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
-pkcs8 = { version = "0.10", features = ["alloc"] }
+p256 = { version = "0.14", features = ["ecdsa", "pkcs8"] }
+pkcs8 = { version = "0.11", features = ["alloc"] }
 base64.workspace = true
 sha2.workspace = true
 serde.workspace = true
@@ -24,8 +24,8 @@ zip.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
-p256 = { version = "0.13", features = ["ecdsa", "pkcs8", "pem"] }
-pkcs8 = { version = "0.10", features = ["alloc", "encryption", "pem", "std"] }
+p256 = { version = "0.14", features = ["ecdsa", "pkcs8", "pem"] }
+pkcs8 = { version = "0.11", features = ["alloc", "encryption", "pem", "std"] }
 
 [[test]]
 name = "przebieg"

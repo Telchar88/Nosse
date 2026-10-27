@@ -57,10 +57,12 @@ impl Field {
         BIG
     }
     fn dist(&self, x: isize, y: isize) -> f32 {
-        self.solve(x - 1, y, x, y - 1)
-            .min(self.solve(x + 1, y, x, y - 1))
-            .min(self.solve(x - 1, y, x, y + 1))
-            .min(self.solve(x + 1, y, x, y + 1))
+        self.solve(x - 1, y, x, y - 1).min(self.solve(x + 1, y, x, y - 1)).min(self.solve(x - 1, y, x, y + 1)).min(self.solve(
+            x + 1,
+            y,
+            x,
+            y + 1,
+        ))
     }
 }
 
@@ -107,7 +109,8 @@ pub fn telea(src: &Img, mask: &Gray, radius: usize) -> Img {
                 if g.flag[i] == KNOWN {
                     continue;
                 }
-                let touches = [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|(dx, dy)| g.inb(x + dx, y + dy) && g.flag[g.i(x + dx, y + dy)] == KNOWN);
+                let touches =
+                    [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|(dx, dy)| g.inb(x + dx, y + dy) && g.flag[g.i(x + dx, y + dy)] == KNOWN);
                 if touches {
                     g.flag[i] = BAND;
                     g.t[i] = 1.0;
@@ -155,7 +158,8 @@ pub fn telea(src: &Img, mask: &Gray, radius: usize) -> Img {
             if f.flag[i] != KNOWN {
                 continue;
             }
-            let touches = [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|(dx, dy)| f.inb(x + dx, y + dy) && f.flag[f.i(x + dx, y + dy)] == INSIDE);
+            let touches =
+                [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|(dx, dy)| f.inb(x + dx, y + dy) && f.flag[f.i(x + dx, y + dy)] == INSIDE);
             if touches {
                 f.flag[i] = BAND;
                 f.t[i] = 0.0;
@@ -191,7 +195,11 @@ fn paint_pixel(f: &Field, out: &mut Img, x: isize, y: isize, range: isize) {
     let ok = |xx: isize, yy: isize| f.inb(xx, yy) && f.flag[f.i(xx, yy)] != INSIDE;
     let grad = |xp: bool, xm: bool, vp: f32, vm: f32, v0: f32| -> f32 {
         if xp {
-            if xm { (vp - vm) * 0.5 } else { vp - v0 }
+            if xm {
+                (vp - vm) * 0.5
+            } else {
+                vp - v0
+            }
         } else if xm {
             v0 - vm
         } else {
@@ -199,20 +207,10 @@ fn paint_pixel(f: &Field, out: &mut Img, x: isize, y: isize, range: isize) {
         }
     };
     let t0 = tt(x, y);
-    let gx = grad(
-        ok(x + 1, y),
-        ok(x - 1, y),
-        if ok(x + 1, y) { tt(x + 1, y) } else { 0.0 },
-        if ok(x - 1, y) { tt(x - 1, y) } else { 0.0 },
-        t0,
-    );
-    let gy = grad(
-        ok(x, y + 1),
-        ok(x, y - 1),
-        if ok(x, y + 1) { tt(x, y + 1) } else { 0.0 },
-        if ok(x, y - 1) { tt(x, y - 1) } else { 0.0 },
-        t0,
-    );
+    let gx =
+        grad(ok(x + 1, y), ok(x - 1, y), if ok(x + 1, y) { tt(x + 1, y) } else { 0.0 }, if ok(x - 1, y) { tt(x - 1, y) } else { 0.0 }, t0);
+    let gy =
+        grad(ok(x, y + 1), ok(x, y - 1), if ok(x, y + 1) { tt(x, y + 1) } else { 0.0 }, if ok(x, y - 1) { tt(x, y - 1) } else { 0.0 }, t0);
     let mut ia = [0f64; 3];
     let mut jx = [0f64; 3];
     let mut jy = [0f64; 3];
@@ -239,14 +237,22 @@ fn paint_pixel(f: &Field, out: &mut Img, x: isize, y: isize, range: isize) {
             for c in 0..3 {
                 let val = |xx: isize, yy: isize| out.data[(yy as usize * w + xx as usize) * 3 + c] as f64;
                 let gix = if known(nx + 1, ny) {
-                    if known(nx - 1, ny) { (val(nx + 1, ny) - val(nx - 1, ny)) * 0.5 } else { val(nx + 1, ny) - val(nx, ny) }
+                    if known(nx - 1, ny) {
+                        (val(nx + 1, ny) - val(nx - 1, ny)) * 0.5
+                    } else {
+                        val(nx + 1, ny) - val(nx, ny)
+                    }
                 } else if known(nx - 1, ny) {
                     val(nx, ny) - val(nx - 1, ny)
                 } else {
                     0.0
                 };
                 let giy = if known(nx, ny + 1) {
-                    if known(nx, ny - 1) { (val(nx, ny + 1) - val(nx, ny - 1)) * 0.5 } else { val(nx, ny + 1) - val(nx, ny) }
+                    if known(nx, ny - 1) {
+                        (val(nx, ny + 1) - val(nx, ny - 1)) * 0.5
+                    } else {
+                        val(nx, ny + 1) - val(nx, ny)
+                    }
                 } else if known(nx, ny - 1) {
                     val(nx, ny) - val(nx, ny - 1)
                 } else {

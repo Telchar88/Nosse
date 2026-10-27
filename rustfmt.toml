@@ -1,0 +1,3 @@
+# Długie linie są tu świadomym wyborem (komentarze po polsku, wyrażenia z wieloma argumentami) - 140 zamiast domyślnych 100.
+max_width = 140
+use_small_heuristics = "Max"

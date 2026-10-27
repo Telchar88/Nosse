@@ -105,7 +105,9 @@ impl Link {
         let own = env!("CARGO_PKG_VERSION");
         let (db, mut newer) = match Db::open(&file) {
             Ok(db) => (db, None),
-            Err(genea_db::DbError::NewerSchema(f, k)) => (Db::open_with(&file, true).map_err(|e| e.to_string())?, Some(format!("schemat bazy v{f}, ta wersja zna v{k}"))),
+            Err(genea_db::DbError::NewerSchema(f, k)) => {
+                (Db::open_with(&file, true).map_err(|e| e.to_string())?, Some(format!("schemat bazy v{f}, ta wersja zna v{k}")))
+            }
             Err(e) => return Err(e.to_string()),
         };
         let lowered = std::env::args().any(|a| a.starts_with("--wycofano="));
@@ -121,7 +123,7 @@ impl Link {
 
     pub fn persons(&self, tree_id: Uuid) -> Result<Vec<PersonDto>, String> {
         let mut v: Vec<PersonDto> = self.db.list_persons(tree_id).map_err(|e| e.to_string())?.iter().map(person_dto).collect();
-        v.sort_by(|a, b| a.label.to_lowercase().cmp(&b.label.to_lowercase()));
+        v.sort_by_key(|a| a.label.to_lowercase());
         Ok(v)
     }
 
@@ -139,14 +141,16 @@ impl Link {
         if np.first_name.trim().is_empty() && np.last_name.trim().is_empty() {
             return Err("Podaj imię lub nazwisko.".into());
         }
-        let tree = self.db.list_trees().map_err(|e| e.to_string())?.into_iter().find(|t| t.id == tree_id).ok_or("Nie ma takiego drzewa.")?;
+        let tree =
+            self.db.list_trees().map_err(|e| e.to_string())?.into_iter().find(|t| t.id == tree_id).ok_or("Nie ma takiego drzewa.")?;
         let mut p = Person::new(np.first_name.trim(), np.last_name.trim());
         p.maiden_name = np.maiden_name.trim().to_string();
         p.gender = Gender::parse(&np.gender);
         p.birth_year = np.birth_year;
         p.notes = np.notes.trim().to_string();
         let rel = folders::to_db_path(
-            &folders::create_person_folders(&self.data_dir, &tree.folder, &p.first_name, &p.last_name, p.birth_year).map_err(|e| format!("Nie można utworzyć folderu osoby: {e}"))?,
+            &folders::create_person_folders(&self.data_dir, &tree.folder, &p.first_name, &p.last_name, p.birth_year)
+                .map_err(|e| format!("Nie można utworzyć folderu osoby: {e}"))?,
         );
         self.db.insert_person(&p).map_err(|e| e.to_string())?;
         self.db.add_person_to_tree(tree_id, p.id, &rel).map_err(|e| e.to_string())?;
@@ -202,11 +206,35 @@ mod tests {
         let link = Link { db: Db::open_in_memory().unwrap(), data_dir: tmp.path().to_path_buf(), newer: None };
         let t = link.outside_tree().unwrap();
         assert_eq!(link.outside_tree().unwrap().id, t.id, "drzewo zakładane tylko raz");
-        let d = link.create_person(&NewPerson { first_name: "Józef".into(), last_name: "Sąsiad".into(), maiden_name: String::new(), gender: "Male".into(), birth_year: Some(1920), notes: String::new() }, t.id).unwrap();
+        let d = link
+            .create_person(
+                &NewPerson {
+                    first_name: "Józef".into(),
+                    last_name: "Sąsiad".into(),
+                    maiden_name: String::new(),
+                    gender: "Male".into(),
+                    birth_year: Some(1920),
+                    notes: String::new(),
+                },
+                t.id,
+            )
+            .unwrap();
         assert_eq!(link.persons(t.id).unwrap().len(), 1);
         let rel = &link.db.person_trees(Uuid::parse_str(&d.id).unwrap()).unwrap()[0].1;
         assert!(rel.ends_with("Sąsiad_Józef_1920"), "{rel}");
         assert!(tmp.path().join(rel).join("zdjecia").is_dir());
-        assert!(link.create_person(&NewPerson { first_name: " ".into(), last_name: "".into(), maiden_name: String::new(), gender: String::new(), birth_year: None, notes: String::new() }, t.id).is_err());
+        assert!(link
+            .create_person(
+                &NewPerson {
+                    first_name: " ".into(),
+                    last_name: "".into(),
+                    maiden_name: String::new(),
+                    gender: String::new(),
+                    birth_year: None,
+                    notes: String::new()
+                },
+                t.id
+            )
+            .is_err());
     }
 }

@@ -92,7 +92,14 @@ pub fn name_conflict(data_dir: &Path, person_folders: &[String], subfolder: &str
 }
 
 /// `overwrite`: plik o tej samej nazwie i innej treści jest NADPISYWANY (zamiast dopisywania „(2)”).
-pub fn place_file_with(data_dir: &Path, person_folders: &[String], primary: usize, subfolder: &str, src: &Path, overwrite: bool) -> io::Result<PlacedFile> {
+pub fn place_file_with(
+    data_dir: &Path,
+    person_folders: &[String],
+    primary: usize,
+    subfolder: &str,
+    src: &Path,
+    overwrite: bool,
+) -> io::Result<PlacedFile> {
     let sha = sha256_file(src)?;
     let size = fs::metadata(src)?.len();
     let name = safe_file_name(&src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());

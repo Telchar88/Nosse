@@ -152,7 +152,8 @@ mod tests {
 
     #[test]
     fn parsuje_odpowiedz_nominatim() {
-        let json = r#"[{"place_id":1,"lat":"50.0619474","lon":"19.9368564","display_name":"Kraków, małopolskie, Polska","importance":0.8}]"#;
+        let json =
+            r#"[{"place_id":1,"lat":"50.0619474","lon":"19.9368564","display_name":"Kraków, małopolskie, Polska","importance":0.8}]"#;
         let hits = parse_nominatim(json).unwrap();
         assert_eq!(hits.len(), 1);
         assert!((hits[0].lat - 50.0619474).abs() < 1e-9);

@@ -45,8 +45,15 @@ impl Db {
               WHERE deleted_at IS NULL AND id IN (SELECT person_id FROM tree_persons WHERE tree_id = ?1 AND deleted_at IS NULL)",
         )?;
         let rows = st.query_map([tree_id.to_string()], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?,
-                r.get::<_, Option<i32>>(5)?, r.get::<_, String>(6)?))
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, String>(4)?,
+                r.get::<_, Option<i32>>(5)?,
+                r.get::<_, String>(6)?,
+            ))
         })?;
         let mut people: HashMap<Uuid, P> = HashMap::new();
         for row in rows {
@@ -59,7 +66,18 @@ impl Db {
                 _ => None,
             };
             let id = uuid_of(id);
-            people.insert(id, P { id, name: format!("{last} {first}").trim().to_string(), gender, birth, death: extract_year(&ddate), year_field_mismatch: mismatch, suspicious_default_year: suspicious });
+            people.insert(
+                id,
+                P {
+                    id,
+                    name: format!("{last} {first}").trim().to_string(),
+                    gender,
+                    birth,
+                    death: extract_year(&ddate),
+                    year_field_mismatch: mismatch,
+                    suspicious_default_year: suspicious,
+                },
+            );
         }
 
         let mut issues: Vec<Issue> = Vec::new();
@@ -165,8 +183,14 @@ impl Db {
             }
         }
 
-        let rank = |s: &str| match s { "error" => 0, "warning" => 1, _ => 2 };
-        issues.sort_by(|a, b| rank(a.severity).cmp(&rank(b.severity)).then_with(|| a.person_name.cmp(&b.person_name)).then_with(|| a.code.cmp(b.code)));
+        let rank = |s: &str| match s {
+            "error" => 0,
+            "warning" => 1,
+            _ => 2,
+        };
+        issues.sort_by(|a, b| {
+            rank(a.severity).cmp(&rank(b.severity)).then_with(|| a.person_name.cmp(&b.person_name)).then_with(|| a.code.cmp(b.code))
+        });
         Ok(issues)
     }
 }

@@ -90,9 +90,7 @@ pub(crate) fn sha256_file(path: &Path) -> io::Result<String> {
 /// Sprawdza, że ścieżka z bazy/paczki jest względna i nie wychodzi poza katalog danych.
 pub(crate) fn safe_relative(rel: &str) -> Result<PathBuf> {
     let p = Path::new(rel);
-    let ok = !rel.is_empty()
-        && !rel.contains('\\')
-        && p.components().all(|c| matches!(c, Component::Normal(_)));
+    let ok = !rel.is_empty() && !rel.contains('\\') && p.components().all(|c| matches!(c, Component::Normal(_)));
     if ok {
         Ok(p.to_path_buf())
     } else {
@@ -188,12 +186,14 @@ pub fn read_manifest(genpak: &Path) -> Result<Manifest> {
     }
     if m.format_version > FORMAT_VERSION {
         return Err(SyncError::Invalid(format!(
-            "Paczka ma nowszy format (v{}) niż ta wersja programu (v{FORMAT_VERSION}).", m.format_version
+            "Paczka ma nowszy format (v{}) niż ta wersja programu (v{FORMAT_VERSION}).",
+            m.format_version
         )));
     }
     if m.schema_version > SCHEMA_VERSION {
         return Err(SyncError::Invalid(format!(
-            "Paczka ma nowszy schemat bazy (v{}) niż ta wersja programu (v{SCHEMA_VERSION}).", m.schema_version
+            "Paczka ma nowszy schemat bazy (v{}) niż ta wersja programu (v{SCHEMA_VERSION}).",
+            m.schema_version
         )));
     }
     Ok(m)
@@ -206,9 +206,7 @@ pub fn import_full(genpak: &Path, data_dir: &Path) -> Result<ImportReport> {
     let manifest = read_manifest(genpak)?;
     let db_path = data_dir.join(DB_FILE);
     if db_path.exists() {
-        return Err(SyncError::Invalid(
-            "W katalogu danych jest już baza. Pełny import działa tylko do pustej bazy.".into(),
-        ));
+        return Err(SyncError::Invalid("W katalogu danych jest już baza. Pełny import działa tylko do pustej bazy.".into()));
     }
     fs::create_dir_all(data_dir)?;
     let mut zip = zip::ZipArchive::new(File::open(genpak)?)?;

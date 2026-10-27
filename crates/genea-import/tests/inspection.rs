@@ -22,9 +22,22 @@ fn arkusz_pokazuje_braki_a_poprawki_trafiaja_do_bazy() {
         db.add_person_to_tree(tree.id, p.id, "").unwrap();
     }
     let rel = |a: Uuid, b: Uuid| {
-        let fields = [("person1_id", a.to_string()), ("person2_id", b.to_string()), ("kind", "Spouse".into()), ("date", String::new()), ("place", String::new()), ("notes", String::new())]
-            .into_iter().map(|(k, v)| (k.to_string(), Some(v))).collect();
-        db.raw_upsert("relationships", &RawRow { id: Uuid::now_v7().to_string(), created_at: "t".into(), modified_at: "t".into(), deleted_at: None, fields }).unwrap();
+        let fields = [
+            ("person1_id", a.to_string()),
+            ("person2_id", b.to_string()),
+            ("kind", "Spouse".into()),
+            ("date", String::new()),
+            ("place", String::new()),
+            ("notes", String::new()),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), Some(v)))
+        .collect();
+        db.raw_upsert(
+            "relationships",
+            &RawRow { id: Uuid::now_v7().to_string(), created_at: "t".into(), modified_at: "t".into(), deleted_at: None, fields },
+        )
+        .unwrap();
     };
     rel(jan.id, anna.id);
 

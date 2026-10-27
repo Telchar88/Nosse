@@ -64,7 +64,8 @@ impl Db {
         // Pliki zarejestrowane w bazie (cała baza: ten sam plik bywa podpięty pod osoby z różnych drzew).
         let mut registered: HashSet<String> = HashSet::new();
         let mut st = self.conn.prepare("SELECT person_id, file_path FROM media_files WHERE deleted_at IS NULL")?;
-        let media: Vec<(Uuid, String)> = st.query_map([], |r| Ok((uuid_of(r.get(0)?), r.get::<_, String>(1)?)))?.collect::<std::result::Result<_, _>>()?;
+        let media: Vec<(Uuid, String)> =
+            st.query_map([], |r| Ok((uuid_of(r.get(0)?), r.get::<_, String>(1)?)))?.collect::<std::result::Result<_, _>>()?;
         for (_, path) in &media {
             registered.insert(path.to_lowercase());
         }
@@ -105,8 +106,14 @@ impl Db {
                 }
             }
         }
-        let rank = |s: &str| match s { "error" => 0, "warning" => 1, _ => 2 };
-        issues.sort_by(|a, b| rank(a.severity).cmp(&rank(b.severity)).then_with(|| a.person_name.cmp(&b.person_name)).then_with(|| a.code.cmp(b.code)));
+        let rank = |s: &str| match s {
+            "error" => 0,
+            "warning" => 1,
+            _ => 2,
+        };
+        issues.sort_by(|a, b| {
+            rank(a.severity).cmp(&rank(b.severity)).then_with(|| a.person_name.cmp(&b.person_name)).then_with(|| a.code.cmp(b.code))
+        });
         Ok(issues)
     }
 }

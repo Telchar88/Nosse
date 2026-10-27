@@ -10,11 +10,11 @@ use std::sync::Mutex;
 
 use base64::Engine;
 use genea_core::{extract_year, files, folders, FamilyMember, MediaFile, Person, Relation, Residence, Tree};
-use genea_geo::GeoHit;
-use tauri_plugin_opener::OpenerExt;
 use genea_db::Db;
+use genea_geo::GeoHit;
 use serde::Serialize;
 use tauri::Manager;
+use tauri_plugin_opener::OpenerExt;
 use uuid::Uuid;
 
 struct AppState {
@@ -107,11 +107,12 @@ fn data_folders(state: tauri::State<AppState>) -> Res<Vec<DataFolder>> {
         .filter(|n| !n.starts_with('.') && !n.starts_with('_') && !["kopie", "cache", "pobrane"].contains(&n.to_lowercase().as_str()))
         .map(|name| {
             let used_by = trees.iter().find(|t| t.folder.to_lowercase() == name.to_lowercase()).map(|t| t.name.clone());
-            let surnames = std::fs::read_dir(state.data_dir.join(&name)).map(|rd| rd.flatten().filter(|e| e.path().is_dir()).count()).unwrap_or(0);
+            let surnames =
+                std::fs::read_dir(state.data_dir.join(&name)).map(|rd| rd.flatten().filter(|e| e.path().is_dir()).count()).unwrap_or(0);
             DataFolder { name, used_by, surnames }
         })
         .collect();
-    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out.sort_by_key(|a| a.name.to_lowercase());
     Ok(out)
 }
 
@@ -170,7 +171,13 @@ async fn export_tree_zip(state: tauri::State<'_, AppState>, tree_id: Uuid, path:
         out.set_extension("zip");
     }
     let r = genea_sync::export_tree(&db, &state.data_dir, tree_id, &out).map_err(err)?;
-    Ok(TreeZipInfo { persons: r.persons, relationships: r.relationships, files: r.files, megabytes: r.bytes as f64 / 1_048_576.0, missing: r.missing })
+    Ok(TreeZipInfo {
+        persons: r.persons,
+        relationships: r.relationships,
+        files: r.files,
+        megabytes: r.bytes as f64 / 1_048_576.0,
+        missing: r.missing,
+    })
 }
 
 /// Nazwa drzewa zapisana w kopii (sprawdza też, że to kopia drzewa).
@@ -224,7 +231,8 @@ async fn merge_persons(state: tauri::State<'_, AppState>, keep: Uuid, removes: V
     let settings = backup_settings_of(&state);
     let folder = backup_folder(&state.data_dir, &settings);
     let db = state.db.lock().map_err(err)?;
-    backup::run(&db, &folder, Some("przed_scalaniem"), &settings, local_now()).map_err(|e| format!("Nie udało się wykonać kopii bazy, więc nic nie scalono: {e}"))?;
+    backup::run(&db, &folder, Some("przed_scalaniem"), &settings, local_now())
+        .map_err(|e| format!("Nie udało się wykonać kopii bazy, więc nic nie scalono: {e}"))?;
     let mut reports = Vec::new();
     for r in removes {
         reports.push(db.merge_persons(keep, r, false).map_err(err)?);
@@ -267,7 +275,8 @@ async fn inspection_apply(state: tauri::State<'_, AppState>, tree_id: Uuid) -> R
     if !path.is_file() {
         return Err("Nie ma jeszcze arkusza inspekcji — najpierw utwórz go z menu.".into());
     }
-    backup::run(&db, &folder, Some("przed_inspekcja"), &settings, local_now()).map_err(|e| format!("Nie udało się wykonać kopii bazy, więc nic nie zmieniono: {e}"))?;
+    backup::run(&db, &folder, Some("przed_inspekcja"), &settings, local_now())
+        .map_err(|e| format!("Nie udało się wykonać kopii bazy, więc nic nie zmieniono: {e}"))?;
     genea_import::inspection_apply(&db, tree_id, &path).map_err(err)
 }
 
@@ -307,21 +316,15 @@ fn save_person(state: tauri::State<AppState>, tree_id: Uuid, mut person: Person,
 
     if is_new {
         db.insert_person(&person).map_err(err)?;
-        let tree = db
-            .list_trees()
-            .map_err(err)?
-            .into_iter()
-            .find(|t| t.id == tree_id)
-            .ok_or("Nie ma takiego drzewa.")?;
-        let rel = match folders::create_person_folders(
-            &state.data_dir, &tree.folder, &person.first_name, &person.last_name, person.birth_year,
-        ) {
-            Ok(rel) => folders::to_db_path(&rel),
-            Err(e) => {
-                warnings.push(format!("Osoba zapisana, ale nie udało się utworzyć folderu: {e}"));
-                String::new()
-            }
-        };
+        let tree = db.list_trees().map_err(err)?.into_iter().find(|t| t.id == tree_id).ok_or("Nie ma takiego drzewa.")?;
+        let rel =
+            match folders::create_person_folders(&state.data_dir, &tree.folder, &person.first_name, &person.last_name, person.birth_year) {
+                Ok(rel) => folders::to_db_path(&rel),
+                Err(e) => {
+                    warnings.push(format!("Osoba zapisana, ale nie udało się utworzyć folderu: {e}"));
+                    String::new()
+                }
+            };
         db.add_person_to_tree(tree_id, person.id, &rel).map_err(err)?;
     } else {
         db.update_person(&person).map_err(err)?;
@@ -329,9 +332,8 @@ fn save_person(state: tauri::State<AppState>, tree_id: Uuid, mut person: Person,
             if old_rel.is_empty() {
                 continue;
             }
-            let new_rel = PathBuf::from(&tree.folder).join(folders::person_relative_path(
-                &person.first_name, &person.last_name, person.birth_year,
-            ));
+            let new_rel =
+                PathBuf::from(&tree.folder).join(folders::person_relative_path(&person.first_name, &person.last_name, person.birth_year));
             let new_db = folders::to_db_path(&new_rel);
             if new_db == old_rel {
                 continue;
@@ -340,7 +342,10 @@ fn save_person(state: tauri::State<AppState>, tree_id: Uuid, mut person: Person,
             // sama zmiana wielkości liter (Windows: „ten sam” folder) — przenosimy przez nazwę tymczasową
             let case_only = new_db.to_lowercase() == old_rel.to_lowercase();
             if case_only && from.exists() {
-                let tmp = from.with_file_name(format!("{}.zmiana_nazwy", from.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()));
+                let tmp = from.with_file_name(format!(
+                    "{}.zmiana_nazwy",
+                    from.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
+                ));
                 match std::fs::rename(&from, &tmp).and_then(|_| std::fs::rename(&tmp, &to)) {
                     Ok(()) => {
                         db.set_folder_path(tree.id, person.id, &new_db).map_err(err)?;
@@ -356,14 +361,20 @@ fn save_person(state: tauri::State<AppState>, tree_id: Uuid, mut person: Person,
                 continue;
             }
             if to.exists() {
-                warnings.push(format!("Folder „{}” już istnieje; folder osoby w drzewie „{}” zostaje pod starą nazwą.", new_rel.display(), tree.name));
+                warnings.push(format!(
+                    "Folder „{}” już istnieje; folder osoby w drzewie „{}” zostaje pod starą nazwą.",
+                    new_rel.display(),
+                    tree.name
+                ));
                 continue;
             }
-            let moved = to
-                .parent()
-                .map(std::fs::create_dir_all)
-                .transpose()
-                .and_then(|_| if from.exists() { std::fs::rename(&from, &to) } else { Ok(()) });
+            let moved = to.parent().map(std::fs::create_dir_all).transpose().and_then(|_| {
+                if from.exists() {
+                    std::fs::rename(&from, &to)
+                } else {
+                    Ok(())
+                }
+            });
             match moved {
                 Ok(()) => {
                     db.set_folder_path(tree.id, person.id, &new_db).map_err(err)?;
@@ -401,12 +412,7 @@ async fn export_genpak(state: tauri::State<'_, AppState>, path: String) -> Res<E
         out.set_extension("genpak");
     }
     let r = genea_sync::export_genpak(&db, &state.data_dir, &out).map_err(err)?;
-    Ok(ExportInfo {
-        files: r.files,
-        megabytes: r.bytes as f64 / 1_048_576.0,
-        missing: r.missing,
-        hash_mismatch: r.hash_mismatch,
-    })
+    Ok(ExportInfo { files: r.files, megabytes: r.bytes as f64 / 1_048_576.0, missing: r.missing, hash_mismatch: r.hash_mismatch })
 }
 
 /// Pełny import paczki. Działa tylko, gdy w bazie nie ma żadnych drzew; dotychczasowy plik bazy zostaje zachowany jako
@@ -519,7 +525,11 @@ fn backup_settings_of(state: &AppState) -> BackupSettings {
 }
 
 fn backup_folder(data_dir: &std::path::Path, s: &BackupSettings) -> PathBuf {
-    if s.folder.trim().is_empty() { data_dir.join("kopie") } else { PathBuf::from(s.folder.trim()) }
+    if s.folder.trim().is_empty() {
+        data_dir.join("kopie")
+    } else {
+        PathBuf::from(s.folder.trim())
+    }
 }
 
 fn local_now() -> chrono::NaiveDateTime {
@@ -587,7 +597,8 @@ use genea_core::services::{self, SearchService};
 #[tauri::command]
 fn get_services(state: tauri::State<AppState>) -> Res<Vec<SearchService>> {
     let mut settings = read_settings(&state);
-    let stored: Option<Vec<SearchService>> = serde_json::from_value(settings["services"].clone()).ok().filter(|l: &Vec<SearchService>| !l.is_empty());
+    let stored: Option<Vec<SearchService>> =
+        serde_json::from_value(settings["services"].clone()).ok().filter(|l: &Vec<SearchService>| !l.is_empty());
     let seeded = settings["services_seed"].as_u64().unwrap_or(0) as u32;
     let (list, changed) = match stored {
         None => (services::defaults(), true),
@@ -654,11 +665,17 @@ fn search_links(state: tauri::State<AppState>, category: String, query: SearchIn
     let list = get_services(state)?;
     let q = services::SearchQuery {
         geneteka_code: services::geneteka_code(&query.voivodeship).map(str::to_string),
-        first_name: query.first_name, last_name: query.last_name, locality: query.locality,
-        voivodeship_name: query.voivodeship, country: query.country,
+        first_name: query.first_name,
+        last_name: query.last_name,
+        locality: query.locality,
+        voivodeship_name: query.voivodeship,
+        country: query.country,
     };
-    Ok(list.into_iter().filter(|s| s.enabled && s.category == category)
-        .map(|s| SearchLink { url: services::build_url(&s.url_template, &q), name: s.name }).collect())
+    Ok(list
+        .into_iter()
+        .filter(|s| s.enabled && s.category == category)
+        .map(|s| SearchLink { url: services::build_url(&s.url_template, &q), name: s.name })
+        .collect())
 }
 
 /// Otwiera adres w domyślnej przeglądarce. Tylko http/https (nigdy pliki ani inne schematy).
@@ -751,7 +768,10 @@ fn settings_path(state: &AppState) -> PathBuf {
 }
 
 fn read_settings_at(data_dir: &std::path::Path) -> serde_json::Value {
-    std::fs::read_to_string(data_dir.join("settings.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| serde_json::json!({}))
+    std::fs::read_to_string(data_dir.join("settings.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_else(|| serde_json::json!({}))
 }
 
 fn read_settings(state: &AppState) -> serde_json::Value {
@@ -873,10 +893,18 @@ async fn sync_apply(state: tauri::State<'_, AppState>, path: String, decisions: 
     let settings = backup_settings_of(&state);
     let folder = backup_folder(&state.data_dir, &settings);
     let db = state.db.lock().map_err(err)?;
-    backup::run(&db, &folder, Some("przed_synchronizacja"), &settings, local_now()).map_err(|e| format!("Nie udało się wykonać kopii bazy, więc nic nie zmieniono: {e}"))?;
+    backup::run(&db, &folder, Some("przed_synchronizacja"), &settings, local_now())
+        .map_err(|e| format!("Nie udało się wykonać kopii bazy, więc nic nie zmieniono: {e}"))?;
     let session = genea_sync::SyncSession::open(std::path::Path::new(&path)).map_err(err)?;
     let r = session.apply(&db, &state.data_dir, &decisions).map_err(err)?;
-    Ok(SyncOutcome { added: r.added, updated: r.updated, skipped: r.skipped, files_copied: r.files_copied, folders_created: r.folders_created, warnings: r.warnings })
+    Ok(SyncOutcome {
+        added: r.added,
+        updated: r.updated,
+        skipped: r.skipped,
+        files_copied: r.files_copied,
+        folders_created: r.folders_created,
+        warnings: r.warnings,
+    })
 }
 
 /// Zapisuje tekst do pliku (raport z porównania).
@@ -953,7 +981,12 @@ async fn import_preview(state: tauri::State<'_, AppState>, path: String, kind: S
             name: p.display_name(),
             born: p.birth_date.clone(),
             died: p.death_date.clone(),
-            gender: match p.gender { Some(true) => "M", Some(false) => "K", None => "" }.into(),
+            gender: match p.gender {
+                Some(true) => "M",
+                Some(false) => "K",
+                None => "",
+            }
+            .into(),
             occupation: p.occupation.clone(),
             places: p.residences.len(),
             exists,
@@ -965,7 +998,13 @@ async fn import_preview(state: tauri::State<'_, AppState>, path: String, kind: S
 /// Zapisuje wybrane osoby do istniejącego drzewa albo do nowego (`new_tree_name`), w jednej transakcji.
 #[tauri::command]
 async fn import_commit(
-    state: tauri::State<'_, AppState>, path: String, kind: String, tree_id: Option<Uuid>, new_tree_name: Option<String>, new_tree_folder: Option<String>, selected: Vec<usize>,
+    state: tauri::State<'_, AppState>,
+    path: String,
+    kind: String,
+    tree_id: Option<Uuid>,
+    new_tree_name: Option<String>,
+    new_tree_folder: Option<String>,
+    selected: Vec<usize>,
 ) -> Res<ImportOutcome> {
     let (src, _) = load_source(&path, &kind)?;
     let db = state.db.lock().map_err(err)?;
@@ -973,14 +1012,22 @@ async fn import_commit(
     let out = db
         .with_transaction(|db| {
             let tree = match (tree_id, new_tree_name.as_deref()) {
-                (Some(id), _) => db.list_trees()?.into_iter().find(|t| t.id == id).ok_or_else(|| genea_db::DbError::Invalid("Nie ma takiego drzewa.".into()))?,
+                (Some(id), _) => db
+                    .list_trees()?
+                    .into_iter()
+                    .find(|t| t.id == id)
+                    .ok_or_else(|| genea_db::DbError::Invalid("Nie ma takiego drzewa.".into()))?,
                 (None, Some(name)) => db.create_tree_in(name, new_tree_folder.as_deref())?,
                 (None, None) => return Err(genea_db::DbError::Invalid("Wybierz drzewo docelowe.".into())),
             };
             let r = genea_import::commit(db, &data_dir, &tree, &src, &selected).map_err(|e| genea_db::DbError::Invalid(e.to_string()))?;
             Ok(ImportOutcome {
-                tree_id: tree.id, added: r.added, skipped_existing: r.skipped_existing,
-                spouse_links: r.spouse_links, child_links: r.child_links, warnings: r.warnings,
+                tree_id: tree.id,
+                added: r.added,
+                skipped_existing: r.skipped_existing,
+                spouse_links: r.spouse_links,
+                child_links: r.child_links,
+                warnings: r.warnings,
             })
         })
         .map_err(err)?;
@@ -1007,7 +1054,13 @@ fn get_family(state: tauri::State<AppState>, person_id: Uuid) -> Res<Vec<FamilyM
 /// Łączy dwie istniejące osoby: `relative` jest dla `person_id` ojcem, matką, mężem, żoną,
 /// synem albo córką. Dla dziecka można podać drugiego rodzica.
 #[tauri::command]
-fn link_relative(state: tauri::State<AppState>, person_id: Uuid, relative_id: Uuid, relation: Relation, other_parent_id: Option<Uuid>) -> Res<()> {
+fn link_relative(
+    state: tauri::State<AppState>,
+    person_id: Uuid,
+    relative_id: Uuid,
+    relation: Relation,
+    other_parent_id: Option<Uuid>,
+) -> Res<()> {
     state.db.lock().map_err(err)?.link_relative(person_id, relative_id, relation, other_parent_id).map(|_| ()).map_err(err)
 }
 
@@ -1059,8 +1112,13 @@ fn delete_event(state: tauri::State<AppState>, id: Uuid) -> Res<()> {
 
 #[tauri::command]
 fn save_marriage(
-    state: tauri::State<AppState>, relationship_id: Uuid, date: String, place: String, notes: String,
-    source_id: Option<Uuid>, witnesses: Vec<ParticipantRecord>,
+    state: tauri::State<AppState>,
+    relationship_id: Uuid,
+    date: String,
+    place: String,
+    notes: String,
+    source_id: Option<Uuid>,
+    witnesses: Vec<ParticipantRecord>,
 ) -> Res<()> {
     state.db.lock().map_err(err)?.save_marriage(relationship_id, &date, &place, &notes, source_id, &witnesses).map_err(err)
 }
@@ -1149,9 +1207,16 @@ fn suggest_file(path: String) -> SuggestedFile {
 /// Dodaje plik osobie: kopiuje go do jej folderu w KAŻDYM drzewie, do którego należy,
 /// i rejestruje w bazie. Ten sam plik (po skrócie SHA-256) nie zostanie dodany dwa razy.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // argumenty polecenia Tauri = pola formularza
 async fn add_media(
-    state: tauri::State<'_, AppState>, tree_id: Uuid, person_id: Uuid, src_path: String,
-    kind: String, description: String, date: String, certificate_type: String,
+    state: tauri::State<'_, AppState>,
+    tree_id: Uuid,
+    person_id: Uuid,
+    src_path: String,
+    kind: String,
+    description: String,
+    date: String,
+    certificate_type: String,
 ) -> Res<MediaFile> {
     let db = state.db.lock().map_err(err)?;
     let person = db.get_person(person_id).map_err(err)?.ok_or("Nie ma takiej osoby.")?;
@@ -1187,15 +1252,29 @@ async fn add_media(
 
     let placed = files::place_file(&state.data_dir, &folders_list, primary, files::subfolder_for(&kind), &src).map_err(err)?;
     let media = MediaFile {
-        id: Uuid::now_v7(), person_id, file_path: placed.primary_path, kind, description, date,
-        certificate_type, sha256: placed.sha256, size: placed.size,
+        id: Uuid::now_v7(),
+        person_id,
+        file_path: placed.primary_path,
+        kind,
+        description,
+        date,
+        certificate_type,
+        sha256: placed.sha256,
+        size: placed.size,
     };
     db.add_media_file(&media).map_err(err)?;
     Ok(media)
 }
 
 #[tauri::command]
-fn update_media(state: tauri::State<AppState>, id: Uuid, kind: String, description: String, date: String, certificate_type: String) -> Res<()> {
+fn update_media(
+    state: tauri::State<AppState>,
+    id: Uuid,
+    kind: String,
+    description: String,
+    date: String,
+    certificate_type: String,
+) -> Res<()> {
     state.db.lock().map_err(err)?.update_media_meta(id, &kind, &description, &date, &certificate_type).map_err(err)
 }
 
@@ -1234,7 +1313,8 @@ async fn media_preview(state: tauri::State<'_, AppState>, id: Uuid) -> Res<Optio
             "application/pdf" => 40,
             "image/tiff" => 80,
             _ => 25,
-        } * 1024 * 1024;
+        } * 1024
+            * 1024;
         if size > limit {
             return Ok(None);
         }
@@ -1341,7 +1421,13 @@ fn known_surnames(state: tauri::State<AppState>) -> Res<Vec<(String, usize)>> {
 /// Gdy osoba ma już ten plik (ta sama zawartość), nic nie kopiuje, a brakujące oznaczenie aktu tylko uzupełnia.
 #[tauri::command]
 async fn attach_scan(
-    state: tauri::State<'_, AppState>, tree_id: Uuid, person_id: Uuid, src_path: String, description: String, date: String, certificate_type: String,
+    state: tauri::State<'_, AppState>,
+    tree_id: Uuid,
+    person_id: Uuid,
+    src_path: String,
+    description: String,
+    date: String,
+    certificate_type: String,
 ) -> Res<String> {
     {
         let db = state.db.lock().map_err(err)?;
@@ -1394,7 +1480,9 @@ async fn register_new_files(state: tauri::State<'_, AppState>, tree_id: Uuid) ->
     let db = state.db.lock().map_err(err)?;
     let found = db.find_unregistered(tree_id, &state.data_dir).map_err(err)?;
     let (added, with_description) = db
-        .register_found(&state.data_dir, &found, |p| genea_exif::Exif::from_file(p).and_then(|x| x.get_xp(genea_exif::TAG_XP_KEYWORDS)).unwrap_or_default())
+        .register_found(&state.data_dir, &found, |p| {
+            genea_exif::Exif::from_file(p).and_then(|x| x.get_xp(genea_exif::TAG_XP_KEYWORDS)).unwrap_or_default()
+        })
         .map_err(err)?;
     Ok(RegisterReport { found: found.len(), added, with_description })
 }
@@ -1426,9 +1514,9 @@ fn apply_act_changes(state: tauri::State<AppState>, changes: Vec<FieldChange>, m
     db.with_transaction(|db| {
         let mut people: std::collections::HashMap<Uuid, Person> = std::collections::HashMap::new();
         for c in &changes {
-            if !people.contains_key(&c.person_id) {
+            if let std::collections::hash_map::Entry::Vacant(e) = people.entry(c.person_id) {
                 if let Some(p) = db.get_person(c.person_id)? {
-                    people.insert(c.person_id, p);
+                    e.insert(p);
                 }
             }
             let Some(p) = people.get_mut(&c.person_id) else { continue };
@@ -1450,7 +1538,11 @@ fn apply_act_changes(state: tauri::State<AppState>, changes: Vec<FieldChange>, m
             db.update_person(p)?;
         }
         for mch in &marriages {
-            let Some(mut row) = db.raw_rows("relationships")?.into_iter().find(|r| r.id == mch.relationship_id.to_string() && r.deleted_at.is_none()) else { continue };
+            let Some(mut row) =
+                db.raw_rows("relationships")?.into_iter().find(|r| r.id == mch.relationship_id.to_string() && r.deleted_at.is_none())
+            else {
+                continue;
+            };
             if let Some(d) = &mch.date {
                 row.fields.insert("date".into(), Some(d.clone()));
             }
@@ -1476,7 +1568,9 @@ fn open_database(file: &std::path::Path, rolled_back: bool) -> Result<(Db, Optio
     let own = env!("CARGO_PKG_VERSION");
     let (db, mut newer) = match Db::open(file) {
         Ok(db) => (db, None),
-        Err(genea_db::DbError::NewerSchema(found, known)) => (Db::open_with(file, true)?, Some(format!("schemat bazy v{found}, ta wersja programu zna v{known}"))),
+        Err(genea_db::DbError::NewerSchema(found, known)) => {
+            (Db::open_with(file, true)?, Some(format!("schemat bazy v{found}, ta wersja programu zna v{known}")))
+        }
         Err(e) => return Err(e),
     };
     if let Some(stored) = db.record_app_version(own, rolled_back)? {
@@ -1498,23 +1592,132 @@ fn main() {
             if let Some(w) = auto_backup(&db, &data_dir) {
                 startup_warning = Some(startup_warning.map(|x| format!("{x} {w}")).unwrap_or(w));
             }
-            app.manage(AppState { db: Mutex::new(db), data_dir, default_dir, startup_warning, db_newer, rolled_back, updates: updates::Updates::default() });
+            app.manage(AppState {
+                db: Mutex::new(db),
+                data_dir,
+                default_dir,
+                startup_warning,
+                db_newer,
+                rolled_back,
+                updates: updates::Updates::default(),
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            updates::update_startup, updates::update_settings, updates::update_set_auto, updates::update_skip, updates::update_check, updates::update_install, updates::update_cancel, updates::update_restart, updates::quit_app,
-            info, data_folders, media_stats, consistency_check, merge_preview, merge_persons, tree_relationships, file_check, ancestor_coverage, possible_duplicates, place_index, export_gedcom, apply_act_changes, scan_new_files, register_new_files, scan_open_book, scan_image, scan_remember, scan_books, scan_book_rename, list_bookmarks, save_bookmark, delete_bookmark, known_surnames, attach_scan, export_tree_zip, tree_zip_name, inspection_create, inspection_apply, file_repair, import_tree_zip, parent_names, get_default_tree, set_default_tree, get_backup_info, save_backup_settings, backup_now,
-            get_services, save_services, search_links, open_url, default_services, get_location, check_integrity, set_location, restart_app, list_trees, create_tree, delete_tree, list_persons, get_person, save_person, remove_person,
-            export_genpak, import_genpak,
-            list_residences, save_residence, delete_residence, geocode_address, map_tile,
-            get_exchange_dir, set_exchange_dir, exchange_publish, exchange_list,
-            sync_plan, sync_apply, save_text_file,
-            import_preview, import_commit, write_excel_template,
-            list_leads, list_tree_leads, save_lead, delete_lead, list_questions, save_question, delete_question, list_log, save_log, delete_log,
-            list_review, save_review, delete_review, seed_review, list_comments, save_comment, delete_comment,
-            list_facts, save_event, delete_event, save_marriage, list_sources, save_source, delete_source,
-            get_family, link_relative, unlink_relative, update_marriage,
-            list_media, suggest_file, add_media, update_media, delete_media, media_preview, open_media
+            updates::update_startup,
+            updates::update_settings,
+            updates::update_set_auto,
+            updates::update_skip,
+            updates::update_check,
+            updates::update_install,
+            updates::update_cancel,
+            updates::update_restart,
+            updates::quit_app,
+            info,
+            data_folders,
+            media_stats,
+            consistency_check,
+            merge_preview,
+            merge_persons,
+            tree_relationships,
+            file_check,
+            ancestor_coverage,
+            possible_duplicates,
+            place_index,
+            export_gedcom,
+            apply_act_changes,
+            scan_new_files,
+            register_new_files,
+            scan_open_book,
+            scan_image,
+            scan_remember,
+            scan_books,
+            scan_book_rename,
+            list_bookmarks,
+            save_bookmark,
+            delete_bookmark,
+            known_surnames,
+            attach_scan,
+            export_tree_zip,
+            tree_zip_name,
+            inspection_create,
+            inspection_apply,
+            file_repair,
+            import_tree_zip,
+            parent_names,
+            get_default_tree,
+            set_default_tree,
+            get_backup_info,
+            save_backup_settings,
+            backup_now,
+            get_services,
+            save_services,
+            search_links,
+            open_url,
+            default_services,
+            get_location,
+            check_integrity,
+            set_location,
+            restart_app,
+            list_trees,
+            create_tree,
+            delete_tree,
+            list_persons,
+            get_person,
+            save_person,
+            remove_person,
+            export_genpak,
+            import_genpak,
+            list_residences,
+            save_residence,
+            delete_residence,
+            geocode_address,
+            map_tile,
+            get_exchange_dir,
+            set_exchange_dir,
+            exchange_publish,
+            exchange_list,
+            sync_plan,
+            sync_apply,
+            save_text_file,
+            import_preview,
+            import_commit,
+            write_excel_template,
+            list_leads,
+            list_tree_leads,
+            save_lead,
+            delete_lead,
+            list_questions,
+            save_question,
+            delete_question,
+            list_log,
+            save_log,
+            delete_log,
+            list_review,
+            save_review,
+            delete_review,
+            seed_review,
+            list_comments,
+            save_comment,
+            delete_comment,
+            list_facts,
+            save_event,
+            delete_event,
+            save_marriage,
+            list_sources,
+            save_source,
+            delete_source,
+            get_family,
+            link_relative,
+            unlink_relative,
+            update_marriage,
+            list_media,
+            suggest_file,
+            add_media,
+            update_media,
+            delete_media,
+            media_preview,
+            open_media
         ])
         .run(tauri::generate_context!())
         .expect("błąd uruchamiania aplikacji Genea");

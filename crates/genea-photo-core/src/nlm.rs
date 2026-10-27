@@ -87,49 +87,43 @@ pub fn nlm_planes(planes: &[&Gray], h: f32, template: usize, search: usize) -> V
             // B: suma pionowa (przesuwane okno w obrębie bloku wierszy), waga z tablicy, akumulacja
             let hs_ref = &hs;
             let padded_ref = &padded;
-            sum_w
-                .par_chunks_mut(block * w)
-                .zip(sum_v.par_chunks_mut(block * w * cn))
-                .enumerate()
-                .for_each(|(bi, (wchunk, vchunk))| {
-                    let y0 = bi * block;
-                    let rows = wchunk.len() / w;
-                    let mut vs = vec![0u32; w];
-                    for t in 0..template {
-                        let line = &hs_ref[(y0 + t) * w..(y0 + t + 1) * w];
+            sum_w.par_chunks_mut(block * w).zip(sum_v.par_chunks_mut(block * w * cn)).enumerate().for_each(|(bi, (wchunk, vchunk))| {
+                let y0 = bi * block;
+                let rows = wchunk.len() / w;
+                let mut vs = vec![0u32; w];
+                for t in 0..template {
+                    let line = &hs_ref[(y0 + t) * w..(y0 + t + 1) * w];
+                    for x in 0..w {
+                        vs[x] += line[x];
+                    }
+                }
+                for r in 0..rows {
+                    let y = y0 + r;
+                    if r > 0 {
+                        let add = &hs_ref[(y + template - 1) * w..(y + template) * w];
+                        let sub = &hs_ref[(y - 1) * w..y * w];
                         for x in 0..w {
-                            vs[x] += line[x];
+                            vs[x] = vs[x] + add[x] - sub[x];
                         }
                     }
-                    for r in 0..rows {
-                        let y = y0 + r;
-                        if r > 0 {
-                            let add = &hs_ref[(y + template - 1) * w..(y + template) * w];
-                            let sub = &hs_ref[(y - 1) * w..y * w];
-                            for x in 0..w {
-                                vs[x] = vs[x] + add[x] - sub[x];
-                            }
+                    let qy = ((y + pad) as isize + oy) as usize;
+                    let qrow = qy * pw + (pad as isize + ox) as usize;
+                    for x in 0..w {
+                        let idx = (vs[x] as f32 * mul) as usize;
+                        if idx >= BINS {
+                            continue;
                         }
-                        let qy = ((y + pad) as isize + oy) as usize;
-                        let qrow = qy * pw + (pad as isize + ox) as usize;
-                        for x in 0..w {
-                            let idx = (vs[x] as f32 * mul) as usize;
-                            if idx >= BINS {
-                                continue;
-                            }
-                            let weight = lut[idx];
-                            wchunk[r * w + x] += weight;
-                            for c in 0..cn {
-                                vchunk[(r * w + x) * cn + c] += weight * padded_ref[c][qrow + x] as f32;
-                            }
+                        let weight = lut[idx];
+                        wchunk[r * w + x] += weight;
+                        for c in 0..cn {
+                            vchunk[(r * w + x) * cn + c] += weight * padded_ref[c][qrow + x] as f32;
                         }
                     }
-                });
+                }
+            });
         }
     }
-    (0..cn)
-        .map(|c| Gray { w, h: hh, data: (0..w * hh).map(|i| sat(sum_v[i * cn + c] / sum_w[i])).collect() })
-        .collect()
+    (0..cn).map(|c| Gray { w, h: hh, data: (0..w * hh).map(|i| sat(sum_v[i * cn + c] / sum_w[i])).collect() }).collect()
 }
 #[cfg(test)]
 mod tests {

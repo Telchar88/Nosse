@@ -71,8 +71,18 @@ impl Db {
                FROM persons p WHERE p.deleted_at IS NULL AND p.id IN (SELECT person_id FROM tree_persons WHERE tree_id = ?1 AND deleted_at IS NULL)",
         )?;
         let rows = st.query_map([tree_id.to_string()], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?,
-                r.get::<_, Option<i32>>(5)?, r.get::<_, String>(6)?, r.get::<_, String>(7)?, r.get::<_, i64>(8)?, r.get::<_, i64>(9)?))
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, String>(4)?,
+                r.get::<_, Option<i32>>(5)?,
+                r.get::<_, String>(6)?,
+                r.get::<_, String>(7)?,
+                r.get::<_, i64>(8)?,
+                r.get::<_, i64>(9)?,
+            ))
         })?;
         let mut by_name: HashMap<String, Vec<Cand>> = HashMap::new();
         for row in rows {
@@ -86,9 +96,19 @@ impl Db {
             }
             let no_date = bdate.trim().is_empty() && year.is_none();
             by_name.entry(key.clone()).or_default().push(Cand {
-                p: DupPerson { id: uuid_of(id), name: format!("{} {}", last.trim(), first.trim()).trim().to_string(), maiden_name: maiden, birth_date: bdate,
-                    death_date: ddate, birth_place: bplace, relations: rels as usize, files: files as usize },
-                key, year, no_date,
+                p: DupPerson {
+                    id: uuid_of(id),
+                    name: format!("{} {}", last.trim(), first.trim()).trim().to_string(),
+                    maiden_name: maiden,
+                    birth_date: bdate,
+                    death_date: ddate,
+                    birth_place: bplace,
+                    relations: rels as usize,
+                    files: files as usize,
+                },
+                key,
+                year,
+                no_date,
             });
         }
 
@@ -132,10 +152,22 @@ impl Db {
                 let mut people: Vec<DupPerson> = idx.iter().map(|&i| list[i].p.clone()).collect();
                 people.sort_by(|a, b| b.relations.cmp(&a.relations).then_with(|| b.files.cmp(&a.files)).then_with(|| a.id.cmp(&b.id)));
                 let _ = &list[idx[0]].key;
-                groups.push(DupGroup { confidence: match conf { 3 => "high", 2 => "medium", _ => "low" }, warning, people });
+                groups.push(DupGroup {
+                    confidence: match conf {
+                        3 => "high",
+                        2 => "medium",
+                        _ => "low",
+                    },
+                    warning,
+                    people,
+                });
             }
         }
-        let rank = |c: &str| match c { "high" => 0, "medium" => 1, _ => 2 };
+        let rank = |c: &str| match c {
+            "high" => 0,
+            "medium" => 1,
+            _ => 2,
+        };
         groups.sort_by(|a, b| rank(a.confidence).cmp(&rank(b.confidence)).then_with(|| a.people[0].name.cmp(&b.people[0].name)));
         Ok(groups)
     }

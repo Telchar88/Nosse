@@ -33,7 +33,9 @@ pub fn keys_from_json(text: &str) -> Vec<PublicKey> {
     let v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).unwrap_or_default();
     v["klucze"]
         .as_array()
-        .map(|a| a.iter().filter_map(|k| PublicKey::from_spki_b64(k["id"].as_str().unwrap_or("?"), k["publiczny"].as_str()?).ok()).collect())
+        .map(|a| {
+            a.iter().filter_map(|k| PublicKey::from_spki_b64(k["id"].as_str().unwrap_or("?"), k["publiczny"].as_str()?).ok()).collect()
+        })
         .unwrap_or_default()
 }
 
@@ -55,7 +57,8 @@ pub mod signing {
     use p256::pkcs8::DecodePrivateKey;
 
     pub fn load_key(pem: &str, password: &str) -> Result<SigningKey, String> {
-        SigningKey::from_pkcs8_encrypted_pem(pem, password.as_bytes()).map_err(|_| "Hasło nie pasuje do klucza (albo plik klucza jest uszkodzony).".to_string())
+        SigningKey::from_pkcs8_encrypted_pem(pem, password.as_bytes())
+            .map_err(|_| "Hasło nie pasuje do klucza (albo plik klucza jest uszkodzony).".to_string())
     }
 
     /// Podpis base64 (64 bajty r‖s).
@@ -67,7 +70,8 @@ pub mod signing {
     /// Klucz publiczny w formie, jaką zapisujemy w `klucze_aktualizacji.json`.
     pub fn public_spki_b64(key: &SigningKey) -> String {
         use p256::pkcs8::EncodePublicKey;
-        base64::engine::general_purpose::STANDARD.encode(key.verifying_key().to_public_key_der().map(|d| d.as_bytes().to_vec()).unwrap_or_default())
+        base64::engine::general_purpose::STANDARD
+            .encode(key.verifying_key().to_public_key_der().map(|d| d.as_bytes().to_vec()).unwrap_or_default())
     }
 }
 

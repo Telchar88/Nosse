@@ -36,7 +36,18 @@ pub struct ScanOptions {
 
 impl Default for ScanOptions {
     fn default() -> Self {
-        ScanOptions { device_id: String::new(), dpi: 300, color: 3, width_cm: 0.0, height_cm: 0.0, format: "jpg".into(), jpeg_quality: 95, tiff_lzw: true, dir: String::new(), prefix: String::new() }
+        ScanOptions {
+            device_id: String::new(),
+            dpi: 300,
+            color: 3,
+            width_cm: 0.0,
+            height_cm: 0.0,
+            format: "jpg".into(),
+            jpeg_quality: 95,
+            tiff_lzw: true,
+            dir: String::new(),
+            prefix: String::new(),
+        }
     }
 }
 
@@ -69,11 +80,12 @@ pub fn extension_of(format: &str) -> &'static str {
 mod com {
     use super::*;
     use windows::core::{BSTR, GUID, PCWSTR};
-    use windows::Win32::System::Variant::VARIANT;
     use windows::Win32::System::Com::{
-        CLSIDFromProgID, CoCreateInstance, CoInitializeEx, CoUninitialize, IDispatch, CLSCTX_ALL, COINIT_APARTMENTTHREADED, DISPATCH_FLAGS, DISPATCH_METHOD, DISPATCH_PROPERTYGET, DISPATCH_PROPERTYPUT, DISPPARAMS,
+        CLSIDFromProgID, CoCreateInstance, CoInitializeEx, CoUninitialize, IDispatch, CLSCTX_ALL, COINIT_APARTMENTTHREADED, DISPATCH_FLAGS,
+        DISPATCH_METHOD, DISPATCH_PROPERTYGET, DISPATCH_PROPERTYPUT, DISPPARAMS,
     };
     use windows::Win32::System::Ole::DISPID_PROPERTYPUT;
+    use windows::Win32::System::Variant::VARIANT;
 
     const PROP_DATA_TYPE: i32 = 4103;
     const PROP_X_RES: i32 = 6147;
@@ -105,11 +117,18 @@ mod com {
                 let w: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
                 let names = [PCWSTR(w.as_ptr())];
                 let mut id = 0i32;
-                self.0.GetIDsOfNames(&GUID::zeroed(), names.as_ptr(), 1, 0x0409, &mut id).map_err(|e| format!("WIA: brak „{name}”: {e}"))?;
+                self.0
+                    .GetIDsOfNames(&GUID::zeroed(), names.as_ptr(), 1, 0x0409, &mut id)
+                    .map_err(|e| format!("WIA: brak „{name}”: {e}"))?;
                 // argumenty w DISPPARAMS idą w KOLEJNOŚCI ODWROTNEJ
                 let mut rev: Vec<VARIANT> = args.iter().rev().cloned().collect();
                 let mut put_id = DISPID_PROPERTYPUT;
-                let mut dp = DISPPARAMS { rgvarg: rev.as_mut_ptr(), rgdispidNamedArgs: std::ptr::null_mut(), cArgs: rev.len() as u32, cNamedArgs: 0 };
+                let mut dp = DISPPARAMS {
+                    rgvarg: rev.as_mut_ptr(),
+                    rgdispidNamedArgs: std::ptr::null_mut(),
+                    cArgs: rev.len() as u32,
+                    cNamedArgs: 0,
+                };
                 if flags == DISPATCH_PROPERTYPUT {
                     dp.rgdispidNamedArgs = &mut put_id;
                     dp.cNamedArgs = 1;
@@ -181,7 +200,13 @@ mod com {
             if info.get("Type").ok().and_then(|v| i32::try_from(&v).ok()) != Some(SCANNER_DEVICE_TYPE) {
                 continue;
             }
-            let name = info.obj("Properties").ok().and_then(|p| prop_by_name(&p, "Name")).map(|v| to_string(&v)).filter(|s| !s.is_empty()).unwrap_or_else(|| "Skaner".into());
+            let name = info
+                .obj("Properties")
+                .ok()
+                .and_then(|p| prop_by_name(&p, "Name"))
+                .map(|v| to_string(&v))
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| "Skaner".into());
             out.push(ScannerInfo { id: to_string(&info.get("DeviceID")?), name });
         }
         Ok(out)
@@ -257,7 +282,15 @@ mod com {
     /// Skanowanie przez standardowe okno Windows (użytkownik sam wybiera ustawienia i widzi podgląd). `None` = rezygnacja.
     pub fn scan_with_windows_dialog(temp_bmp: &str) -> Result<bool, String> {
         let dialog = Disp::create("WIA.CommonDialog")?;
-        let args = [VARIANT::from(SCANNER_DEVICE_TYPE), VARIANT::from(0i32), VARIANT::from(0i32), VARIANT::from(BSTR::from(FORMAT_BMP)), VARIANT::from(false), VARIANT::from(true), VARIANT::from(false)];
+        let args = [
+            VARIANT::from(SCANNER_DEVICE_TYPE),
+            VARIANT::from(0i32),
+            VARIANT::from(0i32),
+            VARIANT::from(BSTR::from(FORMAT_BMP)),
+            VARIANT::from(false),
+            VARIANT::from(true),
+            VARIANT::from(false),
+        ];
         let v = dialog.call("ShowAcquireImage", &args)?;
         match to_disp(v) {
             Ok(image) => {

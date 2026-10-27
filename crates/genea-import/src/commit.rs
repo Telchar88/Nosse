@@ -44,7 +44,8 @@ pub fn commit(db: &Db, data_dir: &Path, tree: &Tree, src: &ImportSource, selecte
         }
         let person = ip.to_person();
         db.insert_person(&person)?;
-        let folder = match folders::create_person_folders(data_dir, &tree.folder, &person.first_name, &person.last_name, person.birth_year) {
+        let folder = match folders::create_person_folders(data_dir, &tree.folder, &person.first_name, &person.last_name, person.birth_year)
+        {
             Ok(rel) => folders::to_db_path(&rel),
             Err(e) => {
                 res.warnings.push(format!("{}: nie udało się utworzyć folderu ({e}).", ip.display_name()));
@@ -58,9 +59,18 @@ pub fn commit(db: &Db, data_dir: &Path, tree: &Tree, src: &ImportSource, selecte
         }
         for r in &ip.residences {
             db.save_residence(&Residence {
-                id: Uuid::now_v7(), person_id: person.id, street: r.street.clone(), house_number: String::new(),
-                flat_number: String::new(), city: r.city.clone(), region: r.region.clone(), country: r.country.clone(),
-                latitude: None, longitude: None, date_from: r.date.clone(), date_to: String::new(),
+                id: Uuid::now_v7(),
+                person_id: person.id,
+                street: r.street.clone(),
+                house_number: String::new(),
+                flat_number: String::new(),
+                city: r.city.clone(),
+                region: r.region.clone(),
+                country: r.country.clone(),
+                latitude: None,
+                longitude: None,
+                date_from: r.date.clone(),
+                date_to: String::new(),
                 reason: if r.reason.is_empty() { "Unknown".into() } else { r.reason.clone() },
                 ..Default::default()
             })?;

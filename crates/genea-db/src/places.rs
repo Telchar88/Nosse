@@ -23,8 +23,18 @@ pub struct PlaceRow {
 
 fn fold(c: char) -> char {
     match c {
-        'ą' => 'a', 'ć' => 'c', 'ę' => 'e', 'ł' => 'l', 'ń' => 'n', 'ó' => 'o', 'ś' => 's', 'ź' | 'ż' => 'z',
-        'ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 's',
+        'ą' => 'a',
+        'ć' => 'c',
+        'ę' => 'e',
+        'ł' => 'l',
+        'ń' => 'n',
+        'ó' => 'o',
+        'ś' => 's',
+        'ź' | 'ż' => 'z',
+        'ä' => 'a',
+        'ö' => 'o',
+        'ü' => 'u',
+        'ß' => 's',
         c => c,
     }
 }
@@ -42,15 +52,15 @@ pub fn place_key(raw: &str) -> String {
             _ => {}
         }
     }
-    let words: Vec<String> = out
-        .split_whitespace()
-        .map(|w| w.to_lowercase().chars().map(fold).collect::<String>())
-        .collect();
+    let words: Vec<String> = out.split_whitespace().map(|w| w.to_lowercase().chars().map(fold).collect::<String>()).collect();
     // Odcinamy końcówkę „dom 43” / „nr 12” / samą liczbę.
     let mut words = words;
     loop {
         let n = words.len();
-        if n >= 2 && words[n - 1].chars().all(|c| c.is_ascii_digit() || c == '/') && matches!(words[n - 2].as_str(), "dom" | "domus" | "nr" | "nro" | "no") {
+        if n >= 2
+            && words[n - 1].chars().all(|c| c.is_ascii_digit() || c == '/')
+            && matches!(words[n - 2].as_str(), "dom" | "domus" | "nr" | "nro" | "no")
+        {
             words.truncate(n - 2);
         } else if n >= 2 && words[n - 1].chars().all(|c| c.is_ascii_digit()) {
             words.pop();
@@ -96,7 +106,7 @@ impl Db {
             };
         };
 
-        let q = |sql: &str, f: &mut dyn FnMut(String, String, String) -> ()| -> Result<()> {
+        let q = |sql: &str, f: &mut dyn FnMut(String, String, String)| -> Result<()> {
             let mut st = self.conn.prepare(sql)?;
             let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?;
             for row in rows {
@@ -122,10 +132,30 @@ impl Db {
             .map(|(key, a)| {
                 // Najczęstszy wariant; przy remisie ten z większą liczbą znaków spoza ASCII (polskie znaki), potem alfabetycznie.
                 let mut v: Vec<(&String, &usize)> = a.variants.iter().collect();
-                v.sort_by(|x, y| y.1.cmp(x.1).then_with(|| y.0.chars().filter(|c| !c.is_ascii()).count().cmp(&x.0.chars().filter(|c| !c.is_ascii()).count())).then_with(|| x.0.cmp(y.0)));
+                v.sort_by(|x, y| {
+                    y.1.cmp(x.1)
+                        .then_with(|| y.0.chars().filter(|c| !c.is_ascii()).count().cmp(&x.0.chars().filter(|c| !c.is_ascii()).count()))
+                        .then_with(|| x.0.cmp(y.0))
+                });
                 let first = v[0].0.split([',', '/', ';']).next().unwrap_or(v[0].0).trim().to_string();
-                let name = if group { if first.is_empty() { key.clone() } else { first } } else { key.clone() };
-                PlaceRow { name, people: a.people.len(), births: a.births.len(), deaths: a.deaths.len(), marriages: a.marriages.len(), events: a.events.len(), residences: a.residences.len() }
+                let name = if group {
+                    if first.is_empty() {
+                        key.clone()
+                    } else {
+                        first
+                    }
+                } else {
+                    key.clone()
+                };
+                PlaceRow {
+                    name,
+                    people: a.people.len(),
+                    births: a.births.len(),
+                    deaths: a.deaths.len(),
+                    marriages: a.marriages.len(),
+                    events: a.events.len(),
+                    residences: a.residences.len(),
+                }
             })
             .collect();
         rows.sort_by(|a, b| b.people.cmp(&a.people).then_with(|| a.name.cmp(&b.name)));

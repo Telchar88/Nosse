@@ -36,7 +36,14 @@ impl Db {
               ORDER BY created_at, id",
         )?;
         let rows = st.query_map([tree_id.to_string()], |r| {
-            Ok(RelRow { id: uuid_of(r.get(0)?), person1: uuid_of(r.get(1)?), person2: uuid_of(r.get(2)?), kind: r.get(3)?, date: r.get(4)?, place: r.get(5)? })
+            Ok(RelRow {
+                id: uuid_of(r.get(0)?),
+                person1: uuid_of(r.get(1)?),
+                person2: uuid_of(r.get(2)?),
+                kind: r.get(3)?,
+                date: r.get(4)?,
+                place: r.get(5)?,
+            })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -55,7 +62,11 @@ impl Db {
         let mut map: HashMap<String, ParentNames> = HashMap::new();
         for row in rows {
             let (child, gender, first) = row?;
-            let e = map.entry(child.clone()).or_insert_with(|| ParentNames { person_id: uuid_of(child), father: String::new(), mother: String::new() });
+            let e = map.entry(child.clone()).or_insert_with(|| ParentNames {
+                person_id: uuid_of(child),
+                father: String::new(),
+                mother: String::new(),
+            });
             let first = first.split_whitespace().next().unwrap_or("").to_string();
             match gender.as_str() {
                 "Male" if e.father.is_empty() => e.father = first,

@@ -17,7 +17,8 @@ use crate::excel::cell_text;
 use crate::model::ImportError;
 
 pub const FILE_NAME: &str = "Inspekcja_drzewa.xlsx";
-const HEADERS: [&str; 9] = ["ID", "Imię", "Nazwisko", "Imię ojca (info)", "Imię matki (info)", "Data ur.", "Data ślubu", "Data zgonu", "Adres"];
+const HEADERS: [&str; 9] =
+    ["ID", "Imię", "Nazwisko", "Imię ojca (info)", "Imię matki (info)", "Data ur.", "Data ślubu", "Data zgonu", "Adres"];
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct SheetReport {
@@ -82,7 +83,11 @@ fn load(db: &Db, tree_id: Uuid) -> Result<TreeData, ImportError> {
         live("tree_persons")?.into_iter().filter(|r| f(r, "tree_id") == tid).map(|r| f(&r, "person_id")).collect();
     let mut persons: Vec<RawRow> = live("persons")?.into_iter().filter(|p| members.contains(&p.id)).collect();
     persons.sort_by(|a, b| {
-        (f(a, "last_name").to_lowercase(), f(a, "first_name").to_lowercase(), &a.id).cmp(&(f(b, "last_name").to_lowercase(), f(b, "first_name").to_lowercase(), &b.id))
+        (f(a, "last_name").to_lowercase(), f(a, "first_name").to_lowercase(), &a.id).cmp(&(
+            f(b, "last_name").to_lowercase(),
+            f(b, "first_name").to_lowercase(),
+            &b.id,
+        ))
     });
     let by_id: HashMap<String, &RawRow> = persons.iter().map(|p| (p.id.clone(), p)).collect();
     let (mut marriage, mut residence, mut father, mut mother) = (HashMap::new(), HashMap::new(), HashMap::new(), HashMap::new());
@@ -100,8 +105,12 @@ fn load(db: &Db, tree_id: Uuid) -> Result<TreeData, ImportError> {
                 if let (Some(parent), true) = (by_id.get(&a), members.contains(&b)) {
                     let name = f(parent, "first_name");
                     match f(parent, "gender").as_str() {
-                        "Male" => { father.entry(b.clone()).or_insert(name); }
-                        "Female" => { mother.entry(b.clone()).or_insert(name); }
+                        "Male" => {
+                            father.entry(b.clone()).or_insert(name);
+                        }
+                        "Female" => {
+                            mother.entry(b.clone()).or_insert(name);
+                        }
                         _ => {}
                     }
                 }
@@ -121,7 +130,8 @@ fn load(db: &Db, tree_id: Uuid) -> Result<TreeData, ImportError> {
 /// Tworzy (nadpisuje) arkusz inspekcji w `path`. Plik otwarty w Excelu daje błąd z prośbą o zamknięcie.
 pub fn create_sheet(db: &Db, tree_id: Uuid, path: &Path) -> Result<SheetReport, ImportError> {
     let data = load(db, tree_id)?;
-    let xl = |e: rust_xlsxwriter::XlsxError| err(format!("Nie można zapisać arkusza (czy plik nie jest otwarty w Excelu? Zamknij go): {e}"));
+    let xl =
+        |e: rust_xlsxwriter::XlsxError| err(format!("Nie można zapisać arkusza (czy plik nie jest otwarty w Excelu? Zamknij go): {e}"));
     let mut wb = Workbook::new();
     let head = Format::new().set_bold().set_background_color(0xDCEBE0);
     let text = Format::new().set_num_format("@");
@@ -144,7 +154,14 @@ pub fn create_sheet(db: &Db, tree_id: Uuid, path: &Path) -> Result<SheetReport, 
             ws.write_with_format(r, 0, p.id.as_str(), &grey).map_err(xl)?;
             ws.write_with_format(r, 3, data.father.get(&p.id).map(String::as_str).unwrap_or(""), &grey).map_err(xl)?;
             ws.write_with_format(r, 4, data.mother.get(&p.id).map(String::as_str).unwrap_or(""), &grey).map_err(xl)?;
-            for (col, value) in [(1u16, f(p, "first_name")), (2, f(p, "last_name")), (5, f(p, "birth_date")), (6, marriage_date), (7, f(p, "death_date")), (8, address)] {
+            for (col, value) in [
+                (1u16, f(p, "first_name")),
+                (2, f(p, "last_name")),
+                (5, f(p, "birth_date")),
+                (6, marriage_date),
+                (7, f(p, "death_date")),
+                (8, address),
+            ] {
                 if value.trim().is_empty() {
                     report.missing += 1;
                     ws.write_with_format(r, col, "", &yellow).map_err(xl)?;
@@ -181,7 +198,11 @@ pub fn create_sheet(db: &Db, tree_id: Uuid, path: &Path) -> Result<SheetReport, 
 /// Wczytuje poprawki z arkusza do bazy, po czym odbudowuje arkusz (uzupełnione komórki tracą żółte tło).
 pub fn apply_corrections(db: &Db, tree_id: Uuid, path: &Path) -> Result<ApplyReport, ImportError> {
     let mut wb = open_workbook_auto(path).map_err(|e| err(format!("Nie można otworzyć arkusza (czy nie jest otwarty w Excelu?): {e}")))?;
-    let sheet = if wb.sheet_names().iter().any(|n| n == "Inspekcja") { "Inspekcja".to_string() } else { wb.sheet_names().first().cloned().ok_or_else(|| err("Plik jest pusty."))? };
+    let sheet = if wb.sheet_names().iter().any(|n| n == "Inspekcja") {
+        "Inspekcja".to_string()
+    } else {
+        wb.sheet_names().first().cloned().ok_or_else(|| err("Plik jest pusty."))?
+    };
     let range = wb.worksheet_range(&sheet).map_err(err)?;
     let data = load(db, tree_id)?;
     let persons: HashMap<String, RawRow> = data.persons.iter().map(|p| (p.id.clone(), p.clone())).collect();
@@ -195,11 +216,19 @@ pub fn apply_corrections(db: &Db, tree_id: Uuid, path: &Path) -> Result<ApplyRep
                 continue;
             }
             rep.rows_read += 1;
-            let Some(base) = persons.get(&id) else { rep.unknown_rows += 1; continue };
+            let Some(base) = persons.get(&id) else {
+                rep.unknown_rows += 1;
+                continue;
+            };
             let label = format!("{} {}", f(base, "last_name"), f(base, "first_name")).trim().to_string();
             let mut p = base.clone();
             let mut changed = false;
-            for (col, key, title) in [(1usize, "first_name", "imię"), (2, "last_name", "nazwisko"), (5, "birth_date", "data urodzenia"), (7, "death_date", "data zgonu")] {
+            for (col, key, title) in [
+                (1usize, "first_name", "imię"),
+                (2, "last_name", "nazwisko"),
+                (5, "birth_date", "data urodzenia"),
+                (7, "death_date", "data zgonu"),
+            ] {
                 let v = cell(col);
                 if !v.is_empty() && v != f(&p, key) {
                     rep.changes.push(format!("{label}: {title}: „{}” → „{v}”", f(&p, key)));
@@ -245,14 +274,27 @@ pub fn apply_corrections(db: &Db, tree_id: Uuid, path: &Path) -> Result<ApplyRep
                     None => {
                         rep.changes.push(format!("{label}: adres: nowy wpis „{address}”"));
                         let mut fields: BTreeMap<String, Option<String>> = BTreeMap::new();
-                        for k in ["street", "house_number", "flat_number", "region", "country", "date_from", "date_to", "reason_details", "notes"] {
+                        for k in [
+                            "street",
+                            "house_number",
+                            "flat_number",
+                            "region",
+                            "country",
+                            "date_from",
+                            "date_to",
+                            "reason_details",
+                            "notes",
+                        ] {
                             fields.insert(k.into(), Some(String::new()));
                         }
                         fields.insert("person_id".into(), Some(id.clone()));
                         fields.insert("city".into(), Some(address));
                         fields.insert("reason".into(), Some("Unknown".into()));
                         let now = chrono::Utc::now().to_rfc3339();
-                        db.raw_upsert("residences", &RawRow { id: Uuid::now_v7().to_string(), created_at: now.clone(), modified_at: now, deleted_at: None, fields })?;
+                        db.raw_upsert(
+                            "residences",
+                            &RawRow { id: Uuid::now_v7().to_string(), created_at: now.clone(), modified_at: now, deleted_at: None, fields },
+                        )?;
                         rep.residences_created += 1;
                     }
                 }

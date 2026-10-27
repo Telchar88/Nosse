@@ -60,7 +60,13 @@ pub fn export_gedcom(db: &Db, tree: &Tree) -> Result<String, DbError> {
             continue;
         }
         index.insert((Some(r.person1), Some(r.person2)), fams.len());
-        fams.push(Fam { husband: Some(r.person1), wife: Some(r.person2), date: r.date.clone(), place: r.place.clone(), ..Default::default() });
+        fams.push(Fam {
+            husband: Some(r.person1),
+            wife: Some(r.person2),
+            date: r.date.clone(),
+            place: r.place.clone(),
+            ..Default::default()
+        });
     }
     let mut parents_of: BTreeMap<Uuid, (Option<Uuid>, Option<Uuid>)> = BTreeMap::new();
     for r in rels.iter().filter(|r| r.kind == "ParentChild") {
@@ -93,13 +99,23 @@ pub fn export_gedcom(db: &Db, tree: &Tree) -> Result<String, DbError> {
     }
 
     let mut out: Vec<String> = vec![
-        "0 HEAD".into(), "1 SOUR Genea".into(), format!("2 VERS {}", env!("CARGO_PKG_VERSION")), "1 GEDC".into(), "2 VERS 5.5.1".into(),
-        "2 FORM LINEAGE-LINKED".into(), "1 CHAR UTF-8".into(), format!("1 NOTE Drzewo: {}", tree.name),
+        "0 HEAD".into(),
+        "1 SOUR Genea".into(),
+        format!("2 VERS {}", env!("CARGO_PKG_VERSION")),
+        "1 GEDC".into(),
+        "2 VERS 5.5.1".into(),
+        "2 FORM LINEAGE-LINKED".into(),
+        "1 CHAR UTF-8".into(),
+        format!("1 NOTE Drzewo: {}", tree.name),
     ];
     for p in &persons {
         out.push(format!("0 {} INDI", ptr[&p.id]));
         let given = p.first_name.trim();
-        let (name_surname, married) = if p.gender == Gender::Female && !p.maiden_name.trim().is_empty() && !p.last_name.trim().is_empty() && p.maiden_name.trim() != p.last_name.trim() {
+        let (name_surname, married) = if p.gender == Gender::Female
+            && !p.maiden_name.trim().is_empty()
+            && !p.last_name.trim().is_empty()
+            && p.maiden_name.trim() != p.last_name.trim()
+        {
             (p.maiden_name.trim().to_string(), Some(p.last_name.trim().to_string()))
         } else {
             (p.last_name.trim().to_string(), None)
@@ -119,7 +135,10 @@ pub fn export_gedcom(db: &Db, tree: &Tree) -> Result<String, DbError> {
             Gender::Female => out.push("1 SEX F".into()),
             Gender::Unknown => {}
         }
-        let (bp, dp) = (place(&[&p.birth_place, &p.birth_voivodeship, &p.birth_country]), place(&[&p.death_place, &p.death_voivodeship, &p.death_country]));
+        let (bp, dp) = (
+            place(&[&p.birth_place, &p.birth_voivodeship, &p.birth_country]),
+            place(&[&p.death_place, &p.death_voivodeship, &p.death_country]),
+        );
         if !p.birth_date.trim().is_empty() || !bp.is_empty() {
             out.push("1 BIRT".into());
             if !p.birth_date.trim().is_empty() {

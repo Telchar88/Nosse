@@ -1,34 +1,34 @@
 //! Baza SQLite Genei: migracje i operacje na drzewach, osobach i relacjach.
 
-pub mod backup;
 mod attach;
+pub mod backup;
 mod consistency;
 mod coverage;
 mod duplicates;
-mod filecheck;
 mod facestore;
 mod facts;
+mod filecheck;
 mod listing;
 mod mediascan;
 mod merge_person;
-mod places;
-mod repair;
-mod scanbooks;
-mod research;
 mod migrate;
+mod places;
 mod rawsync;
+mod repair;
 mod repo;
+mod research;
+mod scanbooks;
 
-pub use migrate::SCHEMA_VERSION;
-pub use rawsync::{canonical_hash, serde_json_snapshot, RawRow, TABLES};
+pub use attach::Attached;
 pub use consistency::Issue as ConsistencyIssue;
 pub use coverage::AncestorRow;
 pub use duplicates::{DupGroup, DupPerson};
-pub use attach::Attached;
 pub use facestore::{vector_from_b64, vector_to_b64, FaceEmbedding};
-pub use mediascan::FoundFile;
 pub use listing::{ParentNames, RelRow};
+pub use mediascan::FoundFile;
 pub use merge_person::MergeReport;
-pub use scanbooks::{list_scan_files, natural_cmp, suggest_book_name, BookSummary, BookView, BookmarkRecord};
+pub use migrate::SCHEMA_VERSION;
 pub use places::{place_key, PlaceRow};
+pub use rawsync::{canonical_hash, serde_json_snapshot, RawRow, TABLES};
 pub use repo::{Db, DbError, MediaStats};
+pub use scanbooks::{list_scan_files, natural_cmp, suggest_book_name, BookSummary, BookView, BookmarkRecord};

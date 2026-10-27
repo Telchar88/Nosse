@@ -11,6 +11,11 @@ fn main() {
     let s = genea_import::inspection_create(&db, tree.id, Path::new(&a[3])).unwrap();
     println!("arkusz: osób {}, braków {}", s.persons, s.missing);
     let r = genea_import::inspection_apply(&db, tree.id, Path::new(&a[3])).unwrap();
-    println!("wczytanie bez zmian: wierszy {}, osób zmienionych {}, ślubów {}, adresów {}+{}, pominięte ślub {}, obce {}", r.rows_read, r.persons_changed, r.marriages_changed, r.residences_changed, r.residences_created, r.marriage_skipped, r.unknown_rows);
-    for c in r.changes.iter().take(5) { println!("  {c}"); }
+    println!(
+        "wczytanie bez zmian: wierszy {}, osób zmienionych {}, ślubów {}, adresów {}+{}, pominięte ślub {}, obce {}",
+        r.rows_read, r.persons_changed, r.marriages_changed, r.residences_changed, r.residences_created, r.marriage_skipped, r.unknown_rows
+    );
+    for c in r.changes.iter().take(5) {
+        println!("  {c}");
+    }
 }

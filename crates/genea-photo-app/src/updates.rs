@@ -48,7 +48,11 @@ pub fn update_startup() -> StartupInfo {
     if let Some(l) = &layout {
         let _ = install::confirm_startup(l, env!("CARGO_PKG_VERSION"));
     }
-    StartupInfo { db_newer: None, rolled_back: std::env::args().find_map(|a| a.strip_prefix("--wycofano=").map(String::from)), installed: layout.is_some() }
+    StartupInfo {
+        db_newer: None,
+        rolled_back: std::env::args().find_map(|a| a.strip_prefix("--wycofano=").map(String::from)),
+        installed: layout.is_some(),
+    }
 }
 
 #[tauri::command]
@@ -78,7 +82,9 @@ pub async fn update_check(state: tauri::State<'_, AppState>, force: bool) -> Res
     }
     s.last_check = today();
     let _ = s.save(&state.app_dir);
-    let res = tauri::async_runtime::spawn_blocking(move || service::check(env!("CARGO_PKG_VERSION"), &s, Layout::current().as_ref())).await.map_err(err)?;
+    let res = tauri::async_runtime::spawn_blocking(move || service::check(env!("CARGO_PKG_VERSION"), &s, Layout::current().as_ref()))
+        .await
+        .map_err(err)?;
     match res {
         Ok((r, m)) => {
             *state.updates.manifest.lock().map_err(err)? = Some(m);
@@ -98,7 +104,8 @@ pub struct InstallReport {
 #[tauri::command]
 pub async fn update_install(app: tauri::AppHandle, without_backup: bool) -> Res<InstallReport> {
     let state = app.state::<AppState>();
-    let layout = Layout::current().ok_or("Ten program nie został zainstalowany instalatorem — aktualizację pobierz i zainstaluj ręcznie.")?;
+    let layout =
+        Layout::current().ok_or("Ten program nie został zainstalowany instalatorem — aktualizację pobierz i zainstaluj ręcznie.")?;
     let m = state.updates.manifest.lock().map_err(err)?.clone().ok_or("Najpierw sprawdź dostępność aktualizacji.")?;
     let suffix = format!("przed_aktualizacja_{}", m.wersja);
     // kopia WSPÓLNEJ bazy: przez otwarte połączenie albo otwierając je na chwilę
@@ -119,7 +126,8 @@ pub async fn update_install(app: tauri::AppHandle, without_backup: bool) -> Res<
         Err(e) if !without_backup => return Err(format!("KOPIA: Nie udało się zrobić kopii bazy przed aktualizacją: {e}")),
         Err(_) => None,
     };
-    let settings_copied = service::copy_settings(&[&state.app_dir, &data_dir], &folder.join(format!("ustawienia_foto_{suffix}"))).unwrap_or(0);
+    let settings_copied =
+        service::copy_settings(&[&state.app_dir, &data_dir], &folder.join(format!("ustawienia_foto_{suffix}"))).unwrap_or(0);
     let cancel = state.updates.cancel.clone();
     cancel.store(false, Ordering::Relaxed);
     let app2 = app.clone();

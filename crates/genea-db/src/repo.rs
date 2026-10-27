@@ -59,14 +59,26 @@ pub(crate) fn uuid_of(s: String) -> Uuid {
 pub fn cmp_version(a: &str, b: &str) -> std::cmp::Ordering {
     let p = |s: &str| -> Vec<u64> { s.trim().split('.').filter(|x| !x.is_empty()).map(|x| x.parse().unwrap_or(0)).collect() };
     let (x, y) = (p(a), p(b));
-    (0..x.len().max(y.len())).map(|i| x.get(i).unwrap_or(&0).cmp(y.get(i).unwrap_or(&0))).find(|o| o.is_ne()).unwrap_or(std::cmp::Ordering::Equal)
+    (0..x.len().max(y.len()))
+        .map(|i| x.get(i).unwrap_or(&0).cmp(y.get(i).unwrap_or(&0)))
+        .find(|o| o.is_ne())
+        .unwrap_or(std::cmp::Ordering::Equal)
 }
 
 /// Tabele z rekordami należącymi do osoby (kolumna `person_id`), usuwane razem z nią. NOWĄ tabelę powiązaną z osobą
 /// dopisz TU (i w `merge_person::PERSON_TABLES`) — inaczej po usunięciu osoby zostaną „żywe” rekordy wskazujące
 /// nieistniejącą osobę (dokładnie ten błąd miała wersja C#, jej pkt 59).
 const OWNED_BY_PERSON: [&str; 10] = [
-    "residences", "events", "media_files", "research_leads", "research_questions", "research_log", "review_items", "person_comments", "photo_face_marks", "face_embeddings",
+    "residences",
+    "events",
+    "media_files",
+    "research_leads",
+    "research_questions",
+    "research_log",
+    "review_items",
+    "person_comments",
+    "photo_face_marks",
+    "face_embeddings",
 ];
 
 /// Usunięcie (miękkie) osoby ze wszystkim, co do niej należy — JEDYNE miejsce tej logiki (osoba z ostatniego drzewa, całe drzewo).
@@ -83,9 +95,15 @@ fn stage_delete_person(tx: &rusqlite::Connection, pid: &str, t: &str) -> Result<
         params![pid, t],
     )?;
     for table in OWNED_BY_PERSON {
-        tx.execute(&format!("UPDATE {table} SET deleted_at = ?2, modified_at = ?2 WHERE person_id = ?1 AND deleted_at IS NULL"), params![pid, t])?;
+        tx.execute(
+            &format!("UPDATE {table} SET deleted_at = ?2, modified_at = ?2 WHERE person_id = ?1 AND deleted_at IS NULL"),
+            params![pid, t],
+        )?;
     }
-    tx.execute("UPDATE relationships SET deleted_at = ?2, modified_at = ?2 WHERE (person1_id = ?1 OR person2_id = ?1) AND deleted_at IS NULL", params![pid, t])?;
+    tx.execute(
+        "UPDATE relationships SET deleted_at = ?2, modified_at = ?2 WHERE (person1_id = ?1 OR person2_id = ?1) AND deleted_at IS NULL",
+        params![pid, t],
+    )?;
     // osoba jako uczestnik CUDZEGO faktu: zostaje imię i nazwisko, znika tylko powiązanie z rekordem
     tx.execute(
         "UPDATE event_participants SET name = CASE WHEN TRIM(name) <> '' THEN name ELSE
@@ -150,10 +168,7 @@ impl Db {
         } else {
             migrate::run(&mut conn)?;
         }
-        conn.execute(
-            "INSERT OR IGNORE INTO meta (key, value) VALUES ('db_id', ?1)",
-            [Uuid::now_v7().to_string()],
-        )?;
+        conn.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('db_id', ?1)", [Uuid::now_v7().to_string()])?;
         Ok(Db { conn })
     }
 
@@ -202,9 +217,8 @@ impl Db {
 
     /// Ścieżki folderów osób we wszystkich drzewach (względne, z `/`); puste pomijane.
     pub fn list_person_folders(&self) -> Result<Vec<String>> {
-        let mut st = self.conn.prepare(
-            "SELECT DISTINCT folder_path FROM tree_persons WHERE deleted_at IS NULL AND folder_path <> '' ORDER BY 1",
-        )?;
+        let mut st =
+            self.conn.prepare("SELECT DISTINCT folder_path FROM tree_persons WHERE deleted_at IS NULL AND folder_path <> '' ORDER BY 1")?;
         let rows = st.query_map([], |r| r.get(0))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -246,17 +260,45 @@ impl Db {
     pub fn save_residence(&self, r: &Residence) -> Result<()> {
         let t = now();
         let coords = format!("{:?}|{:?}", r.latitude, r.longitude);
-        let hash = sha_hex(&[&r.street, &r.house_number, &r.flat_number, &r.city, &r.region, &r.country,
-            &coords, &r.date_from, &r.date_to, &r.reason]);
+        let hash = sha_hex(&[
+            &r.street,
+            &r.house_number,
+            &r.flat_number,
+            &r.city,
+            &r.region,
+            &r.country,
+            &coords,
+            &r.date_from,
+            &r.date_to,
+            &r.reason,
+        ]);
         let source = r.source_id.map(|u| u.to_string());
         let changed = self.conn.execute(
             "UPDATE residences SET street=?2, house_number=?3, flat_number=?4, city=?5, region=?6, country=?7,
                 latitude=?8, longitude=?9, date_from=?10, date_to=?11, reason=?12, modified_at=?13, hash=?14,
                 year_from=?15, year_to=?16, reason_details=?17, notes=?18, source_id=?19
               WHERE id=?1 AND deleted_at IS NULL",
-            params![r.id.to_string(), r.street, r.house_number, r.flat_number, r.city, r.region, r.country,
-                r.latitude, r.longitude, r.date_from, r.date_to, r.reason, t, hash,
-                r.year_from, r.year_to, r.reason_details, r.notes, source],
+            params![
+                r.id.to_string(),
+                r.street,
+                r.house_number,
+                r.flat_number,
+                r.city,
+                r.region,
+                r.country,
+                r.latitude,
+                r.longitude,
+                r.date_from,
+                r.date_to,
+                r.reason,
+                t,
+                hash,
+                r.year_from,
+                r.year_to,
+                r.reason_details,
+                r.notes,
+                source
+            ],
         )?;
         if changed == 0 {
             self.conn.execute(
@@ -264,9 +306,28 @@ impl Db {
                     latitude, longitude, date_from, date_to, reason, created_at, modified_at, hash,
                     year_from, year_to, reason_details, notes, source_id)
                  VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?14,?15,?16,?17,?18,?19,?20)",
-                params![r.id.to_string(), r.person_id.to_string(), r.street, r.house_number, r.flat_number, r.city,
-                    r.region, r.country, r.latitude, r.longitude, r.date_from, r.date_to, r.reason, t, hash,
-                    r.year_from, r.year_to, r.reason_details, r.notes, source],
+                params![
+                    r.id.to_string(),
+                    r.person_id.to_string(),
+                    r.street,
+                    r.house_number,
+                    r.flat_number,
+                    r.city,
+                    r.region,
+                    r.country,
+                    r.latitude,
+                    r.longitude,
+                    r.date_from,
+                    r.date_to,
+                    r.reason,
+                    t,
+                    hash,
+                    r.year_from,
+                    r.year_to,
+                    r.reason_details,
+                    r.notes,
+                    source
+                ],
             )?;
         }
         Ok(())
@@ -274,10 +335,7 @@ impl Db {
 
     pub fn delete_residence(&self, id: Uuid) -> Result<()> {
         let t = now();
-        self.conn.execute(
-            "UPDATE residences SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1",
-            params![id.to_string(), t],
-        )?;
+        self.conn.execute("UPDATE residences SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1", params![id.to_string(), t])?;
         Ok(())
     }
 
@@ -339,13 +397,9 @@ impl Db {
     /// Usuwa wpis o pliku z bazy (miękko). Plik na dysku NIE jest kasowany.
     pub fn delete_media(&self, id: Uuid) -> Result<()> {
         let t = now();
-        self.conn.execute(
-            "UPDATE media_files SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1",
-            params![id.to_string(), t],
-        )?;
+        self.conn.execute("UPDATE media_files SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1", params![id.to_string(), t])?;
         Ok(())
     }
-
 
     /// Rejestruje plik osoby (ścieżka względna do katalogu danych, z `/`).
     pub fn add_media_file(&self, m: &MediaFile) -> Result<()> {
@@ -355,8 +409,16 @@ impl Db {
                 sha256, size, created_at, modified_at, hash)
              VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?10,?11)",
             params![
-                m.id.to_string(), m.person_id.to_string(), m.file_path, m.kind, m.description, m.date,
-                m.certificate_type, m.sha256, m.size as i64, t,
+                m.id.to_string(),
+                m.person_id.to_string(),
+                m.file_path,
+                m.kind,
+                m.description,
+                m.date,
+                m.certificate_type,
+                m.sha256,
+                m.size as i64,
+                t,
                 sha_hex(&[&m.file_path, &m.kind, &m.description, &m.date, &m.certificate_type, &m.sha256])
             ],
         )?;
@@ -394,7 +456,8 @@ impl Db {
               WHERE m.deleted_at IS NULL",
         )?;
         let rows = st.query_map([tree_id.to_string()], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?;
-        let (mut certs, mut photos, mut docs) = (std::collections::HashSet::new(), std::collections::HashSet::new(), std::collections::HashSet::new());
+        let (mut certs, mut photos, mut docs) =
+            (std::collections::HashSet::new(), std::collections::HashSet::new(), std::collections::HashSet::new());
         for row in rows {
             let (path, kind, cert) = row?;
             let name = path.rsplit('/').next().unwrap_or(&path).to_lowercase();
@@ -437,7 +500,9 @@ impl Db {
             Some(f) => {
                 let s = genea_core::folders::sanitize(f);
                 if s.is_empty() || s != f || f.starts_with('.') || f.starts_with('_') {
-                    return Err(DbError::Invalid(format!("Nieprawidłowa nazwa folderu drzewa: „{f}” (bez ukośników i znaków specjalnych).")));
+                    return Err(DbError::Invalid(format!(
+                        "Nieprawidłowa nazwa folderu drzewa: „{f}” (bez ukośników i znaków specjalnych)."
+                    )));
                 }
                 s
             }
@@ -451,11 +516,8 @@ impl Db {
         if name.is_empty() {
             return Err(DbError::Invalid("Nazwa drzewa nie może być pusta.".into()));
         }
-        let exists: bool = self.conn.query_row(
-            "SELECT EXISTS(SELECT 1 FROM trees WHERE name = ?1 AND deleted_at IS NULL)",
-            [name],
-            |r| r.get(0),
-        )?;
+        let exists: bool =
+            self.conn.query_row("SELECT EXISTS(SELECT 1 FROM trees WHERE name = ?1 AND deleted_at IS NULL)", [name], |r| r.get(0))?;
         if exists {
             return Err(DbError::Invalid(format!("Drzewo „{name}” już istnieje.")));
         }
@@ -469,9 +531,7 @@ impl Db {
     }
 
     pub fn list_trees(&self) -> Result<Vec<Tree>> {
-        let mut st = self
-            .conn
-            .prepare("SELECT id, name, folder_name FROM trees WHERE deleted_at IS NULL ORDER BY name")?;
+        let mut st = self.conn.prepare("SELECT id, name, folder_name FROM trees WHERE deleted_at IS NULL ORDER BY name")?;
         let rows = st.query_map([], |r| Ok(tree_row(r.get(0)?, r.get(1)?, r.get(2)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -489,9 +549,7 @@ impl Db {
                       WHERE o.person_id = tp.person_id AND o.tree_id <> tp.tree_id AND o.deleted_at IS NULL)
                FROM tree_persons tp WHERE tp.tree_id = ?1 AND tp.deleted_at IS NULL",
         )?;
-        let members: Vec<(String, i64)> = stmt
-            .query_map([&id], |r| Ok((r.get(0)?, r.get(1)?)))?
-            .collect::<std::result::Result<_, _>>()?;
+        let members: Vec<(String, i64)> = stmt.query_map([&id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<std::result::Result<_, _>>()?;
         drop(stmt);
         let (mut removed, mut detached) = (0, 0);
         for (pid, other_trees) in members {
@@ -502,10 +560,7 @@ impl Db {
                 detached += 1;
             }
         }
-        tx.execute(
-            "UPDATE tree_persons SET deleted_at = ?2, modified_at = ?2 WHERE tree_id = ?1 AND deleted_at IS NULL",
-            params![id, t],
-        )?;
+        tx.execute("UPDATE tree_persons SET deleted_at = ?2, modified_at = ?2 WHERE tree_id = ?1 AND deleted_at IS NULL", params![id, t])?;
         tx.execute("UPDATE trees SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1", params![id, t])?;
         tx.commit()?;
         Ok((removed, detached))
@@ -559,11 +614,30 @@ impl Db {
                 birth_street, birth_house_number, birth_flat_number, death_street, death_house_number, death_flat_number)
              VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?17,?18,?19,?20,?21,?22,?23,?24)",
             params![
-                p.id.to_string(), p.first_name, p.last_name, p.maiden_name, p.gender.as_str(),
-                p.birth_date, p.birth_year, p.birth_place, p.birth_country, p.birth_voivodeship,
-                p.death_date, p.death_place, p.death_country, p.death_voivodeship, p.death_cemetery,
-                p.notes, t, p.content_hash(),
-                p.birth_street, p.birth_house_number, p.birth_flat_number, p.death_street, p.death_house_number, p.death_flat_number
+                p.id.to_string(),
+                p.first_name,
+                p.last_name,
+                p.maiden_name,
+                p.gender.as_str(),
+                p.birth_date,
+                p.birth_year,
+                p.birth_place,
+                p.birth_country,
+                p.birth_voivodeship,
+                p.death_date,
+                p.death_place,
+                p.death_country,
+                p.death_voivodeship,
+                p.death_cemetery,
+                p.notes,
+                t,
+                p.content_hash(),
+                p.birth_street,
+                p.birth_house_number,
+                p.birth_flat_number,
+                p.death_street,
+                p.death_house_number,
+                p.death_flat_number
             ],
         )?;
         Ok(())
@@ -579,11 +653,30 @@ impl Db {
                 death_street=?22, death_house_number=?23, death_flat_number=?24
               WHERE id=?1 AND deleted_at IS NULL",
             params![
-                p.id.to_string(), p.first_name, p.last_name, p.maiden_name, p.gender.as_str(),
-                p.birth_date, p.birth_year, p.birth_place, p.birth_country, p.birth_voivodeship,
-                p.death_date, p.death_place, p.death_country, p.death_voivodeship, p.death_cemetery,
-                p.notes, now(), p.content_hash(),
-                p.birth_street, p.birth_house_number, p.birth_flat_number, p.death_street, p.death_house_number, p.death_flat_number
+                p.id.to_string(),
+                p.first_name,
+                p.last_name,
+                p.maiden_name,
+                p.gender.as_str(),
+                p.birth_date,
+                p.birth_year,
+                p.birth_place,
+                p.birth_country,
+                p.birth_voivodeship,
+                p.death_date,
+                p.death_place,
+                p.death_country,
+                p.death_voivodeship,
+                p.death_cemetery,
+                p.notes,
+                now(),
+                p.content_hash(),
+                p.birth_street,
+                p.birth_house_number,
+                p.birth_flat_number,
+                p.death_street,
+                p.death_house_number,
+                p.death_flat_number
             ],
         )?;
         if n == 0 {
@@ -617,10 +710,7 @@ impl Db {
         self.conn.execute(
             "INSERT OR IGNORE INTO tree_persons (id, tree_id, person_id, folder_path, created_at, modified_at, hash)
              VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6)",
-            params![
-                Uuid::now_v7().to_string(), tree_id.to_string(), person_id.to_string(), folder_path, t,
-                sha_hex(&[folder_path])
-            ],
+            params![Uuid::now_v7().to_string(), tree_id.to_string(), person_id.to_string(), folder_path, t, sha_hex(&[folder_path])],
         )?;
         Ok(())
     }
@@ -631,9 +721,7 @@ impl Db {
             "SELECT t.id, t.name, tp.folder_path, t.folder_name FROM tree_persons tp JOIN trees t ON t.id = tp.tree_id
               WHERE tp.person_id = ?1 AND tp.deleted_at IS NULL AND t.deleted_at IS NULL ORDER BY t.name",
         )?;
-        let rows = st.query_map([person_id.to_string()], |r| {
-            Ok((tree_row(r.get(0)?, r.get(1)?, r.get(3)?), r.get::<_, String>(2)?))
-        })?;
+        let rows = st.query_map([person_id.to_string()], |r| Ok((tree_row(r.get(0)?, r.get(1)?, r.get(3)?), r.get::<_, String>(2)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
@@ -659,11 +747,8 @@ impl Db {
               WHERE tree_id = ?1 AND person_id = ?2 AND deleted_at IS NULL",
             params![tid, pid, t],
         )?;
-        let still_used: bool = tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM tree_persons WHERE person_id = ?1 AND deleted_at IS NULL)",
-            [&pid],
-            |r| r.get(0),
-        )?;
+        let still_used: bool =
+            tx.query_row("SELECT EXISTS(SELECT 1 FROM tree_persons WHERE person_id = ?1 AND deleted_at IS NULL)", [&pid], |r| r.get(0))?;
         if !still_used {
             stage_delete_person(&tx, &pid, &t)?;
         }
@@ -716,10 +801,7 @@ impl Db {
 
     pub fn remove_relationship(&self, id: Uuid) -> Result<()> {
         let t = now();
-        self.conn.execute(
-            "UPDATE relationships SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1",
-            params![id.to_string(), t],
-        )?;
+        self.conn.execute("UPDATE relationships SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1", params![id.to_string(), t])?;
         Ok(())
     }
 
@@ -886,12 +968,7 @@ impl Db {
               WHERE (person1_id = ?1 OR person2_id = ?1) AND deleted_at IS NULL",
         )?;
         let rows = st.query_map([person_id.to_string()], |r| {
-            Ok((
-                uuid_of(r.get(0)?),
-                RelationKind::parse(&r.get::<_, String>(1)?),
-                uuid_of(r.get(2)?),
-                uuid_of(r.get(3)?),
-            ))
+            Ok((uuid_of(r.get(0)?), RelationKind::parse(&r.get::<_, String>(1)?), uuid_of(r.get(2)?), uuid_of(r.get(3)?)))
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -957,7 +1034,7 @@ mod folder_tests {
         let backfill = include_str!("../migrations/0008_tree_folder.sql").split("-- BACKFILL").nth(1).unwrap().split_once('\n').unwrap().1;
         db.conn.execute_batch(backfill).unwrap();
         assert_eq!(db.list_trees().unwrap()[0].folder, "Rodzina_Testowa"); // najczęstszy pierwszy element
-        // puste folder_name (stara baza bez osób) → folder z nazwy
+                                                                           // puste folder_name (stara baza bez osób) → folder z nazwy
         db.conn.execute("UPDATE trees SET folder_name = ''", []).unwrap();
         assert_eq!(db.list_trees().unwrap()[0].folder, "Rodzina Testowa");
     }

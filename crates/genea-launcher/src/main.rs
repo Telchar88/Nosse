@@ -4,6 +4,7 @@
 //!  2. przełącza na wersję OCZEKUJĄCĄ (przygotowaną przez aktualizację), zapamiętując poprzednią;
 //!  3. gdy bieżąca wersja przy ostatnim uruchomieniu NIE doszła do głównego okna — proponuje powrót do poprzedniej;
 //!  4. uruchamia `wersje/<bieżąca>/<program>` z przekazanymi parametrami (+ `--wycofano=X` po powrocie).
+//!
 //! Decyzje podejmują czyste funkcje z `genea_update::layout` (przetestowane); tu jest tylko obsługa systemu.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]

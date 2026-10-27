@@ -133,7 +133,11 @@ fn person_label(r: &RawRow) -> String {
     let g = |k: &str| r.fields.get(k).cloned().flatten().unwrap_or_default();
     let year = g("birth_year");
     let base = format!("{} {}", g("last_name"), g("first_name")).trim().to_string();
-    if year.is_empty() { base } else { format!("{base} ({year})") }
+    if year.is_empty() {
+        base
+    } else {
+        format!("{base} ({year})")
+    }
 }
 
 impl SyncSession {
@@ -183,7 +187,15 @@ impl SyncSession {
             for id in ids {
                 let (l, r) = (l_rows.get(id), r_rows.get(id));
                 let b = base.get(&((*table).to_string(), id.clone())).map(|s| parse_snapshot(s));
-                let mut a = Analysis { table, id: id.clone(), local: l.cloned(), remote: r.cloned(), kind: "same", fields: vec![], duplicate: false };
+                let mut a = Analysis {
+                    table,
+                    id: id.clone(),
+                    local: l.cloned(),
+                    remote: r.cloned(),
+                    kind: "same",
+                    fields: vec![],
+                    duplicate: false,
+                };
                 match (l, r) {
                     (None, Some(rr)) => {
                         a.kind = "remote_only";
@@ -191,7 +203,9 @@ impl SyncSession {
                             a.duplicate = true;
                             a.kind = "same";
                         } else {
-                            a.fields = rr.compare_fields().into_iter()
+                            a.fields = rr
+                                .compare_fields()
+                                .into_iter()
                                 .map(|(f, v)| FieldResult { field: f, local: None, remote: v.clone(), state: State::TakeRemote, merged: v })
                                 .collect();
                         }
@@ -207,9 +221,13 @@ impl SyncSession {
                                 (State::Same, lv.clone())
                             } else if let Some(bf) = &b {
                                 let bv = bf.get(f).cloned().flatten();
-                                if lv == bv { (State::TakeRemote, rv.clone()) }
-                                else if rv == bv { (State::KeepLocal, lv.clone()) }
-                                else { (State::Conflict, None) }
+                                if lv == bv {
+                                    (State::TakeRemote, rv.clone())
+                                } else if rv == bv {
+                                    (State::KeepLocal, lv.clone())
+                                } else {
+                                    (State::Conflict, None)
+                                }
                             } else {
                                 (State::Conflict, None)
                             };
@@ -219,13 +237,21 @@ impl SyncSession {
                         let edits = |s: State| a.fields.iter().any(|f| f.field != "deleted" && f.state == s);
                         if let Some(d) = a.fields.iter().position(|f| f.field == "deleted") {
                             let st = a.fields[d].state;
-                            if (st == State::TakeRemote && edits(State::KeepLocal)) || (st == State::KeepLocal && edits(State::TakeRemote)) {
+                            if (st == State::TakeRemote && edits(State::KeepLocal)) || (st == State::KeepLocal && edits(State::TakeRemote))
+                            {
                                 a.fields[d].state = State::Conflict;
                             }
                         }
                         let any = |s: State| a.fields.iter().any(|f| f.state == s);
-                        a.kind = if any(State::Conflict) { "conflict" } else if any(State::TakeRemote) { "remote_changed" }
-                            else if any(State::KeepLocal) { "local_changed" } else { "same" };
+                        a.kind = if any(State::Conflict) {
+                            "conflict"
+                        } else if any(State::TakeRemote) {
+                            "remote_changed"
+                        } else if any(State::KeepLocal) {
+                            "local_changed"
+                        } else {
+                            "same"
+                        };
                     }
                     (None, None) => unreachable!(),
                 }
@@ -275,16 +301,24 @@ impl SyncSession {
                 id: a.id.clone(),
                 label: label_of(a.table, row, &persons, &trees),
                 kind: a.kind.into(),
-                fields: a.fields.iter().filter(|f| f.state != State::Same).map(|f| FieldDiff {
-                    field: f.field.clone(), local: f.local.clone(), remote: f.remote.clone(),
-                    resolution: match (a.kind, f.state) {
-                        ("remote_only", _) => "add",
-                        (_, State::TakeRemote) => "take_remote",
-                        (_, State::KeepLocal) => "keep_local",
-                        _ => "conflict",
-                    }.into(),
-                    suggested: if newer_remote { "remote" } else { "local" }.into(),
-                }).collect(),
+                fields: a
+                    .fields
+                    .iter()
+                    .filter(|f| f.state != State::Same)
+                    .map(|f| FieldDiff {
+                        field: f.field.clone(),
+                        local: f.local.clone(),
+                        remote: f.remote.clone(),
+                        resolution: match (a.kind, f.state) {
+                            ("remote_only", _) => "add",
+                            (_, State::TakeRemote) => "take_remote",
+                            (_, State::KeepLocal) => "keep_local",
+                            _ => "conflict",
+                        }
+                        .into(),
+                        suggested: if newer_remote { "remote" } else { "local" }.into(),
+                    })
+                    .collect(),
             });
         }
         Ok(SyncPlan {
@@ -313,7 +347,11 @@ impl SyncSession {
             for f in a.fields.iter().filter(|f| f.state == State::Conflict) {
                 match decisions.choices.get(&format!("{}:{}:{}", a.table, a.id, f.field)).map(String::as_str) {
                     Some("local") | Some("remote") => {}
-                    _ => return Err(SyncError::Invalid("Rozstrzygnij wszystkie konflikty albo pomiń rekordy, których nie chcesz scalać.".into())),
+                    _ => {
+                        return Err(SyncError::Invalid(
+                            "Rozstrzygnij wszystkie konflikty albo pomiń rekordy, których nie chcesz scalać.".into(),
+                        ))
+                    }
                 }
             }
         }
@@ -341,12 +379,10 @@ impl SyncSession {
                         let mut deleted = l.deleted_at.is_some();
                         for f in &a.fields {
                             let value = match f.state {
-                                State::Conflict => {
-                                    match decisions.choices.get(&format!("{key}:{}", f.field)).map(String::as_str) {
-                                        Some("remote") => f.remote.clone(),
-                                        _ => f.local.clone(),
-                                    }
-                                }
+                                State::Conflict => match decisions.choices.get(&format!("{key}:{}", f.field)).map(String::as_str) {
+                                    Some("remote") => f.remote.clone(),
+                                    _ => f.local.clone(),
+                                },
                                 _ => f.merged.clone(),
                             };
                             if f.field == "deleted" {
@@ -356,19 +392,39 @@ impl SyncSession {
                             }
                         }
                         let deleted_at = if deleted { r.deleted_at.clone().or(l.deleted_at.clone()).or(Some(chrono_now())) } else { None };
-                        Some((RawRow { id: l.id.clone(), created_at: l.created_at.clone(), modified_at: l.modified_at.clone(), deleted_at, fields }, false))
+                        Some((
+                            RawRow {
+                                id: l.id.clone(),
+                                created_at: l.created_at.clone(),
+                                modified_at: l.modified_at.clone(),
+                                deleted_at,
+                                fields,
+                            },
+                            false,
+                        ))
                     }
                     _ => None,
                 };
                 if let Some((row, is_new)) = write {
                     // bez zmian względem lokalnego (np. wybrano „local" wszędzie): nie piszemy
-                    let unchanged = a.local.as_ref().is_some_and(|l| l.deleted_at.is_some() == row.deleted_at.is_some() && canonical_hash(a.table, &l.fields) == canonical_hash(a.table, &row.fields));
+                    let unchanged = a.local.as_ref().is_some_and(|l| {
+                        l.deleted_at.is_some() == row.deleted_at.is_some()
+                            && canonical_hash(a.table, &l.fields) == canonical_hash(a.table, &row.fields)
+                    });
                     if !unchanged {
                         db.raw_upsert(a.table, &row)?;
-                        if is_new { report.added += 1 } else { report.updated += 1 }
+                        if is_new {
+                            report.added += 1
+                        } else {
+                            report.updated += 1
+                        }
                         if row.deleted_at.is_none() {
-                            if a.table == "media_files" { touched_media.push(row.fields.clone()); }
-                            if a.table == "tree_persons" { touched_tp.push(row.fields.clone()); }
+                            if a.table == "media_files" {
+                                touched_media.push(row.fields.clone());
+                            }
+                            if a.table == "tree_persons" {
+                                touched_tp.push(row.fields.clone());
+                            }
                         }
                     }
                 }

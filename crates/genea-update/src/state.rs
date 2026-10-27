@@ -18,7 +18,14 @@ pub struct InstallState {
 
 impl Default for InstallState {
     fn default() -> Self {
-        InstallState { current: String::new(), previous: String::new(), pending: String::new(), confirmed: true, attempts: 0, rejected: Vec::new() }
+        InstallState {
+            current: String::new(),
+            previous: String::new(),
+            pending: String::new(),
+            confirmed: true,
+            attempts: 0,
+            rejected: Vec::new(),
+        }
     }
 }
 

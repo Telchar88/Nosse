@@ -127,15 +127,14 @@ pub async fn seed_scan(app: tauri::AppHandle, tree_id: Uuid, loose: bool) -> Res
                 continue;
             }
             let d = link::person_dto(&p);
-            let files: Vec<(String, String)> = l
-                .db
-                .list_person_media(p.id)
-                .map_err(err)?
-                .into_iter()
-                .filter(|m| m.kind == "Photo")
-                .map(|m| (l.data_dir.join(&m.file_path).to_string_lossy().to_string(), m.description))
-                .filter(|(f, _)| Path::new(f).is_file() && imageio::is_image_path(Path::new(f)))
-                .collect();
+            let files: Vec<(String, String)> =
+                l.db.list_person_media(p.id)
+                    .map_err(err)?
+                    .into_iter()
+                    .filter(|m| m.kind == "Photo")
+                    .map(|m| (l.data_dir.join(&m.file_path).to_string_lossy().to_string(), m.description))
+                    .filter(|(f, _)| Path::new(f).is_file() && imageio::is_image_path(Path::new(f)))
+                    .collect();
             if !files.is_empty() {
                 work.push(SeedWork { person_id: pid, label: d.label, tag: d.tag, last_name: p.last_name.clone(), files });
             }
@@ -156,7 +155,10 @@ pub async fn seed_scan(app: tauri::AppHandle, tree_id: Uuid, loose: bool) -> Res
                 if cancel.load(Ordering::Relaxed) {
                     break 'all;
                 }
-                let _ = app.emit("bulk-progress", Progress { index: done, total, name: file.rsplit(['\\', '/']).next().unwrap_or("").to_string() });
+                let _ = app.emit(
+                    "bulk-progress",
+                    Progress { index: done, total, name: file.rsplit(['\\', '/']).next().unwrap_or("").to_string() },
+                );
                 if found >= 3 {
                     continue;
                 }
@@ -170,12 +172,25 @@ pub async fn seed_scan(app: tauri::AppHandle, tree_id: Uuid, loose: bool) -> Res
                     continue;
                 }
                 let (f, e) = &list[0];
-                if existing.iter().any(|x| x.person_id == w.person_id && !x.is_negative && x.source_file == *file && faces::similarity_of(&x.vector, e) > 0.995) {
+                if existing.iter().any(|x| {
+                    x.person_id == w.person_id && !x.is_negative && x.source_file == *file && faces::similarity_of(&x.vector, e) > 0.995
+                }) {
                     continue;
                 }
-                let c = Cand { id: next, person_id: Some(w.person_id.clone()), file: file.clone(), bx: (f.x, f.y, f.w, f.h), conf: f.confidence, vec: e.clone() };
+                let c = Cand {
+                    id: next,
+                    person_id: Some(w.person_id.clone()),
+                    file: file.clone(),
+                    bx: (f.x, f.y, f.w, f.h),
+                    conf: f.confidence,
+                    vec: e.clone(),
+                };
                 next += 1;
-                dtos.push(SeedDto { face: FaceRef { id: c.id, file: c.file.clone(), x: f.x, y: f.y, w: f.w, h: f.h }, person_id: w.person_id.clone(), label: w.label.clone() });
+                dtos.push(SeedDto {
+                    face: FaceRef { id: c.id, file: c.file.clone(), x: f.x, y: f.y, w: f.w, h: f.h },
+                    person_id: w.person_id.clone(),
+                    label: w.label.clone(),
+                });
                 cands.push(c);
                 found += 1;
             }
@@ -195,7 +210,17 @@ pub fn seed_apply(state: tauri::State<AppState>, ids: Vec<u32>) -> Res<usize> {
         let mut n = 0;
         for c in &picked {
             let bx = format!("{},{},{},{}", c.bx.0, c.bx.1, c.bx.2, c.bx.3);
-            l.db.add_face_embedding(c.person_id.as_deref().unwrap_or_default(), faces::MODEL_NAME, &c.vec, c.conf, &c.file, &bx, &format!("Genea Foto {} (z folderów osób)", env!("CARGO_PKG_VERSION")), false).map_err(err)?;
+            l.db.add_face_embedding(
+                c.person_id.as_deref().unwrap_or_default(),
+                faces::MODEL_NAME,
+                &c.vec,
+                c.conf,
+                &c.file,
+                &bx,
+                &format!("Genea Foto {} (z folderów osób)", env!("CARGO_PKG_VERSION")),
+                false,
+            )
+            .map_err(err)?;
             n += 1;
         }
         Ok(n)
@@ -231,7 +256,12 @@ pub async fn unknown_scan(app: tauri::AppHandle, dir: String) -> Res<UnknownRepo
     let cancel = state.batch_cancel.clone();
     cancel.store(false, Ordering::Relaxed);
     let files: Vec<PathBuf> = {
-        let mut v: Vec<PathBuf> = std::fs::read_dir(&dir).map_err(|e| format!("Nie można odczytać katalogu: {e}"))?.flatten().map(|e| e.path()).filter(|p| p.is_file() && imageio::is_image_path(p)).collect();
+        let mut v: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .map_err(|e| format!("Nie można odczytać katalogu: {e}"))?
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_file() && imageio::is_image_path(p))
+            .collect();
         v.sort();
         v
     };
@@ -254,13 +284,23 @@ pub async fn unknown_scan(app: tauri::AppHandle, dir: String) -> Res<UnknownRepo
             if cancel.load(Ordering::Relaxed) {
                 break;
             }
-            let _ = app.emit("bulk-progress", Progress { index: i + 1, total, name: f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default() });
+            let _ = app.emit(
+                "bulk-progress",
+                Progress { index: i + 1, total, name: f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default() },
+            );
             let Ok(list) = analyse(f) else { continue };
             for (face, e) in list {
                 let idx = all.len();
                 let id = next_id(&all);
                 // twarz, którą już zapamiętano jako znaną osobę, nie jest „nieznana” — ale zostawiamy ją w grupie z podpowiedzią
-                all.push(Cand { id, person_id: None, file: f.to_string_lossy().to_string(), bx: (face.x, face.y, face.w, face.h), conf: face.confidence, vec: e });
+                all.push(Cand {
+                    id,
+                    person_id: None,
+                    file: f.to_string_lossy().to_string(),
+                    bx: (face.x, face.y, face.w, face.h),
+                    conf: face.confidence,
+                    vec: e,
+                });
                 place_in_group(&mut groups, &all, idx);
             }
         }
@@ -276,13 +316,24 @@ pub async fn unknown_scan(app: tauri::AppHandle, dir: String) -> Res<UnknownRepo
                     }
                 }
             }
-            let suggestion = best.and_then(|(pid, s)| labels.get(&pid).map(|l| Suggest { person_id: pid.clone(), label: l.clone(), similarity: s }));
-            let mut faces_ref: Vec<FaceRef> = g.iter().map(|&j| FaceRef { id: all[j].id, file: all[j].file.clone(), x: all[j].bx.0, y: all[j].bx.1, w: all[j].bx.2, h: all[j].bx.3 }).collect();
+            let suggestion =
+                best.and_then(|(pid, s)| labels.get(&pid).map(|l| Suggest { person_id: pid.clone(), label: l.clone(), similarity: s }));
+            let mut faces_ref: Vec<FaceRef> = g
+                .iter()
+                .map(|&j| FaceRef {
+                    id: all[j].id,
+                    file: all[j].file.clone(),
+                    x: all[j].bx.0,
+                    y: all[j].bx.1,
+                    w: all[j].bx.2,
+                    h: all[j].bx.3,
+                })
+                .collect();
             faces_ref.truncate(40);
             out.push(Group { count: g.len(), faces: faces_ref, suggestion });
         }
         // największe grupy pierwsze (twarze, które pojawiają się najczęściej, najbardziej opłaca się nazwać)
-        out.sort_by(|a, b| b.count.cmp(&a.count));
+        out.sort_by_key(|g| std::cmp::Reverse(g.count));
         let n_faces = all.len();
         *CANDS.lock().map_err(err)? = all;
         Ok(UnknownReport { groups: out, photos: total, faces: n_faces })
@@ -303,7 +354,17 @@ pub fn unknown_apply(state: tauri::State<AppState>, ids: Vec<u32>, person_id: Uu
         let mut n = 0;
         for c in &picked {
             let bx = format!("{},{},{},{}", c.bx.0, c.bx.1, c.bx.2, c.bx.3);
-            l.db.add_face_embedding(&person_id.to_string(), faces::MODEL_NAME, &c.vec, c.conf, &c.file, &bx, &format!("Genea Foto {} (nieznane twarze)", env!("CARGO_PKG_VERSION")), false).map_err(err)?;
+            l.db.add_face_embedding(
+                &person_id.to_string(),
+                faces::MODEL_NAME,
+                &c.vec,
+                c.conf,
+                &c.file,
+                &bx,
+                &format!("Genea Foto {} (nieznane twarze)", env!("CARGO_PKG_VERSION")),
+                false,
+            )
+            .map_err(err)?;
             n += 1;
         }
         Ok(n)

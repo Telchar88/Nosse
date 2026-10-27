@@ -48,7 +48,14 @@ pub fn link_open(state: tauri::State<AppState>) -> LinkStatus {
     let models = faces::detector_available() && faces::recognizer_available();
     let result = Link::open(&state.app_dir);
     let status = match &result {
-        Ok(l) => LinkStatus { ok: true, message: String::new(), data_dir: l.data_dir.to_string_lossy().to_string(), trees: l.trees().unwrap_or_default(), models, db_newer: l.newer.clone() },
+        Ok(l) => LinkStatus {
+            ok: true,
+            message: String::new(),
+            data_dir: l.data_dir.to_string_lossy().to_string(),
+            trees: l.trees().unwrap_or_default(),
+            models,
+            db_newer: l.newer.clone(),
+        },
         Err(e) => LinkStatus { ok: false, message: e.clone(), data_dir: String::new(), trees: vec![], models, db_newer: None },
     };
     if let Ok(mut g) = state.link.lock() {
@@ -70,7 +77,12 @@ pub fn link_persons(state: tauri::State<AppState>, tree_id: Uuid) -> Res<Vec<Per
 }
 
 #[tauri::command]
-pub fn link_create_person(state: tauri::State<AppState>, person: NewPerson, tree_id: Option<Uuid>, outside: bool) -> Res<(PersonDto, String)> {
+pub fn link_create_person(
+    state: tauri::State<AppState>,
+    person: NewPerson,
+    tree_id: Option<Uuid>,
+    outside: bool,
+) -> Res<(PersonDto, String)> {
     with_link(&state, |l| {
         let tree = if outside {
             l.outside_tree()?
@@ -97,7 +109,16 @@ pub struct FaceDto {
 }
 
 fn dto(i: usize, s: &FaceSlot) -> FaceDto {
-    FaceDto { index: i, x: s.face.x, y: s.face.y, w: s.face.w, h: s.face.h, confidence: s.face.confidence, person_id: s.person.as_ref().map(|p| p.0.clone()), person: s.person.as_ref().map(|p| p.1.clone()) }
+    FaceDto {
+        index: i,
+        x: s.face.x,
+        y: s.face.y,
+        w: s.face.w,
+        h: s.face.h,
+        confidence: s.face.confidence,
+        person_id: s.person.as_ref().map(|p| p.0.clone()),
+        person: s.person.as_ref().map(|p| p.1.clone()),
+    }
 }
 
 /// Wykrywa twarze na bieżącym podglądzie (po obrocie). Ramki i przypisania zerują się przy zmianie zdjęcia i obrocie.
@@ -209,10 +230,22 @@ pub async fn faces_assign(state: tauri::State<'_, AppState>, index: usize, perso
     };
     let person: Person = with_link(&state, |l| {
         // nie dubluj: jeśli osoba ma już prawie identyczny odcisk z tego samego pliku, nie dopisujemy drugiego
-        let dup = l.db.list_face_embeddings(Some(faces::MODEL_NAME)).map_err(err)?.into_iter().any(|e| e.person_id == person_id.to_string() && !e.is_negative && e.source_file == file && faces::similarity_of(&e.vector, &emb) > 0.995);
+        let dup = l.db.list_face_embeddings(Some(faces::MODEL_NAME)).map_err(err)?.into_iter().any(|e| {
+            e.person_id == person_id.to_string() && !e.is_negative && e.source_file == file && faces::similarity_of(&e.vector, &emb) > 0.995
+        });
         if !dup {
             let bx = format!("{},{},{},{}", slot.face.x, slot.face.y, slot.face.w, slot.face.h);
-            l.db.add_face_embedding(&person_id.to_string(), faces::MODEL_NAME, &emb, slot.face.confidence, &file, &bx, &format!("Genea Foto {}", env!("CARGO_PKG_VERSION")), false).map_err(err)?;
+            l.db.add_face_embedding(
+                &person_id.to_string(),
+                faces::MODEL_NAME,
+                &emb,
+                slot.face.confidence,
+                &file,
+                &bx,
+                &format!("Genea Foto {}", env!("CARGO_PKG_VERSION")),
+                false,
+            )
+            .map_err(err)?;
         }
         l.db.get_person(person_id).map_err(err)?.ok_or_else(|| "Nie ma takiej osoby.".to_string())
     })?;
@@ -243,7 +276,17 @@ pub async fn faces_reject(state: tauri::State<'_, AppState>, index: usize, perso
     };
     with_link(&state, |l| {
         let bx = format!("{},{},{},{}", slot.face.x, slot.face.y, slot.face.w, slot.face.h);
-        l.db.add_face_embedding(&person_id.to_string(), faces::MODEL_NAME, &emb, slot.face.confidence, &file, &bx, &format!("Genea Foto {}", env!("CARGO_PKG_VERSION")), true).map_err(err)?;
+        l.db.add_face_embedding(
+            &person_id.to_string(),
+            faces::MODEL_NAME,
+            &emb,
+            slot.face.confidence,
+            &file,
+            &bx,
+            &format!("Genea Foto {}", env!("CARGO_PKG_VERSION")),
+            true,
+        )
+        .map_err(err)?;
         Ok(())
     })
 }
@@ -280,11 +323,28 @@ pub fn faces_memory_list(state: tauri::State<AppState>) -> Res<Vec<MemoryRow>> {
             .map_err(err)?
             .into_iter()
             .map(|e| {
-                let person = Uuid::parse_str(&e.person_id).ok().and_then(|u| l.db.get_person(u).ok().flatten()).map(|p| link::person_dto(&p).label);
-                MemoryRow { id: e.id, person_id: e.person_id, person, source_file: e.source_file, created_by: e.created_by, created_at: e.created_at, negative: e.is_negative, model: e.model_name }
+                let person =
+                    Uuid::parse_str(&e.person_id).ok().and_then(|u| l.db.get_person(u).ok().flatten()).map(|p| link::person_dto(&p).label);
+                MemoryRow {
+                    id: e.id,
+                    person_id: e.person_id,
+                    person,
+                    source_file: e.source_file,
+                    created_by: e.created_by,
+                    created_at: e.created_at,
+                    negative: e.is_negative,
+                    model: e.model_name,
+                }
             })
             .collect();
-        rows.sort_by(|a, b| a.person.clone().unwrap_or_default().to_lowercase().cmp(&b.person.clone().unwrap_or_default().to_lowercase()).then(b.created_at.cmp(&a.created_at)));
+        rows.sort_by(|a, b| {
+            a.person
+                .clone()
+                .unwrap_or_default()
+                .to_lowercase()
+                .cmp(&b.person.clone().unwrap_or_default().to_lowercase())
+                .then(b.created_at.cmp(&a.created_at))
+        });
         Ok(rows)
     })
 }
@@ -352,10 +412,19 @@ pub fn hex_upper(bytes: &[u8]) -> String {
 
 /// Kopiuje wynik do folderów osób i zapisuje ramki twarzy przypisanych osób. Wywoływane PO zapisie plików wynikowych
 /// (z tagami EXIF) — kopia ma więc te same metadane. Błąd jednej osoby nie przerywa pozostałych.
-pub fn copy_to_tree(state: &AppState, outputs: &[String], ts: &TreeSave, tags: &str, faces: &[FaceSlot], preview_w: usize, preview_h: usize, out_w: usize, out_h: usize) -> Res<TreeSaveReport> {
-    let mut report = TreeSaveReport::default();
-    report.file = file_str(&ts.copy_what, outputs);
-    report.tags = tags.to_string();
+#[allow(clippy::too_many_arguments)] // wymiary podglądu i pliku wyjściowego potrzebne do przeliczenia ramek twarzy
+pub fn copy_to_tree(
+    state: &AppState,
+    outputs: &[String],
+    ts: &TreeSave,
+    tags: &str,
+    faces: &[FaceSlot],
+    preview_w: usize,
+    preview_h: usize,
+    out_w: usize,
+    out_h: usize,
+) -> Res<TreeSaveReport> {
+    let mut report = TreeSaveReport { file: file_str(&ts.copy_what, outputs), tags: tags.to_string(), ..Default::default() };
     let file: PathBuf = match ts.copy_what.as_str() {
         "jpg" => outputs.iter().find(|o| o.to_lowercase().ends_with(".jpg") || o.to_lowercase().ends_with(".jpeg")).or(outputs.first()),
         _ => outputs.first(),
@@ -380,20 +449,25 @@ pub fn copy_to_tree(state: &AppState, outputs: &[String], ts: &TreeSave, tags: &
             }
         }
         for pid in ids {
-            if ts.on_conflict == "ask" || ts.on_conflict == "skip" {
-                if l.db.attach_conflict(&l.data_dir, pid, &file, &ts.kind).unwrap_or(false) {
-                    if ts.on_conflict == "ask" {
-                        let label = l.db.get_person(pid).ok().flatten().map(|p| crate::link::person_dto(&p).label).unwrap_or_else(|| pid.to_string());
-                        report.conflicts.push(ConflictDto { person_id: pid.to_string(), label });
-                    } else {
-                        report.skipped += 1;
-                    }
-                    continue;
+            if (ts.on_conflict == "ask" || ts.on_conflict == "skip")
+                && l.db.attach_conflict(&l.data_dir, pid, &file, &ts.kind).unwrap_or(false)
+            {
+                if ts.on_conflict == "ask" {
+                    let label =
+                        l.db.get_person(pid).ok().flatten().map(|p| crate::link::person_dto(&p).label).unwrap_or_else(|| pid.to_string());
+                    report.conflicts.push(ConflictDto { person_id: pid.to_string(), label });
+                } else {
+                    report.skipped += 1;
                 }
+                continue;
             }
             match l.db.attach_file_with(&l.data_dir, pid, ts.tree_id, &file, &ts.kind, tags, "", "None", ts.on_conflict == "overwrite") {
                 Ok(a) => {
-                    if a.already_had { report.already += 1 } else { report.copied += 1 }
+                    if a.already_had {
+                        report.already += 1
+                    } else {
+                        report.copied += 1
+                    }
                 }
                 Err(e) => report.failed.push(format!("{pid}: {e}")),
             }
@@ -402,7 +476,16 @@ pub fn copy_to_tree(state: &AppState, outputs: &[String], ts: &TreeSave, tags: &
         let (kx, ky) = (out_w as f64 / preview_w.max(1) as f64, out_h as f64 / preview_h.max(1) as f64);
         for f in faces {
             if let Some((pid, _)) = &f.person {
-                let r = l.db.upsert_face_mark(pid, len, &hash, &name, (f.face.x as f64 * kx).round() as i32, (f.face.y as f64 * ky).round() as i32, (f.face.w as f64 * kx).round() as i32, (f.face.h as f64 * ky).round() as i32);
+                let r = l.db.upsert_face_mark(
+                    pid,
+                    len,
+                    &hash,
+                    &name,
+                    (f.face.x as f64 * kx).round() as i32,
+                    (f.face.y as f64 * ky).round() as i32,
+                    (f.face.w as f64 * kx).round() as i32,
+                    (f.face.h as f64 * ky).round() as i32,
+                );
                 if r.is_ok() {
                     report.marks += 1;
                 }
@@ -415,7 +498,15 @@ pub fn copy_to_tree(state: &AppState, outputs: &[String], ts: &TreeSave, tags: &
 
 /// Rozstrzygnięcie kolizji nazw, o które zapytano po zapisie: kopiuje `file` osobom z listy wg wybranej decyzji.
 #[tauri::command]
-pub fn resolve_conflicts(state: tauri::State<AppState>, file: String, person_ids: Vec<Uuid>, tree_id: Option<Uuid>, kind: String, tags: String, policy: String) -> Res<TreeSaveReport> {
+pub fn resolve_conflicts(
+    state: tauri::State<AppState>,
+    file: String,
+    person_ids: Vec<Uuid>,
+    tree_id: Option<Uuid>,
+    kind: String,
+    tags: String,
+    policy: String,
+) -> Res<TreeSaveReport> {
     let mut report = TreeSaveReport::default();
     if policy == "skip" {
         report.skipped = person_ids.len();
@@ -426,7 +517,11 @@ pub fn resolve_conflicts(state: tauri::State<AppState>, file: String, person_ids
         for pid in person_ids {
             match l.db.attach_file_with(&l.data_dir, pid, tree_id, &path, &kind, &tags, "", "None", policy == "overwrite") {
                 Ok(a) => {
-                    if a.already_had { report.already += 1 } else { report.copied += 1 }
+                    if a.already_had {
+                        report.already += 1
+                    } else {
+                        report.copied += 1
+                    }
                 }
                 Err(e) => report.failed.push(format!("{pid}: {e}")),
             }
@@ -455,16 +550,58 @@ mod tests {
         let data = tmp.path().join("dane");
         let link = Link { db: genea_db::Db::open_in_memory().unwrap(), data_dir: data.clone(), newer: None };
         let tree = link.db.create_tree("Rodzina").unwrap();
-        let a = link.create_person(&NewPerson { first_name: "Anna".into(), last_name: "Nowak".into(), maiden_name: String::new(), gender: "Female".into(), birth_year: Some(1905), notes: String::new() }, tree.id).unwrap();
-        let b = link.create_person(&NewPerson { first_name: "Jan".into(), last_name: "Nowak".into(), maiden_name: String::new(), gender: "Male".into(), birth_year: Some(1900), notes: String::new() }, tree.id).unwrap();
-        let state = AppState { session: Mutex::new(Session::default()), link: Mutex::new(Some(link)), queue: crate::queue::QueueStore { file: tmp.path().join("kolejka.json") }, app_dir: tmp.path().to_path_buf(), batch_cancel: Arc::new(AtomicBool::new(false)), updates: Default::default() };
+        let a = link
+            .create_person(
+                &NewPerson {
+                    first_name: "Anna".into(),
+                    last_name: "Nowak".into(),
+                    maiden_name: String::new(),
+                    gender: "Female".into(),
+                    birth_year: Some(1905),
+                    notes: String::new(),
+                },
+                tree.id,
+            )
+            .unwrap();
+        let b = link
+            .create_person(
+                &NewPerson {
+                    first_name: "Jan".into(),
+                    last_name: "Nowak".into(),
+                    maiden_name: String::new(),
+                    gender: "Male".into(),
+                    birth_year: Some(1900),
+                    notes: String::new(),
+                },
+                tree.id,
+            )
+            .unwrap();
+        let state = AppState {
+            session: Mutex::new(Session::default()),
+            link: Mutex::new(Some(link)),
+            queue: crate::queue::QueueStore { file: tmp.path().join("kolejka.json") },
+            app_dir: tmp.path().to_path_buf(),
+            batch_cancel: Arc::new(AtomicBool::new(false)),
+            updates: Default::default(),
+        };
         let out = tmp.path().join("wynik.jpg");
         std::fs::write(&out, b"JPEGDATA").unwrap();
-        let slot = |pid: &str, name: &str, x: i32| FaceSlot { face: Face { x, y: 10, w: 40, h: 50, confidence: 0.9, landmarks: [(0.0, 0.0); 5] }, embedding: None, person: Some((pid.into(), name.into())) };
+        let slot = |pid: &str, name: &str, x: i32| FaceSlot {
+            face: Face { x, y: 10, w: 40, h: 50, confidence: 0.9, landmarks: [(0.0, 0.0); 5] },
+            embedding: None,
+            person: Some((pid.into(), name.into())),
+        };
         let faces = vec![slot(&a.id, "Anna Nowak", 20)];
-        let ts = TreeSave { tree_id: Some(tree.id), person_ids: vec![Uuid::parse_str(&b.id).unwrap()], copy_what: "jpg".into(), kind: "Photo".into(), on_conflict: "ask".into() };
+        let ts = TreeSave {
+            tree_id: Some(tree.id),
+            person_ids: vec![Uuid::parse_str(&b.id).unwrap()],
+            copy_what: "jpg".into(),
+            kind: "Photo".into(),
+            on_conflict: "ask".into(),
+        };
         // podgląd 100×100, zapisany plik 400×400 → ramka skalowana ×4
-        let r = copy_to_tree(&state, &[out.to_string_lossy().to_string()], &ts, "Anna Nowak; Jan Nowak", &faces, 100, 100, 400, 400).unwrap();
+        let r =
+            copy_to_tree(&state, &[out.to_string_lossy().to_string()], &ts, "Anna Nowak; Jan Nowak", &faces, 100, 100, 400, 400).unwrap();
         assert_eq!((r.copied, r.already, r.marks, r.failed.len()), (2, 0, 1, 0));
         let g = state.link.lock().unwrap();
         let l = g.as_ref().unwrap();

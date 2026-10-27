@@ -59,33 +59,6 @@ impl Default for QueueItem {
     }
 }
 
-impl QueueItem {
-    pub fn file_name(&self) -> String {
-        Path::new(&self.source_file).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
-    }
-
-    /// Krótki opis tego, co ustawiono — do listy w panelu.
-    pub fn describe(&self) -> String {
-        let mut p = Vec::new();
-        if !self.settings.name.trim().is_empty() {
-            p.push(self.settings.name.clone());
-        }
-        if self.rotation != 0 {
-            p.push(format!("obrót {}°", self.rotation));
-        }
-        if self.angle.abs() >= 0.05 {
-            p.push(format!("prost. {:.1}°", self.angle));
-        }
-        if self.crop.is_some() {
-            p.push("kadr".into());
-        }
-        if !self.people.is_empty() {
-            p.push(format!("osób: {}", self.people.len()));
-        }
-        if p.is_empty() { "ustawienia własne".into() } else { p.join(", ") }
-    }
-}
-
 fn same(a: &str, b: &str) -> bool {
     a.eq_ignore_ascii_case(b)
 }
@@ -151,15 +124,21 @@ mod tests {
         let store = QueueStore { file: dir.path().join("kolejka.json") };
         let a = dir.path().join("A.jpg");
         std::fs::write(&a, b"x").unwrap();
-        let item = |name: &str| QueueItem { source_file: a.to_string_lossy().to_string(), settings: RetouchSettings { name: name.into(), denoise: 30, ..Default::default() }, ..Default::default() };
+        let item = |name: &str| QueueItem {
+            source_file: a.to_string_lossy().to_string(),
+            settings: RetouchSettings { name: name.into(), denoise: 30, ..Default::default() },
+            ..Default::default()
+        };
         store.upsert(item("pierwszy"), "2026-10-25T10:00:00Z").unwrap();
         let mut again = item("drugi");
         again.source_file = again.source_file.to_uppercase(); // wielkość liter w ścieżce bez znaczenia
         store.upsert(again, "2026-10-25T11:00:00Z").unwrap();
         let all = store.load();
         assert_eq!(all.len(), 1);
-        assert_eq!((all[0].settings.name.as_str(), all[0].added_at.as_str(), all[0].updated_at.as_str()), ("drugi", "2026-10-25T10:00:00Z", "2026-10-25T11:00:00Z"));
-        assert_eq!(all[0].describe(), "drugi");
+        assert_eq!(
+            (all[0].settings.name.as_str(), all[0].added_at.as_str(), all[0].updated_at.as_str()),
+            ("drugi", "2026-10-25T10:00:00Z", "2026-10-25T11:00:00Z")
+        );
         // wpisy bez pliku znikają przy wczytaniu
         std::fs::remove_file(&a).unwrap();
         assert!(store.load_existing().is_empty());

@@ -130,10 +130,8 @@ fn node_at_mut<'a>(roots: &'a mut [Node], path: &[usize]) -> Option<&'a mut Node
 // ---------- daty ----------
 
 const MONTHS_EN: [&str; 12] = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-const MONTHS_PL: [&str; 12] = [
-    "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października",
-    "listopada", "grudnia",
-];
+const MONTHS_PL: [&str; 12] =
+    ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
 
 /// Pojedyncza data bez kwalifikatorów: „22 FEB 1968", „FEB 1968", „1809", „11.11.1966r.".
 fn format_single(raw: &str) -> Option<String> {
@@ -154,7 +152,12 @@ fn format_single(raw: &str) -> Option<String> {
     }
     let tokens: Vec<&str> = s.split_whitespace().collect();
     let month_of = |t: &str| MONTHS_EN.iter().position(|m| t.to_uppercase().starts_with(m) && t.len() <= 9).filter(|_| t.len() >= 3);
-    let is_year = |t: &str| t.chars().take(4).all(|c| c.is_ascii_digit()) && t.len() >= 3 && t.len() <= 9 && t.chars().next().is_some_and(|c| c.is_ascii_digit());
+    let is_year = |t: &str| {
+        t.chars().take(4).all(|c| c.is_ascii_digit())
+            && t.len() >= 3
+            && t.len() <= 9
+            && t.chars().next().is_some_and(|c| c.is_ascii_digit())
+    };
     match tokens.as_slice() {
         [y] if is_year(y) => Some((*y).to_string()),
         [m, y] if month_of(m).is_some() && is_year(y) => Some(format!("{} {y}", MONTHS_PL[month_of(m)?])),
@@ -230,7 +233,7 @@ fn resolve_surnames(surname: &str, married: &str, female: bool) -> Surnames {
 fn split_name(value: &str) -> (String, String) {
     match (value.find('/'), value.rfind('/')) {
         (Some(a), Some(b)) if b > a => {
-            let given = format!("{} {}", &value[..a].trim(), &value[b + 1..].trim());
+            let given = format!("{} {}", value[..a].trim(), value[b + 1..].trim());
             (given.trim().to_string(), value[a + 1..b].trim().to_string())
         }
         _ => (value.trim().to_string(), String::new()),
@@ -373,7 +376,10 @@ mod tests {
     #[test]
     fn nazwiska_regula_jednoznaczna() {
         // kobieta, _MARNM inne: nazwisko po mężu staje się nazwiskiem, panieńskie z NAME
-        assert_eq!(resolve_surnames("Śliwa", "Nowak", true), Surnames { last: "Nowak".into(), maiden: "Śliwa".into(), keep_married_note: false });
+        assert_eq!(
+            resolve_surnames("Śliwa", "Nowak", true),
+            Surnames { last: "Nowak".into(), maiden: "Śliwa".into(), keep_married_note: false }
+        );
         // mężczyzna: bez zmian, ale notatka
         assert_eq!(resolve_surnames("Kos", "Inny", false), Surnames { last: "Kos".into(), maiden: "".into(), keep_married_note: true });
         // wątpliwe (ukośnik, nawias): bez zmian + notatka
@@ -382,8 +388,11 @@ mod tests {
         // takie samo nazwisko, różnica tylko wielkości liter, to INNE nazwisko (porównanie dosłowne)
         assert_eq!(resolve_surnames("Nowak", "NOWAK", true).last, "NOWAK");
         // identyczne: nic do zrobienia
-        assert_eq!(resolve_surnames("Nowak", "Nowak", true), Surnames { last: "Nowak".into(), maiden: "".into(), keep_married_note: false });
-        assert_eq!(resolve_surnames("Nowak", "", true).keep_married_note, false);
+        assert_eq!(
+            resolve_surnames("Nowak", "Nowak", true),
+            Surnames { last: "Nowak".into(), maiden: "".into(), keep_married_note: false }
+        );
+        assert!(!resolve_surnames("Nowak", "", true).keep_married_note);
     }
 
     #[test]

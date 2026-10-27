@@ -46,12 +46,36 @@ fn site_a(root: &Path) -> (Site, Person, Uuid) {
     let rel = folders::to_db_path(&folders::person_relative_path("Jan", "Kowalski", Some(1900)));
     let path = format!("Drzewo/{rel}/zdjecia/portret.jpg");
     fs::write(dir.join(&path), b"JPEG").unwrap();
-    a.db.add_media_file(&MediaFile { id: Uuid::now_v7(), person_id: jan.id, file_path: path, kind: "Photo".into(), description: "p".into(),
-        date: String::new(), certificate_type: "None".into(), sha256: sha(b"JPEG"), size: 4 }).unwrap();
+    a.db.add_media_file(&MediaFile {
+        id: Uuid::now_v7(),
+        person_id: jan.id,
+        file_path: path,
+        kind: "Photo".into(),
+        description: "p".into(),
+        date: String::new(),
+        certificate_type: "None".into(),
+        sha256: sha(b"JPEG"),
+        size: 4,
+    })
+    .unwrap();
     let res_id = Uuid::now_v7();
-    a.db.save_residence(&Residence { id: res_id, person_id: jan.id, street: String::new(), house_number: String::new(), flat_number: String::new(),
-        city: "Kraków".into(), region: String::new(), country: "Polska".into(), latitude: Some(50.06), longitude: Some(19.94),
-        date_from: "1920".into(), date_to: String::new(), reason: "Birth".into(), ..Default::default() }).unwrap();
+    a.db.save_residence(&Residence {
+        id: res_id,
+        person_id: jan.id,
+        street: String::new(),
+        house_number: String::new(),
+        flat_number: String::new(),
+        city: "Kraków".into(),
+        region: String::new(),
+        country: "Polska".into(),
+        latitude: Some(50.06),
+        longitude: Some(19.94),
+        date_from: "1920".into(),
+        date_to: String::new(),
+        reason: "Birth".into(),
+        ..Default::default()
+    })
+    .unwrap();
     (a, jan, res_id)
 }
 
@@ -94,8 +118,18 @@ fn zmiana_tylko_po_jednej_stronie_i_nowe_rekordy_z_plikiem() {
     a.db.add_person_to_tree(tree.id, nowy.id, &rel).unwrap();
     let fpath = format!("{rel}/dokumenty/akt.pdf");
     fs::write(a.dir.join(&fpath), b"PDF!").unwrap();
-    a.db.add_media_file(&MediaFile { id: Uuid::now_v7(), person_id: nowy.id, file_path: fpath.clone(), kind: "Document".into(), description: "akt".into(),
-        date: String::new(), certificate_type: "BirthCertificate".into(), sha256: sha(b"PDF!"), size: 4 }).unwrap();
+    a.db.add_media_file(&MediaFile {
+        id: Uuid::now_v7(),
+        person_id: nowy.id,
+        file_path: fpath.clone(),
+        kind: "Document".into(),
+        description: "akt".into(),
+        date: String::new(),
+        certificate_type: "BirthCertificate".into(),
+        sha256: sha(b"PDF!"),
+        size: 4,
+    })
+    .unwrap();
     // B: zmienia inne pole u siebie (miejsce urodzenia) — bez konfliktu
     let mut jb = b.db.get_person(jan.id).unwrap().unwrap();
     jb.birth_place = "Wieliczka".into();
@@ -121,7 +155,11 @@ fn zmiana_tylko_po_jednej_stronie_i_nowe_rekordy_z_plikiem() {
 
     // po scaleniu ta sama paczka nie daje już zmian do zastosowania z paczki (zostaje lokalna zmiana B)
     let plan2 = plan_of(&b, &pack);
-    assert!(plan2.records.iter().all(|r| r.kind == "local_changed" || r.kind == "local_only"), "{:?}", plan2.records.iter().map(|r| (&r.label, &r.kind)).collect::<Vec<_>>());
+    assert!(
+        plan2.records.iter().all(|r| r.kind == "local_changed" || r.kind == "local_only"),
+        "{:?}",
+        plan2.records.iter().map(|r| (&r.label, &r.kind)).collect::<Vec<_>>()
+    );
     // druga strona: B eksportuje, A widzi zmianę B i nowe rekordy nie wracają jako konflikt
     let back = b.export("back");
     let plan3 = SyncSession::open(&back).unwrap().plan(&a.db).unwrap();
@@ -150,7 +188,7 @@ fn konflikt_wymaga_decyzji_i_stosuje_wybor() {
     assert_eq!(rec.kind, "conflict");
     let conflicts: Vec<_> = rec.fields.iter().filter(|f| f.resolution == "conflict").map(|f| f.field.as_str()).collect();
     assert_eq!(conflicts, ["birth_place"]); // tylko pole zmienione po obu stronach
-    // bez decyzji: błąd, nic nie zapisane
+                                            // bez decyzji: błąd, nic nie zapisane
     assert!(sess.apply(&b.db, &b.dir, &Decisions::default()).is_err());
     assert_eq!(b.db.get_person(jan.id).unwrap().unwrap().notes, "");
 

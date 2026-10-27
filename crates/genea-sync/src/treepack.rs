@@ -24,8 +24,17 @@ const FILES: &str = "pliki/";
 
 /// Tabele należące do osoby (kolumna `person_id`), poza `tree_persons` i relacjami.
 const OWNED: [&str; 11] = [
-    "sources", "residences", "events", "media_files", "research_leads", "research_questions", "research_log",
-    "review_items", "person_comments", "photo_face_marks", "face_embeddings",
+    "sources",
+    "residences",
+    "events",
+    "media_files",
+    "research_leads",
+    "research_questions",
+    "research_log",
+    "review_items",
+    "person_comments",
+    "photo_face_marks",
+    "face_embeddings",
 ];
 
 /// Kolumny odsyłające do innych rekordów (przemapowywane; spoza kopii -> NULL).
@@ -126,11 +135,10 @@ pub fn export_tree(db: &Db, data_dir: &Path, tree_id: Uuid, out: &Path) -> Resul
 fn write_tree(db: &Db, data_dir: &Path, tree_id: Uuid, tmp: &Path) -> Result<TreeExportReport> {
     let tid = tree_id.to_string();
     let live = |rows: Vec<RawRow>| rows.into_iter().filter(|r| r.deleted_at.is_none()).collect::<Vec<_>>();
-    let tree = live(db.raw_rows("trees")?)
-        .into_iter()
-        .find(|r| r.id == tid)
-        .ok_or_else(|| SyncError::Invalid("Nie ma takiego drzewa.".into()))?;
-    let tps: Vec<RawRow> = live(db.raw_rows("tree_persons")?).into_iter().filter(|r| r.fields["tree_id"].as_deref() == Some(&tid)).collect();
+    let tree =
+        live(db.raw_rows("trees")?).into_iter().find(|r| r.id == tid).ok_or_else(|| SyncError::Invalid("Nie ma takiego drzewa.".into()))?;
+    let tps: Vec<RawRow> =
+        live(db.raw_rows("tree_persons")?).into_iter().filter(|r| r.fields["tree_id"].as_deref() == Some(&tid)).collect();
     let pids: HashSet<String> = tps.iter().filter_map(|r| r.fields["person_id"].clone()).collect();
     let all_persons = live(db.raw_rows("persons")?);
     let persons: Vec<RawRow> = all_persons.iter().filter(|p| pids.contains(&p.id)).cloned().collect();
@@ -177,7 +185,10 @@ fn write_tree(db: &Db, data_dir: &Path, tree_id: Uuid, tmp: &Path) -> Result<Tre
     let rl: HashSet<String> = tables["relationships"].iter().map(|r| r.id.clone()).collect();
     let mut parts: Vec<RawRow> = live(db.raw_rows("event_participants")?)
         .into_iter()
-        .filter(|r| r.fields["event_id"].as_ref().is_some_and(|e| ev.contains(e)) || r.fields["relationship_id"].as_ref().is_some_and(|e| rl.contains(e)))
+        .filter(|r| {
+            r.fields["event_id"].as_ref().is_some_and(|e| ev.contains(e))
+                || r.fields["relationship_id"].as_ref().is_some_and(|e| rl.contains(e))
+        })
         .collect();
     for p in &mut parts {
         if let Some(Some(pid)) = p.fields.get("person_id").cloned() {
@@ -199,7 +210,8 @@ fn write_tree(db: &Db, data_dir: &Path, tree_id: Uuid, tmp: &Path) -> Result<Tre
             walk_files(data_dir, &safe_relative(&fp)?, &mut paths);
         }
     }
-    let mut report = TreeExportReport { persons: tables["persons"].len(), relationships: tables["relationships"].len(), ..Default::default() };
+    let mut report =
+        TreeExportReport { persons: tables["persons"].len(), relationships: tables["relationships"].len(), ..Default::default() };
     for m in &tables["media_files"] {
         if let Some(Some(p)) = m.fields.get("file_path") {
             if data_dir.join(safe_relative(p)?).is_file() {
@@ -212,9 +224,27 @@ fn write_tree(db: &Db, data_dir: &Path, tree_id: Uuid, tmp: &Path) -> Result<Tre
     paths.sort();
     paths.dedup();
 
-    let order: Vec<String> = ["trees", "persons", "tree_persons", "sources", "relationships", "residences", "events", "event_participants",
-        "research_leads", "research_questions", "research_log", "review_items", "person_comments", "photo_face_marks", "face_embeddings", "media_files"]
-        .iter().map(|s| s.to_string()).collect();
+    let order: Vec<String> = [
+        "trees",
+        "persons",
+        "tree_persons",
+        "sources",
+        "relationships",
+        "residences",
+        "events",
+        "event_participants",
+        "research_leads",
+        "research_questions",
+        "research_log",
+        "review_items",
+        "person_comments",
+        "photo_face_marks",
+        "face_embeddings",
+        "media_files",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
     let data = TreeData {
         format: TREE_FORMAT.into(),
         format_version: TREE_FORMAT_VERSION,
@@ -248,9 +278,7 @@ pub fn read_tree_name(zip_path: &Path) -> Result<String> {
 fn read_data(zip_path: &Path) -> Result<TreeData> {
     let mut zip = zip::ZipArchive::new(File::open(zip_path)?)?;
     let mut s = String::new();
-    zip.by_name(DATA)
-        .map_err(|_| SyncError::Invalid("To nie jest kopia drzewa (brak dane.json).".into()))?
-        .read_to_string(&mut s)?;
+    zip.by_name(DATA).map_err(|_| SyncError::Invalid("To nie jest kopia drzewa (brak dane.json).".into()))?.read_to_string(&mut s)?;
     let d: TreeData = serde_json::from_str(&s)?;
     if d.format != TREE_FORMAT {
         return Err(SyncError::Invalid(format!("Nieznany format kopii: „{}”.", d.format)));
@@ -286,7 +314,8 @@ pub fn import_tree(db: &Db, data_dir: &Path, zip_path: &Path, name_override: Opt
         }
     }
     let old_root = data.tree_folder.clone();
-    let new_root = unique_dir_name(data_dir, &if old_root.is_empty() { genea_core::model::Tree::default_folder(&name) } else { old_root.clone() });
+    let new_root =
+        unique_dir_name(data_dir, &if old_root.is_empty() { genea_core::model::Tree::default_folder(&name) } else { old_root.clone() });
 
     // przemapowanie wszystkich identyfikatorów
     let mut map: HashMap<String, String> = HashMap::new();
@@ -316,7 +345,8 @@ pub fn import_tree(db: &Db, data_dir: &Path, zip_path: &Path, name_override: Opt
     }
     let extract = (|| -> Result<u64> {
         let mut count = 0;
-        let names: Vec<String> = zip.file_names().filter(|n| n.starts_with(FILES) && !n.ends_with('/')).map(String::from).collect();
+        let names: Vec<String> =
+            zip.file_names().filter_map(|n| n.ok()).filter(|n| n.starts_with(FILES) && !n.ends_with('/')).map(|n| n.into_owned()).collect();
         for entry_name in names {
             let rel = rewrite(&entry_name[FILES.len()..]);
             let dest = data_dir.join(safe_relative(&rel)?);
@@ -375,7 +405,13 @@ pub fn import_tree(db: &Db, data_dir: &Path, zip_path: &Path, name_override: Opt
                     "persons" => persons += 1,
                     _ => {}
                 }
-                let row = RawRow { id: map[&r.id].clone(), created_at: r.created_at.clone(), modified_at: r.modified_at.clone(), deleted_at: None, fields };
+                let row = RawRow {
+                    id: map[&r.id].clone(),
+                    created_at: r.created_at.clone(),
+                    modified_at: r.modified_at.clone(),
+                    deleted_at: None,
+                    fields,
+                };
                 db.raw_upsert(table, &row)?;
             }
         }
@@ -395,7 +431,13 @@ pub fn import_tree(db: &Db, data_dir: &Path, zip_path: &Path, name_override: Opt
                     }
                 }
             }
-            Ok(TreeImportReport { tree_id: Uuid::parse_str(&new_tree_id).map_err(|e| SyncError::Invalid(e.to_string()))?, tree_name: name, persons, files, folder: new_root })
+            Ok(TreeImportReport {
+                tree_id: Uuid::parse_str(&new_tree_id).map_err(|e| SyncError::Invalid(e.to_string()))?,
+                tree_name: name,
+                persons,
+                files,
+                folder: new_root,
+            })
         }
         Err(e) => {
             let _ = fs::remove_dir_all(&root_dir);

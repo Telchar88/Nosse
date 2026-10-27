@@ -18,7 +18,11 @@ fn bad(msg: impl Into<String>) -> DbError {
 
 fn safe(rel: &str) -> Result<()> {
     let ok = !rel.is_empty() && !rel.contains('\\') && Path::new(rel).components().all(|c| matches!(c, Component::Normal(_)));
-    if ok { Ok(()) } else { Err(bad(format!("Niebezpieczna ścieżka: „{rel}”."))) }
+    if ok {
+        Ok(())
+    } else {
+        Err(bad(format!("Niebezpieczna ścieżka: „{rel}”.")))
+    }
 }
 
 fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -75,7 +79,11 @@ impl Db {
         let rows: Vec<RawRow> = self
             .raw_rows("media_files")?
             .into_iter()
-            .filter(|r| r.deleted_at.is_none() && r.fields["person_id"].as_deref() == Some(&person_id.to_string()) && r.fields["file_path"].as_deref() == Some(path))
+            .filter(|r| {
+                r.deleted_at.is_none()
+                    && r.fields["person_id"].as_deref() == Some(&person_id.to_string())
+                    && r.fields["file_path"].as_deref() == Some(path)
+            })
             .collect();
         let Some(mut row) = rows.into_iter().next() else { return Err(bad("Rekord pliku już nie istnieje — odśwież kontrolę.")) };
         if path.to_lowercase().starts_with(&format!("{}/", folder.to_lowercase())) {
@@ -86,7 +94,8 @@ impl Db {
             return Err(bad("Pliku nie ma na dysku — tego nie da się naprawić."));
         }
         let file_name = Path::new(path).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        let parent_name = Path::new(path).parent().and_then(|p| p.file_name()).map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let parent_name =
+            Path::new(path).parent().and_then(|p| p.file_name()).map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
         let sub = match folders::SUBFOLDERS.iter().find(|s| **s == parent_name) {
             Some(s) => *s,
             None => match row.fields["kind"].as_deref() {
@@ -114,7 +123,11 @@ impl Db {
         row.fields.insert("file_path".into(), Some(new_rel.clone()));
         if let Err(e) = self.raw_upsert("media_files", &row) {
             // baza nie przyjęła nowej ścieżki — plik wraca na miejsce, żeby rekord nie wskazywał pustki
-            if shared { let _ = fs::remove_file(&dest); } else { let _ = move_file(&dest, &src); }
+            if shared {
+                let _ = fs::remove_file(&dest);
+            } else {
+                let _ = move_file(&dest, &src);
+            }
             return Err(e);
         }
         Ok(format!("{} {new_rel}", if shared { "Skopiowano (plik używa też inna osoba) do" } else { "Przeniesiono do" }))

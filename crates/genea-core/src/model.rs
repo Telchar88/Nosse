@@ -91,8 +91,7 @@ pub struct FamilyMember {
 }
 
 /// Powody przeprowadzki (zapisywane w bazie jako tekst).
-pub const MOVE_REASONS: [&str; 8] =
-    ["Unknown", "Birth", "Marriage", "Work", "War", "Education", "Family", "Other"];
+pub const MOVE_REASONS: [&str; 8] = ["Unknown", "Birth", "Marriage", "Work", "War", "Education", "Family", "Other"];
 
 /// Miejsce zamieszkania osoby; współrzędne z geokodowania (mogą być puste).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -150,7 +149,11 @@ impl Tree {
     /// Folder wynikający z nazwy drzewa (dla nowych drzew i gdy w bazie jest pusto).
     pub fn default_folder(name: &str) -> String {
         let f = crate::folders::sanitize(name);
-        if f.is_empty() { "Drzewo".to_string() } else { f }
+        if f.is_empty() {
+            "Drzewo".to_string()
+        } else {
+            f
+        }
     }
 }
 
