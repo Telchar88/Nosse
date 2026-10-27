@@ -28,3 +28,4 @@ windows = { version = "0.62", features = ["Win32_System_Com", "Win32_System_Vari
 
 [dev-dependencies]
 tempfile.workspace = true
+tauri = { version = "2", features = ["test"] }

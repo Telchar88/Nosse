@@ -102,7 +102,7 @@ pub struct InstallReport {
 }
 
 #[tauri::command]
-pub async fn update_install(app: tauri::AppHandle, without_backup: bool) -> Res<InstallReport> {
+pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>, without_backup: bool) -> Res<InstallReport> {
     let state = app.state::<AppState>();
     let layout =
         Layout::current().ok_or("Ten program nie został zainstalowany instalatorem — aktualizację pobierz i zainstaluj ręcznie.")?;
@@ -151,12 +151,12 @@ pub fn update_cancel(state: tauri::State<AppState>) {
 }
 
 #[tauri::command]
-pub fn quit_app(app: tauri::AppHandle) {
+pub fn quit_app<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
     app.exit(0);
 }
 
 #[tauri::command]
-pub fn update_restart(app: tauri::AppHandle) -> Res<()> {
+pub fn update_restart<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Res<()> {
     let layout = Layout::current().ok_or("Brak instalacji.")?;
     let pass: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with("--wycofano=")).collect();
     install::restart_via_launcher(&layout, Program::Foto, &pass)?;

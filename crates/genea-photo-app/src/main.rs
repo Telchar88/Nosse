@@ -456,7 +456,12 @@ struct BatchProgress {
 
 /// Przetwarzanie wsadowe w tle; postęp przez zdarzenia `batch-progress`, koniec: `batch-done`.
 #[tauri::command]
-fn batch_start(app: tauri::AppHandle, state: tauri::State<AppState>, jobs: Vec<BatchJob>, options: SaveOptions) -> Res<()> {
+fn batch_start<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    state: tauri::State<AppState>,
+    jobs: Vec<BatchJob>,
+    options: SaveOptions,
+) -> Res<()> {
     let cancel = state.batch_cancel.clone();
     cancel.store(false, Ordering::Relaxed);
     std::thread::spawn(move || {
@@ -555,7 +560,7 @@ fn process_queue_item(state: &AppState, item: &queue::QueueItem, options: &SaveO
 
 /// Przetwarza całą kolejkę w tle (każde zdjęcie własnymi ustawieniami); postęp jak przy zwykłym wsadzie.
 #[tauri::command]
-fn queue_run(app: tauri::AppHandle, state: tauri::State<AppState>, options: SaveOptions) -> Res<usize> {
+fn queue_run<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: tauri::State<AppState>, options: SaveOptions) -> Res<usize> {
     let items = state.queue.load_existing();
     if items.is_empty() {
         return Err("Kolejka jest pusta.".into());
@@ -750,6 +755,83 @@ fn scan_default_prefix() -> String {
     scan::default_prefix(&today_text())
 }
 
+/// Lista WSZYSTKICH poleceń udostępnianych interfejsowi - wspólna dla `main()` i testów IPC (`ipc_tests`).
+macro_rules! all_commands {
+    () => {
+        tauri::generate_handler![
+            $crate::updates::update_startup,
+            $crate::updates::update_settings,
+            $crate::updates::update_set_auto,
+            $crate::updates::update_skip,
+            $crate::updates::update_check,
+            $crate::updates::update_install,
+            $crate::updates::update_cancel,
+            $crate::updates::update_restart,
+            $crate::updates::quit_app,
+            $crate::facecmd::faces_memory_list,
+            $crate::facecmd::faces_memory_delete,
+            $crate::facecmd::link_open,
+            $crate::facecmd::link_close,
+            $crate::facecmd::link_persons,
+            $crate::facecmd::link_create_person,
+            $crate::facecmd::faces_detect,
+            $crate::facecmd::faces_list,
+            $crate::facecmd::faces_suggest,
+            $crate::facecmd::faces_assign,
+            $crate::facecmd::faces_unassign,
+            $crate::facecmd::faces_reject,
+            $crate::facecmd::set_people_tags,
+            $crate::facecmd::resolve_conflicts,
+            $crate::bulkfaces::seed_scan,
+            $crate::bulkfaces::seed_apply,
+            $crate::bulkfaces::unknown_scan,
+            $crate::bulkfaces::unknown_apply,
+            $crate::bulkfaces::face_crop,
+            $crate::facecmd::year_of_text,
+            $crate::save_as,
+            $crate::thumbnail,
+            $crate::scan_list,
+            $crate::scan_max_dpi,
+            $crate::scan_run,
+            $crate::scan_dialog,
+            $crate::scan_default_prefix,
+            $crate::queue_list,
+            $crate::queue_put,
+            $crate::queue_remove,
+            $crate::queue_run,
+            $crate::get_meta_edit,
+            $crate::list_dir,
+            $crate::get_photo_meta,
+            $crate::set_photo_meta,
+            $crate::open_image,
+            $crate::detect_straighten,
+            $crate::apply_straighten,
+            $crate::apply_crop,
+            $crate::applied_source_ops,
+            $crate::original_preview,
+            $crate::render,
+            $crate::rotate,
+            $crate::brush_stroke,
+            $crate::brush_undo,
+            $crate::brush_clear,
+            $crate::brush_has_marks,
+            $crate::brush_overlay,
+            $crate::save_current,
+            $crate::batch_start,
+            $crate::batch_cancel,
+            $crate::get_settings,
+            $crate::set_settings,
+            $crate::get_presets,
+            $crate::builtin_presets,
+            $crate::save_user_presets,
+            $crate::info
+        ]
+    };
+}
+
+#[cfg(test)]
+mod ipc_tests;
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -767,74 +849,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            updates::update_startup,
-            updates::update_settings,
-            updates::update_set_auto,
-            updates::update_skip,
-            updates::update_check,
-            updates::update_install,
-            updates::update_cancel,
-            updates::update_restart,
-            updates::quit_app,
-            facecmd::faces_memory_list,
-            facecmd::faces_memory_delete,
-            facecmd::link_open,
-            facecmd::link_close,
-            facecmd::link_persons,
-            facecmd::link_create_person,
-            facecmd::faces_detect,
-            facecmd::faces_list,
-            facecmd::faces_suggest,
-            facecmd::faces_assign,
-            facecmd::faces_unassign,
-            facecmd::faces_reject,
-            facecmd::set_people_tags,
-            facecmd::resolve_conflicts,
-            bulkfaces::seed_scan,
-            bulkfaces::seed_apply,
-            bulkfaces::unknown_scan,
-            bulkfaces::unknown_apply,
-            bulkfaces::face_crop,
-            facecmd::year_of_text,
-            save_as,
-            thumbnail,
-            scan_list,
-            scan_max_dpi,
-            scan_run,
-            scan_dialog,
-            scan_default_prefix,
-            queue_list,
-            queue_put,
-            queue_remove,
-            queue_run,
-            get_meta_edit,
-            list_dir,
-            get_photo_meta,
-            set_photo_meta,
-            open_image,
-            detect_straighten,
-            apply_straighten,
-            apply_crop,
-            applied_source_ops,
-            original_preview,
-            render,
-            rotate,
-            brush_stroke,
-            brush_undo,
-            brush_clear,
-            brush_has_marks,
-            brush_overlay,
-            save_current,
-            batch_start,
-            batch_cancel,
-            get_settings,
-            set_settings,
-            get_presets,
-            builtin_presets,
-            save_user_presets,
-            info
-        ])
+        .invoke_handler(all_commands!())
         .run(tauri::generate_context!())
         .expect("błąd uruchamiania aplikacji Genea Foto");
 }

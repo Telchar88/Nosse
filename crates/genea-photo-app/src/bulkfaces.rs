@@ -114,7 +114,7 @@ struct SeedWork {
 /// Szuka w zdjęciach osób drzewa takich, na których widać dokładnie jedną twarz i opis zgadza się z osobą.
 /// Pomija osoby, które mają już co najmniej 3 odciski. Wynik to PROPOZYCJE — `seed_apply` zapisuje te zatwierdzone.
 #[tauri::command]
-pub async fn seed_scan(app: tauri::AppHandle, tree_id: Uuid, loose: bool) -> Res<SeedReport> {
+pub async fn seed_scan<R: tauri::Runtime>(app: tauri::AppHandle<R>, tree_id: Uuid, loose: bool) -> Res<SeedReport> {
     let state = app.state::<AppState>();
     let cancel = state.batch_cancel.clone();
     cancel.store(false, Ordering::Relaxed);
@@ -251,7 +251,7 @@ pub struct UnknownReport {
 /// Grupuje twarze z katalogu: dołącza do pierwszej grupy, której którakolwiek twarz jest dość podobna (próg „pewne” z `faces`).
 /// Grupa dostaje podpowiedź osoby, jeśli jej twarze pasują do zapamiętanych odcisków; do bazy nic nie trafia bez potwierdzenia.
 #[tauri::command]
-pub async fn unknown_scan(app: tauri::AppHandle, dir: String) -> Res<UnknownReport> {
+pub async fn unknown_scan<R: tauri::Runtime>(app: tauri::AppHandle<R>, dir: String) -> Res<UnknownReport> {
     let state = app.state::<AppState>();
     let cancel = state.batch_cancel.clone();
     cancel.store(false, Ordering::Relaxed);
