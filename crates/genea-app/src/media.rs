@@ -1,0 +1,205 @@
+//! Pliki osoby (zdjęcia, dokumenty), podgląd i rejestracja nowych plików z dysku.
+
+use std::path::PathBuf;
+
+use base64::Engine;
+use genea_core::{files, folders, MediaFile};
+use serde::Serialize;
+use tauri_plugin_opener::OpenerExt;
+use uuid::Uuid;
+
+use crate::preview;
+use crate::{err, AppState, Res};
+
+#[tauri::command]
+pub fn list_media(state: tauri::State<AppState>, person_id: Uuid) -> Res<Vec<MediaFile>> {
+    state.db.lock().map_err(err)?.list_person_media(person_id).map_err(err)
+}
+
+#[derive(Serialize)]
+pub struct SuggestedFile {
+    file_name: String,
+    kind: String,
+}
+
+/// Podpowiada nazwę i rodzaj pliku wybranego z dysku.
+#[tauri::command]
+pub fn suggest_file(path: String) -> SuggestedFile {
+    let file_name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let kind = files::guess_kind(&file_name).to_string();
+    SuggestedFile { file_name, kind }
+}
+
+/// Dodaje plik osobie: kopiuje go do jej folderu w KAŻDYM drzewie, do którego należy,
+/// i rejestruje w bazie. Ten sam plik (po skrócie SHA-256) nie zostanie dodany dwa razy.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)] // argumenty polecenia Tauri = pola formularza
+pub async fn add_media(
+    state: tauri::State<'_, AppState>,
+    tree_id: Uuid,
+    person_id: Uuid,
+    src_path: String,
+    kind: String,
+    description: String,
+    date: String,
+    certificate_type: String,
+) -> Res<MediaFile> {
+    let db = state.db.lock().map_err(err)?;
+    let person = db.get_person(person_id).map_err(err)?.ok_or("Nie ma takiej osoby.")?;
+    let src = PathBuf::from(src_path);
+    if !src.is_file() {
+        return Err("Nie znaleziono wybranego pliku.".into());
+    }
+    let sha = files::sha256_file(&src).map_err(err)?;
+    if db.list_person_media(person_id).map_err(err)?.iter().any(|m| m.sha256 == sha) {
+        return Err("Ta osoba ma już ten plik (taka sama zawartość).".into());
+    }
+
+    let mut folders_list = Vec::new();
+    let mut primary = 0;
+    for (tree, rel) in db.person_trees(person_id).map_err(err)? {
+        let rel = if rel.is_empty() {
+            let r = folders::create_person_folders(&state.data_dir, &tree.folder, &person.first_name, &person.last_name, person.birth_year)
+                .map_err(err)?;
+            let r = folders::to_db_path(&r);
+            db.set_folder_path(tree.id, person_id, &r).map_err(err)?;
+            r
+        } else {
+            rel
+        };
+        if tree.id == tree_id {
+            primary = folders_list.len();
+        }
+        folders_list.push(rel);
+    }
+    if folders_list.is_empty() {
+        return Err("Osoba nie należy do żadnego drzewa.".into());
+    }
+
+    let placed = files::place_file(&state.data_dir, &folders_list, primary, files::subfolder_for(&kind), &src).map_err(err)?;
+    let media = MediaFile {
+        id: Uuid::now_v7(),
+        person_id,
+        file_path: placed.primary_path,
+        kind,
+        description,
+        date,
+        certificate_type,
+        sha256: placed.sha256,
+        size: placed.size,
+    };
+    db.add_media_file(&media).map_err(err)?;
+    Ok(media)
+}
+
+#[tauri::command]
+pub fn update_media(
+    state: tauri::State<AppState>,
+    id: Uuid,
+    kind: String,
+    description: String,
+    date: String,
+    certificate_type: String,
+) -> Res<()> {
+    state.db.lock().map_err(err)?.update_media_meta(id, &kind, &description, &date, &certificate_type).map_err(err)
+}
+
+/// Usuwa wpis z bazy; plik na dysku zostaje.
+#[tauri::command]
+pub fn delete_media(state: tauri::State<AppState>, id: Uuid) -> Res<()> {
+    state.db.lock().map_err(err)?.delete_media(id).map_err(err)
+}
+
+pub fn media_abs_path(state: &AppState, id: Uuid) -> Res<PathBuf> {
+    let m = state.db.lock().map_err(err)?.get_media(id).map_err(err)?.ok_or("Nie ma takiego pliku.")?;
+    // ścieżki w bazie są względne; odrzucamy wszystko, co wychodzi poza katalog danych (także „C:/…”)
+    files::safe_join(&state.data_dir, &m.file_path).ok_or_else(|| "Niebezpieczna ścieżka pliku.".to_string())
+}
+
+/// Podgląd obrazu, PDF lub TIFF jako adres `data:`; `None` dla formatów i rozmiarów, których okno nie wyświetla.
+/// TIFF (przeglądarka go nie pokazuje) jest zamieniany na JPEG, pierwsza strona. Praca idzie w tle, żeby nie blokować okna.
+#[tauri::command]
+pub async fn media_preview(state: tauri::State<'_, AppState>, id: Uuid) -> Res<Option<String>> {
+    let path = media_abs_path(&state, id)?;
+    tauri::async_runtime::spawn_blocking(move || -> Res<Option<String>> {
+        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let mime = match ext.as_str() {
+            "jpg" | "jpeg" => "image/jpeg",
+            "png" => "image/png",
+            "gif" => "image/gif",
+            "bmp" => "image/bmp",
+            "webp" => "image/webp",
+            "pdf" => "application/pdf",
+            "tif" | "tiff" => "image/tiff",
+            _ => return Ok(None),
+        };
+        let size = std::fs::metadata(&path).map_err(err)?.len();
+        // Skany PDF i TIFF bywają większe od zdjęć; za duże pliki otwiera się w programie systemowym.
+        let limit = match mime {
+            "application/pdf" => 40,
+            "image/tiff" => 80,
+            _ => 25,
+        } * 1024
+            * 1024;
+        if size > limit {
+            return Ok(None);
+        }
+        if mime == "image/tiff" {
+            return preview::tiff_data_url(&path).map(Some);
+        }
+        let bytes = std::fs::read(&path).map_err(|_| "Nie można odczytać pliku (czy jest na dysku?).".to_string())?;
+        Ok(Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))))
+    })
+    .await
+    .map_err(err)?
+}
+/// Otwiera plik w domyślnym programie systemu.
+#[tauri::command]
+pub fn open_media(app: tauri::AppHandle, state: tauri::State<AppState>, id: Uuid) -> Res<()> {
+    let path = media_abs_path(&state, id)?;
+    if !path.is_file() {
+        return Err("Pliku nie ma na dysku.".into());
+    }
+    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(err)
+}
+
+#[derive(Serialize)]
+pub struct NewFilesInfo {
+    count: usize,
+    /// (osoba, liczba plików) — najwięcej pierwsze
+    by_person: Vec<(String, usize)>,
+}
+
+/// Pliki w folderach osób drzewa, które nie mają jeszcze rekordu w bazie (np. skopiowane przez Genea Foto albo wrzucone ręcznie).
+#[tauri::command]
+pub async fn scan_new_files(state: tauri::State<'_, AppState>, tree_id: Uuid) -> Res<NewFilesInfo> {
+    let db = state.db.lock().map_err(err)?;
+    let found = db.find_unregistered(tree_id, &state.data_dir).map_err(err)?;
+    let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for f in &found {
+        *counts.entry(f.person.clone()).or_default() += 1;
+    }
+    let mut by_person: Vec<(String, usize)> = counts.into_iter().collect();
+    by_person.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    Ok(NewFilesInfo { count: found.len(), by_person })
+}
+
+#[derive(Serialize)]
+pub struct RegisterReport {
+    found: usize,
+    added: usize,
+    with_description: usize,
+}
+
+/// Rejestruje znalezione pliki; opis bierze z tagów EXIF („Tagi” systemu Windows), jak przy ręcznym dodawaniu zdjęć.
+#[tauri::command]
+pub async fn register_new_files(state: tauri::State<'_, AppState>, tree_id: Uuid) -> Res<RegisterReport> {
+    let db = state.db.lock().map_err(err)?;
+    let found = db.find_unregistered(tree_id, &state.data_dir).map_err(err)?;
+    let (added, with_description) = db
+        .register_found(&state.data_dir, &found, |p| {
+            genea_exif::Exif::from_file(p).and_then(|x| x.get_xp(genea_exif::TAG_XP_KEYWORDS)).unwrap_or_default()
+        })
+        .map_err(err)?;
+    Ok(RegisterReport { found: found.len(), added, with_description })
+}

@@ -1,0 +1,117 @@
+//! Czytnik aktów: księgi, skany, zakładki, kopiowanie skanu do osoby.
+
+use std::path::PathBuf;
+
+use base64::Engine;
+use genea_core::files;
+use serde::Serialize;
+use uuid::Uuid;
+
+use crate::media::add_media;
+use crate::preview;
+use crate::{err, AppState, Res};
+
+#[derive(Serialize)]
+pub struct OpenedBook {
+    book: genea_db::BookView,
+    current: String,
+}
+
+/// Otwiera księgę (katalog) dla wskazanego skanu: zakłada/odświeża wpis księgi i listę plików.
+#[tauri::command]
+pub async fn scan_open_book(state: tauri::State<'_, AppState>, path: String) -> Res<OpenedBook> {
+    let p = PathBuf::from(&path);
+    let folder = p.parent().ok_or("Nieprawidłowa ścieżka.")?.to_path_buf();
+    let current = p.file_name().map(|s| s.to_string_lossy().to_string()).ok_or("Nieprawidłowa ścieżka.")?;
+    let names = genea_db::list_scan_files(&folder).map_err(|e| format!("Nie można odczytać katalogu: {e}"))?;
+    if !names.iter().any(|n| n.eq_ignore_ascii_case(&current)) {
+        return Err("To nie jest obsługiwany skan (JPG, PNG, TIFF, BMP, GIF, WebP).".into());
+    }
+    let current = names.iter().find(|n| n.eq_ignore_ascii_case(&current)).cloned().unwrap_or(current);
+    let folder_s = folder.to_string_lossy().to_string();
+    let book = state.db.lock().map_err(err)?.scan_book_open(&folder_s, &genea_db::suggest_book_name(&folder), &names).map_err(err)?;
+    Ok(OpenedBook { book, current })
+}
+
+/// Skan jako obraz do wyświetlenia (JPG/PNG/… bez zmian; TIFF jako JPEG, pierwsza strona).
+#[tauri::command]
+pub async fn scan_image(path: String) -> Res<String> {
+    tauri::async_runtime::spawn_blocking(move || -> Res<String> {
+        let p = PathBuf::from(&path);
+        let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let mime = match ext.as_str() {
+            "jpg" | "jpeg" => "image/jpeg",
+            "png" => "image/png",
+            "gif" => "image/gif",
+            "bmp" => "image/bmp",
+            "webp" => "image/webp",
+            "tif" | "tiff" => return preview::tiff_data_url(&p),
+            _ => return Err("Nieobsługiwany format skanu.".into()),
+        };
+        let len = std::fs::metadata(&p).map_err(|e| format!("Nie można odczytać pliku: {e}"))?.len();
+        if len > 80 * 1024 * 1024 {
+            return Err("Skan jest zbyt duży (ponad 80 MB).".into());
+        }
+        let bytes = std::fs::read(&p).map_err(|e| format!("Nie można odczytać pliku: {e}"))?;
+        Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+    })
+    .await
+    .map_err(err)?
+}
+
+#[tauri::command]
+pub fn scan_remember(state: tauri::State<AppState>, book_id: String, file: String, page: i64) -> Res<()> {
+    state.db.lock().map_err(err)?.scan_book_position(&book_id, &file, page).map_err(err)
+}
+#[tauri::command]
+pub fn scan_books(state: tauri::State<AppState>) -> Res<Vec<genea_db::BookSummary>> {
+    state.db.lock().map_err(err)?.list_scan_books().map_err(err)
+}
+#[tauri::command]
+pub fn scan_book_rename(state: tauri::State<AppState>, book_id: String, name: String) -> Res<()> {
+    state.db.lock().map_err(err)?.scan_book_rename(&book_id, &name).map_err(err)
+}
+#[tauri::command]
+pub fn list_bookmarks(state: tauri::State<AppState>, book_id: String) -> Res<Vec<genea_db::BookmarkRecord>> {
+    state.db.lock().map_err(err)?.list_bookmarks(&book_id).map_err(err)
+}
+#[tauri::command]
+pub fn save_bookmark(state: tauri::State<AppState>, bookmark: genea_db::BookmarkRecord) -> Res<()> {
+    state.db.lock().map_err(err)?.save_bookmark(&bookmark).map_err(err)
+}
+#[tauri::command]
+pub fn delete_bookmark(state: tauri::State<AppState>, id: Uuid) -> Res<()> {
+    state.db.lock().map_err(err)?.delete_bookmark(id).map_err(err)
+}
+/// Nazwiska z bazy (bieżące i panieńskie) z liczbą wystąpień — podpowiedź przy odczycie nieczytelnego pisma.
+#[tauri::command]
+pub fn known_surnames(state: tauri::State<AppState>) -> Res<Vec<(String, usize)>> {
+    state.db.lock().map_err(err)?.known_surnames(500).map_err(err)
+}
+
+/// Kopiuje stronę skanu do folderu „dokumenty” osoby (we wszystkich jej drzewach) z oznaczeniem aktu.
+/// Gdy osoba ma już ten plik (ta sama zawartość), nic nie kopiuje, a brakujące oznaczenie aktu tylko uzupełnia.
+#[tauri::command]
+pub async fn attach_scan(
+    state: tauri::State<'_, AppState>,
+    tree_id: Uuid,
+    person_id: Uuid,
+    src_path: String,
+    description: String,
+    date: String,
+    certificate_type: String,
+) -> Res<String> {
+    {
+        let db = state.db.lock().map_err(err)?;
+        let sha = files::sha256_file(std::path::Path::new(&src_path)).map_err(|e| format!("Nie można odczytać skanu: {e}"))?;
+        if let Some(m) = db.list_person_media(person_id).map_err(err)?.into_iter().find(|m| m.sha256 == sha) {
+            if m.certificate_type == "None" && certificate_type != "None" {
+                db.update_media_meta(m.id, &m.kind, &m.description, &m.date, &certificate_type).map_err(err)?;
+                return Ok("marked".into());
+            }
+            return Ok("exists".into());
+        }
+    }
+    add_media(state, tree_id, person_id, src_path, "Document".into(), description, date, certificate_type).await?;
+    Ok("added".into())
+}

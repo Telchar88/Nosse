@@ -12,7 +12,9 @@ use genea_update::{install, Layout, Manifest, Program};
 use serde::Serialize;
 use tauri::{Emitter, Manager};
 
-use crate::{backup_folder, err, local_now, read_settings_at, AppState, Res};
+use crate::backups::{backup_folder, local_now};
+use crate::settings::read_settings_at;
+use crate::{err, AppState, Res};
 
 #[derive(Default)]
 pub struct Updates {
