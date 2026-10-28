@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Sprawdzenie kopii drzewa na KOPII bazy: tree_zip_check <kopia.sqlite> <katalog_plików_oryginalnych> <nazwa_drzewa> <wynik.zip> <pusty_katalog_docelowy>
-//! Pliki oryginalne są tylko czytane; zapis idzie wyłącznie do wskazanego pliku ZIP i pustego katalogu docelowego.
+//! Checks a tree backup against a COPY of the database: tree_zip_check <copy.sqlite> <original_files_dir> <tree_name> <result.zip> <empty_target_dir>
+//! Original files are only read; the output goes solely to the given ZIP file and the empty target directory.
 use std::path::Path;
 
 use genea_db::Db;

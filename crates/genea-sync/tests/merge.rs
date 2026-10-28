@@ -30,7 +30,7 @@ fn sha(b: &[u8]) -> String {
     Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// Strona A: drzewo, Jan z plikiem i miejscem zamieszkania, Ewa. Zwraca (A, id Jana, id miejsca).
+/// Side A: a tree, Jan with a file and a residence, Ewa. Returns (A, Jan's id, the residence id).
 fn site_a(root: &Path) -> (Site, Person, Uuid) {
     let dir = root.join("A");
     fs::create_dir_all(&dir).unwrap();
@@ -81,7 +81,7 @@ fn site_a(root: &Path) -> (Site, Person, Uuid) {
     (a, jan, res_id)
 }
 
-/// B = pełny import paczki z A (z punktem wyjścia synchronizacji).
+/// B = a full import of the package from A (with the sync starting point).
 fn site_b(root: &Path, a: &Site) -> Site {
     let pack = a.export("start");
     let dir = root.join("B");
@@ -109,7 +109,7 @@ fn zmiana_tylko_po_jednej_stronie_i_nowe_rekordy_z_plikiem() {
     let (a, jan, _) = site_a(tmp.path());
     let b = site_b(tmp.path(), &a);
 
-    // A: zmienia notatkę Jana i dodaje nową osobę z plikiem
+    // A: changes Jan's note and adds a new person with a file
     let mut j = a.db.get_person(jan.id).unwrap().unwrap();
     j.notes = "notatka z A".into();
     a.db.update_person(&j).unwrap();
@@ -155,14 +155,14 @@ fn zmiana_tylko_po_jednej_stronie_i_nowe_rekordy_z_plikiem() {
     assert!(b.db.get_person(nowy.id).unwrap().is_some());
     assert!(b.dir.join(&rel).join("inne").is_dir());
 
-    // po scaleniu ta sama paczka nie daje już zmian do zastosowania z paczki (zostaje lokalna zmiana B)
+    // after merging, the same package yields no more changes to apply from the package (B's local change remains)
     let plan2 = plan_of(&b, &pack);
     assert!(
         plan2.records.iter().all(|r| r.kind == "local_changed" || r.kind == "local_only"),
         "{:?}",
         plan2.records.iter().map(|r| (&r.label, &r.kind)).collect::<Vec<_>>()
     );
-    // druga strona: B eksportuje, A widzi zmianę B i nowe rekordy nie wracają jako konflikt
+    // the other side: B exports, A sees B's change and the new records do not come back as a conflict
     let back = b.export("back");
     let plan3 = SyncSession::open(&back).unwrap().plan(&a.db).unwrap();
     let jan_diff = plan3.records.iter().find(|r| r.table == "persons").unwrap();
@@ -189,8 +189,8 @@ fn konflikt_wymaga_decyzji_i_stosuje_wybor() {
     let rec = plan.records.iter().find(|r| r.table == "persons").unwrap();
     assert_eq!(rec.kind, "conflict");
     let conflicts: Vec<_> = rec.fields.iter().filter(|f| f.resolution == "conflict").map(|f| f.field.as_str()).collect();
-    assert_eq!(conflicts, ["birth_place"]); // tylko pole zmienione po obu stronach
-                                            // bez decyzji: błąd, nic nie zapisane
+    assert_eq!(conflicts, ["birth_place"]); // only the field changed on both sides
+                                            // without a decision: an error, nothing saved
     assert!(sess.apply(&b.db, &b.dir, &Decisions::default()).is_err());
     assert_eq!(b.db.get_person(jan.id).unwrap().unwrap().notes, "");
 
@@ -218,15 +218,15 @@ fn usuniecie_kontra_edycja_i_pomijanie() {
     let rec = plan.records.iter().find(|r| r.table == "residences").unwrap();
     assert_eq!(rec.kind, "conflict");
     assert!(rec.fields.iter().any(|f| f.field == "deleted" && f.resolution == "conflict"));
-    // pominięcie rekordu: brak błędu mimo nierozstrzygniętego konfliktu, brak zmian
+    // skipping a record: no error despite the unresolved conflict, no changes
     let mut skip = Decisions::default();
     skip.skip.push(rec.key.clone());
     let rep = sess.apply(&b.db, &b.dir, &skip).unwrap();
     assert_eq!(rep.skipped, 1);
     assert_eq!(b.db.list_residences(jan.id).unwrap().len(), 1);
-    // pominięty rekord nadal różni się przy następnym porównaniu
+    // the skipped record still differs at the next comparison
     assert!(plan_of(&b, &pack).records.iter().any(|r| r.table == "residences" && r.kind == "conflict"));
-    // wybór „remote": miejsce znika
+    // choosing "remote": the residence disappears
     let mut d = Decisions::default();
     d.choices.insert(format!("{}:deleted", rec.key), "remote".into());
     d.choices.insert(format!("{}:city", rec.key), "local".into());
@@ -238,15 +238,15 @@ fn usuniecie_kontra_edycja_i_pomijanie() {
 fn bez_stanu_bazowego_roznice_to_konflikty_i_ta_sama_baza_jest_odrzucona() {
     let tmp = tempfile::tempdir().unwrap();
     let (a, jan, _) = site_a(tmp.path());
-    // B = kopia pliku bazy A (bez wymiany), więc bez stanu bazowego
+    // B = a copy of A's database file (no exchange), so no base state
     let dir_b = tmp.path().join("B");
     fs::create_dir_all(&dir_b).unwrap();
     a.db.backup_to(&dir_b.join("genea.sqlite")).unwrap();
     let b = Site::open(&dir_b);
-    // ta sama tożsamość bazy (db_id skopiowany): odrzucone
+    // the same database identity (db_id copied): rejected
     let pack = a.export("p");
     assert!(SyncSession::open(&pack).unwrap().plan(&b.db).is_err());
-    // inna tożsamość: różnica bez bazy = konflikt
+    // a different identity: a difference without a base = a conflict
     b.db.set_meta("db_id", &Uuid::now_v7().to_string()).unwrap();
     let mut j = a.db.get_person(jan.id).unwrap().unwrap();
     j.notes = "x".into();
@@ -262,7 +262,7 @@ fn powiazanie_dodane_niezaleznie_nie_dubluje_sie() {
     let (a, jan, _) = site_a(tmp.path());
     let b = site_b(tmp.path(), &a);
     let ewa_id = a.db.list_persons(a.db.list_trees().unwrap()[0].id).unwrap().into_iter().find(|p| p.first_name == "Ewa").unwrap().id;
-    // oba miejsca dodają to samo małżeństwo (różne UUID relacji)
+    // both places add the same marriage (different relationship UUIDs)
     a.db.add_relationship(jan.id, ewa_id, genea_core::RelationKind::Spouse).unwrap();
     b.db.add_relationship(ewa_id, jan.id, genea_core::RelationKind::Spouse).unwrap();
     let pack = a.export("p");

@@ -74,7 +74,7 @@ fn kopia_drzewa_odtwarza_sie_jako_nowe_drzewo_z_plikami_i_powiazaniami() {
     })
     .unwrap();
     relationship(&db, jan.id, anna.id, "Spouse");
-    // relacja do osoby spoza drzewa NIE trafia do kopii
+    // a relationship to a person outside the tree does NOT go into the backup
     relationship(&db, obcy.id, jan.id, "ParentChild");
 
     let zip = tmp.path().join("kopia.zip");
@@ -83,7 +83,7 @@ fn kopia_drzewa_odtwarza_sie_jako_nowe_drzewo_z_plikami_i_powiazaniami() {
     assert!(export_tree(&db, &data, tree.id, &zip).is_err(), "nie nadpisuje istniejącego pliku");
     assert_eq!(read_tree_name(&zip).unwrap(), "Drzewo Wróblewskich");
 
-    // 1. do tej samej bazy: nowe drzewo obok, nic nie ruszone
+    // 1. into the same database: a new tree alongside, nothing touched
     let r = import_tree(&db, &data, &zip, None).unwrap();
     assert_eq!(r.tree_name, "Drzewo Wróblewskich (z kopii)");
     assert_eq!((r.persons, r.files), (2, 1));
@@ -95,14 +95,14 @@ fn kopia_drzewa_odtwarza_sie_jako_nowe_drzewo_z_plikami_i_powiazaniami() {
     assert_eq!(sha(&fs::read(data.join(&copied.file_path)).unwrap()), copied.sha256);
     assert_ne!(copied.person_id, jan.id);
     assert!(data.join(&path).is_file(), "oryginał nietknięty");
-    // małżeństwo odtworzone między NOWYMI osobami
+    // the marriage restored between the NEW people
     let new_ids: Vec<String> = db.list_persons(r.tree_id).unwrap().iter().map(|p| p.id.to_string()).collect();
     let spouses: Vec<_> =
         live(&db, "relationships").into_iter().filter(|x| new_ids.contains(x.fields["person1_id"].as_ref().unwrap())).collect();
     assert_eq!(spouses.len(), 1);
     assert!(new_ids.contains(spouses[0].fields["person2_id"].as_ref().unwrap()));
 
-    // 2. do pustej bazy w innym katalogu
+    // 2. into an empty database in another directory
     let data2 = tmp.path().join("dane2");
     fs::create_dir_all(&data2).unwrap();
     let db2 = Db::open(&data2.join("genea.sqlite")).unwrap();
@@ -112,7 +112,7 @@ fn kopia_drzewa_odtwarza_sie_jako_nowe_drzewo_z_plikami_i_powiazaniami() {
     assert_eq!(db2.list_persons(r2.tree_id).unwrap().len(), 2);
     assert!(data2.join(&path).is_file());
 
-    // 3. uszkodzona kopia: zły skrót -> błąd i brak śladów
+    // 3. a corrupted backup: bad hash -> error and no traces
     let bad = tmp.path().join("zla.zip");
     {
         use std::io::{Read, Write};

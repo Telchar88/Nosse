@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Użycie:
+//! Usage:
 //!   genea-migrate --dump C:\migracja\zrzut --data-dir C:\Genea-dane [--no-copy]
 //!
-//! Czyta zrzut JSON (tools/migracja/zrzut_mssql.ps1), tworzy NOWY katalog danych Genei z bazą SQLite i kopiami
-//! folderów drzew, na końcu weryfikuje wynik. Nie łączy się z MSSQL i niczego nie zmienia w źródłach.
+//! Reads the JSON dump (tools/migracja/zrzut_mssql.ps1), creates a NEW Genea data directory with a SQLite database and copies of
+//! the tree folders, and verifies the result at the end. It does not connect to MSSQL and changes nothing in the sources.
 
 use std::path::PathBuf;
 

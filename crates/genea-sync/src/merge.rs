@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Porównywanie i scalanie z paczką `.genpak` (synchronizacja trójstronna, pole po polu).
+//! Comparing and merging with a `.genpak` package (three-way synchronization, field by field).
 //!
-//! Dla każdego rekordu (po UUID) porównujemy trzy wersje: lokalną, z paczki i bazową
-//! (to, co partner miał przy ostatnim scaleniu). Pole zmienione tylko po jednej stronie jest
-//! przyjmowane automatycznie; zmienione po obu stronach na różne wartości to konflikt, który
-//! rozstrzyga użytkownik. Bez wersji bazowej (pierwsze porównanie) każda różnica jest konfliktem.
+//! For each record (by UUID) we compare three versions: local, from the package, and the base
+//! (what the partner had at the last merge). A field changed on one side only is
+//! accepted automatically; changed on both sides to different values it is a conflict, which
+//! the user resolves. Without a base version (the first comparison) every difference is a conflict.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, File};
@@ -28,13 +28,13 @@ pub struct FieldDiff {
     pub remote: Option<String>,
     /// "add" (rekord nowy), "take_remote", "keep_local" albo "conflict".
     pub resolution: String,
-    /// Dla konfliktu: strona z późniejszą datą zmiany ("local" / "remote").
+    /// For a conflict: the side with the later change date ("local" / "remote").
     pub suggested: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct RecordDiff {
-    /// `tabela:id`, klucz do `Decisions`.
+    /// `table:id`, the key into `Decisions`.
     pub key: String,
     pub table: String,
     pub id: String,
@@ -53,7 +53,7 @@ pub struct TableCounts {
     pub remote_changed: usize,
     pub local_changed: usize,
     pub conflicts: usize,
-    /// Rekordy z paczki, które lokalnie już istnieją pod innym identyfikatorem (to samo powiązanie/plik).
+    /// Package records that already exist locally under a different identifier (the same link/file).
     pub duplicates: usize,
 }
 
@@ -62,16 +62,16 @@ pub struct SyncPlan {
     pub partner_db_id: String,
     pub partner_platform: String,
     pub pack_created_at: String,
-    /// Czy mamy zapamiętany stan z poprzedniej wymiany (bez niego różnice są konfliktami).
+    /// Whether we have a remembered state from the previous exchange (without it, differences are conflicts).
     pub has_base: bool,
     pub counts: Vec<TableCounts>,
-    /// Wszystkie rekordy, które się różnią (bez identycznych).
+    /// All records that differ (identical ones excluded).
     pub records: Vec<RecordDiff>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct Decisions {
-    /// Klucze `tabela:id` rekordów do pominięcia (zostają bez zmian i bez zapamiętania stanu).
+    /// `table:id` keys of records to skip (they stay unchanged and no state is remembered).
     pub skip: Vec<String>,
     /// `tabela:id:pole` -> "local" | "remote".
     pub choices: HashMap<String, String>,
@@ -100,7 +100,7 @@ struct FieldResult {
     local: Option<String>,
     remote: Option<String>,
     state: State,
-    /// Wartość po scaleniu automatycznym (dla `Conflict` nieistotna).
+    /// The value after automatic merging (irrelevant for `Conflict`).
     merged: Option<String>,
 }
 
@@ -143,7 +143,7 @@ fn person_label(r: &RawRow) -> String {
 }
 
 impl SyncSession {
-    /// Otwiera paczkę: sprawdza manifest i wypakowuje bazę do pliku tymczasowego.
+    /// Opens the package: checks the manifest and unpacks the database into a temporary file.
     pub fn open(pack: &Path) -> Result<SyncSession> {
         let manifest = read_manifest(pack)?;
         let mut zip = zip::ZipArchive::new(File::open(pack)?)?;
@@ -163,7 +163,7 @@ impl SyncSession {
         }
         let mut base = local.sync_base(&self.manifest.source_db_id)?;
         if base.is_empty() && self.manifest.origin_db_id.as_deref() == Some(local.db_id()?.to_string().as_str()) {
-            // paczka od kopii zaimportowanej z naszej paczki: wspólnym punktem wyjścia jest stan z tamtego eksportu
+            // package vs. a copy imported from our own package: the common starting point is the state from that export
             if let Some(export_id) = &self.manifest.origin_export_id {
                 base = local.sync_export_load(export_id)?;
             }
@@ -171,7 +171,7 @@ impl SyncSession {
         let has_base = !base.is_empty();
         let mut out = Vec::new();
 
-        // klucze naturalne lokalnych rekordów (do wykrywania duplikatów pod innym id)
+        // natural keys of the local records (to detect duplicates under a different id)
         let mut natural: HashSet<String> = HashSet::new();
         for (table, _) in TABLES {
             for r in local.raw_rows(table)?.iter().filter(|r| r.deleted_at.is_none()) {
@@ -235,7 +235,7 @@ impl SyncSession {
                             };
                             a.fields.push(FieldResult { field: f.clone(), local: lv, remote: rv, state, merged });
                         }
-                        // usunięcie po jednej stronie i edycja po drugiej to konflikt, a nie ciche scalenie
+                        // a deletion on one side and an edit on the other is a conflict, not a silent merge
                         let edits = |s: State| a.fields.iter().any(|f| f.field != "deleted" && f.state == s);
                         if let Some(d) = a.fields.iter().position(|f| f.field == "deleted") {
                             let st = a.fields[d].state;
@@ -263,7 +263,7 @@ impl SyncSession {
         Ok((out, has_base))
     }
 
-    /// Buduje plan (raport różnic) bez zmian w bazie.
+    /// Builds the plan (a diff report) without changing the database.
     pub fn plan(&self, local: &Db) -> Result<SyncPlan> {
         let (analyses, has_base) = self.analyze(local)?;
         let mut persons: HashMap<String, String> = HashMap::new();
@@ -334,14 +334,14 @@ impl SyncSession {
     }
 
     /// Stosuje scalenie: zmiany z paczki (nowe i zmienione rekordy) wg `decisions`, w jednej transakcji.
-    /// Brakujące pliki wypakowuje z paczki. Zapamiętuje stan partnera dla rekordów, które nie były pominięte.
+    /// Unpacks missing files from the package. Remembers the partner's state for records that were not skipped.
     pub fn apply(&self, local: &Db, data_dir: &Path, decisions: &Decisions) -> Result<ApplyReport> {
         let (analyses, _) = self.analyze(local)?;
         let skip: HashSet<&String> = decisions.skip.iter().collect();
         let mut report = ApplyReport::default();
         let partner = self.manifest.source_db_id.clone();
 
-        // 1. wszystkie konflikty muszą być rozstrzygnięte (poza pominiętymi rekordami)
+        // 1. all conflicts must be resolved (except skipped records)
         for a in &analyses {
             if skip.contains(&format!("{}:{}", a.table, a.id)) || a.kind != "conflict" {
                 continue;
@@ -408,7 +408,7 @@ impl SyncSession {
                     _ => None,
                 };
                 if let Some((row, is_new)) = write {
-                    // bez zmian względem lokalnego (np. wybrano „local" wszędzie): nie piszemy
+                    // unchanged relative to local (e.g. "local" chosen everywhere): we do not write
                     let unchanged = a.local.as_ref().is_some_and(|l| {
                         l.deleted_at.is_some() == row.deleted_at.is_some()
                             && canonical_hash(a.table, &l.fields) == canonical_hash(a.table, &row.fields)
@@ -437,7 +437,7 @@ impl SyncSession {
             Ok(())
         })?;
 
-        // 2. foldery osób i pliki (poza transakcją; błędy to ostrzeżenia)
+        // 2. person folders and files (outside the transaction; errors are warnings)
         for f in &touched_tp {
             let rel = f.get("folder_path").cloned().flatten().unwrap_or_default();
             if rel.is_empty() {
@@ -502,7 +502,7 @@ fn chrono_now() -> String {
     chrono::Utc::now().to_rfc3339()
 }
 
-/// Klucz naturalny rekordu: ten sam sens pod innym UUID oznacza duplikat, nie nowy rekord.
+/// A record's natural key: the same meaning under a different UUID means a duplicate, not a new record.
 fn natural_key(table: &str, r: &RawRow) -> Option<String> {
     let g = |k: &str| r.fields.get(k).cloned().flatten().unwrap_or_default();
     match table {

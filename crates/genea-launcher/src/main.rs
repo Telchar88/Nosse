@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Program startowy Genei (port `tools\Uruchamiacz` z wersji C#). Leży w katalogu instalacji pod DWIEMA nazwami:
-//! `Genea.exe` uruchamia Geneę, `GeneaFoto.exe` — Geneę Foto (rozpoznaje to po własnej nazwie pliku). Kolejno:
-//!  1. czeka, aż poprzednia kopia programu się zamknie (`--czekaj=PID`, po „Uruchom ponownie” w oknie aktualizacji);
-//!  2. przełącza na wersję OCZEKUJĄCĄ (przygotowaną przez aktualizację), zapamiętując poprzednią;
-//!  3. gdy bieżąca wersja przy ostatnim uruchomieniu NIE doszła do głównego okna — proponuje powrót do poprzedniej;
-//!  4. uruchamia `wersje/<bieżąca>/<program>` z przekazanymi parametrami (+ `--wycofano=X` po powrocie).
+//! Genea's launcher (a port of the earlier C# launcher). It sits in the installation directory under TWO names:
+//! `Genea.exe` starts Genea, `GeneaFoto.exe` starts Genea Foto (it tells which by its own file name). In order:
+//! 1. waits until the previous instance of the program has closed (`--czekaj=PID`, after "Restart" in the update window);
+//! 2. switches to the PENDING version (prepared by an update), remembering the previous one;
+//! 3. if the current version did NOT reach the main window on its last run, offers to go back to the previous one;
+//! 4. starts `wersje/<current>/<program>` with the given arguments (+ `--wycofano=X` after a rollback).
 //!
-//! Decyzje podejmują czyste funkcje z `genea_update::layout` (przetestowane); tu jest tylko obsługa systemu.
+//! The decisions are made by pure functions in `genea_update::layout` (tested); only system handling lives here.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -52,7 +52,7 @@ fn run() -> i32 {
     }
     count_attempt(&mut st);
     if let Err(e) = st.save(&layout.root) {
-        // brak zapisu stanu nie może zablokować startu — najwyżej nie zadziała licznik prób
+        // failing to save the state must not block the start; at worst the attempt counter will not work
         eprintln!("stan.txt: {e}");
     }
 
@@ -86,7 +86,7 @@ fn run() -> i32 {
     }
 }
 
-/// Po „uruchom ponownie” stara kopia jeszcze się zamyka — czekamy (najwyżej minutę).
+/// After "restart" the old instance is still closing: we wait (at most a minute).
 #[cfg(windows)]
 fn wait_for_process(pid: u32) {
     use windows::Win32::Foundation::CloseHandle;
@@ -110,7 +110,7 @@ fn wait_for_process(pid: u32) {
     }
 }
 
-/// Okno komunikatu; `yes_no` = pytanie (zwraca true dla „Tak”).
+/// Message box; `yes_no` = a question (returns true for "Yes").
 #[cfg(windows)]
 fn message(title: &str, text: &str, yes_no: bool) -> bool {
     use windows::core::PCWSTR;
@@ -124,7 +124,7 @@ fn message(title: &str, text: &str, yes_no: bool) -> bool {
 #[cfg(not(windows))]
 fn message(title: &str, text: &str, yes_no: bool) -> bool {
     eprintln!("{title}: {text}");
-    // bez okna nie pytamy: zostajemy przy bieżącej wersji
+    // without a window we do not ask: we stay on the current version
     let _ = yes_no;
     false
 }

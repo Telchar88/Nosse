@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Narzędzie właściciela do wydań Genei 2 (odpowiednik `tools\Publikator` z wersji C#, te same klucze).
-//! Całość publikacji jest TUTAJ, a nie w skrypcie PowerShell — skrypt robiący to samo (hasło, pobieranie, `gh`) Bitdefender
-//! uznał za groźny i usunął (2026-10-26).
+//! The owner's release tool for Genea 2 (counterpart of the earlier C# publisher, same keys).
+//! The whole release flow is HERE and not in a PowerShell script: a script doing the same (password, download, `gh`) was
+//! flagged as dangerous by the antivirus and removed (2026-10-26).
 //!
 //!   sprawdz <klucz.pem>
-//!       Tylko sprawdza, czy hasło otwiera klucz (kod 0 = tak, 3 = złe hasło).
+//! Only checks whether the password opens the key (exit code 0 = yes, 3 = wrong password).
 //!
 //!   wydanie [klucz.pem]
-//!       Uruchamiać w katalogu projektu PO `cargo build --release -p genea-app -p genea-photo-app -p genea-launcher`.
-//!       Składa paczkę `Genea_<wersja>.zip` (oba programy, program startowy, modele, `wersja.txt`), podpisuje opis
-//!       `genea.json` i dokłada opis wersji 1 (patrz `V1_DIR`). Wynik: `dystrybucja/wydanie_genea-v<wersja>/`.
-//!       NICZEGO nie wysyła — na końcu wypisuje polecenie `gh release create` do uruchomienia przez właściciela.
+//! Run in the project directory AFTER `cargo build --release -p genea-app -p genea-photo-app -p genea-launcher`.
+//! Builds the `Genea_<version>.zip` package (both apps, the launcher, models, `wersja.txt`), signs the
+//! `genea.json` manifest and adds the version 1 manifest (see `V1_DIR_ENV`). Result: `dystrybucja/wydanie_genea-v<version>/`.
+//! It uploads NOTHING; at the end it prints the `gh release create` command for the owner to run.
 //!
 //!   instalator
-//!       Też po `cargo build --release …`. Przygotowuje `dystrybucja/build/<wersja>/` (to samo, co trafia do paczki) i buduje
-//!       `dystrybucja/Instalator_Genea_<wersja>.exe` kompilatorem Inno Setup (`installer/Genea.iss`). Instalatora NIE uruchamia.
-//!       Zrób to PRZED `wydanie` — wtedy instalator trafi też do katalogu wydania.
+//! Also after `cargo build --release …`. Prepares `dystrybucja/build/<version>/` (the same as goes into the package) and builds
+//! `dystrybucja/Instalator_Genea_<version>.exe` with the Inno Setup compiler (`installer/Genea.iss`). It does NOT run the installer.
+//! Do this BEFORE `wydanie`, so the installer also lands in the release directory.
 //!
 //!   podpisz <klucz.pem> <paczka.zip> <wersja> <zmiany.txt> <katalog_wyjścia> <adres_paczki>
 //!       Sam podpis gotowej paczki.
 //!
-//! Każdy podpis jest od razu sprawdzany KLUCZAMI WBUDOWANYMI W PROGRAM — klucz spoza listy zostaje odrzucony.
-//! Hasło: pytanie w konsoli albo zmienna PUBLIKATOR_HASLO (ustawiana wyłącznie w środowisku tego procesu, nigdy na stałe).
+//! Every signature is checked right away with the keys EMBEDDED IN THE PROGRAM; a key outside that list is rejected.
+//! Password: a console prompt or the PUBLIKATOR_HASLO variable (set only in this process' environment, never permanently).
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -33,9 +33,9 @@ use genea_update::{is_version, PRODUCT};
 use sha2::{Digest, Sha256};
 
 const REPO: &str = "Telchar88/AplikacjaGenealogiczna";
-/// Ostatni opis wydania wersji 1 (z podpisem). Wydanie Genei 2 staje się „najnowszym” w tym samym repozytorium, a stare
-/// programy pytają właśnie o najnowsze — muszą dalej dostawać SWÓJ, niezmieniony opis (inaczej pokazywałyby błąd).
-/// Katalog z tym opisem wskazuje zmienna GENEA_V1_RELEASE_DIR (opcjonalna; bez niej wydanie nie zawiera opisu v1).
+/// The last version 1 release manifest (with its signature). A Genea 2 release becomes the "latest" one in the same repository, and the old
+/// programs ask exactly for the latest one, so they must keep getting THEIR OWN unchanged manifest (otherwise they would show an error).
+/// The directory with this manifest comes from the GENEA_V1_RELEASE_DIR variable (optional; without it the release has no v1 manifest).
 const V1_DIR_ENV: &str = "GENEA_V1_RELEASE_DIR";
 const MODELS: [&str; 2] = ["yunet_2023mar.onnx", "sface_2021dec.onnx"];
 
@@ -105,7 +105,7 @@ fn default_key() -> PathBuf {
     PathBuf::from(std::env::var("USERPROFILE").unwrap_or_default()).join("Klucze_aktualizacji").join("klucz_glowny.pem")
 }
 
-/// Wersja z `[workspace.package]` w Cargo.toml (jedno źródło prawdy).
+/// The version from `[workspace.package]` in Cargo.toml (the single source of truth).
 fn workspace_version(root: &Path) -> Option<String> {
     let t = std::fs::read_to_string(root.join("Cargo.toml")).ok()?;
     let sec = &t[t.find("[workspace.package]")?..];
@@ -119,8 +119,8 @@ struct Prepared {
     files: Vec<(String, PathBuf)>,
 }
 
-/// Wspólne kontrole wydania i lista plików paczki: wersja zgodna w Cargo.toml i obu tauri.conf.json, programy zbudowane
-/// PO ostatniej zmianie numeru wersji, modele na miejscu.
+/// Shared release checks and the package file list: version consistent across Cargo.toml and both tauri.conf.json, programs built
+/// AFTER the last version number change, models in place.
 fn prepare() -> Result<Prepared, (i32, String)> {
     let e2 = |m: String| (2, m);
     let root = std::env::current_dir().map_err(|e| e2(e.to_string()))?;
@@ -132,7 +132,7 @@ fn prepare() -> Result<Prepared, (i32, String)> {
             return Err(e2(format!("{c} ma wersję {}, a Cargo.toml {ver} — wyrównaj przed publikacją.", v["version"])));
         }
     }
-    // programy muszą być zbudowane PO ostatniej zmianie numeru wersji
+    // the programs must be built AFTER the last version number change
     let stamp = std::fs::metadata(root.join("Cargo.toml")).and_then(|m| m.modified()).map_err(|e| e2(e.to_string()))?;
     let exe = |n: &str| root.join("target").join("release").join(format!("{n}{}", std::env::consts::EXE_SUFFIX));
     let mut files: Vec<(String, PathBuf)> = Vec::new();

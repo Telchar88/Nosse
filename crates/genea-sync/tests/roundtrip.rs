@@ -14,7 +14,7 @@ fn sha(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Buduje bazę z drzewem, osobą i dwoma plikami (jeden z polskimi znakami w nazwie).
+/// Builds a database with a tree, a person and two files (one with Polish characters in its name).
 fn fixture(data_dir: &Path) -> (Db, Person) {
     fs::create_dir_all(data_dir).unwrap();
     let db = Db::open(&data_dir.join("genea.sqlite")).unwrap();
@@ -63,7 +63,7 @@ fn eksport_i_import_1_do_1() {
     let db2 = Db::open(&dst.join("genea.sqlite")).unwrap();
     assert_eq!(db2.get_person(p.id).unwrap().unwrap(), p);
     assert_eq!(db2.list_media_files().unwrap(), db.list_media_files().unwrap());
-    // kopia ma własną tożsamość, ale pamięta pochodzenie
+    // the copy has its own identity but remembers its origin
     assert_ne!(db2.db_id().unwrap(), db.db_id().unwrap());
     assert_eq!(db2.get_meta("origin_db_id").unwrap().unwrap(), db.db_id().unwrap().to_string());
     for m in db2.list_media_files().unwrap() {
@@ -100,7 +100,7 @@ fn import_odrzuca_ucieczke_poza_katalog() {
     let tmp = tempfile::tempdir().unwrap();
     let src = tmp.path().join("src");
     let (db, _) = fixture(&src);
-    // baza z zatrutą ścieżką pliku
+    // a database with a poisoned file path
     let p = Person::new("X", "Y");
     db.insert_person(&p).unwrap();
     db.add_media_file(&MediaFile {

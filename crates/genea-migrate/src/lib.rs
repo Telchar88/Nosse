@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Jednorazowa migracja danych z aplikacji Windows (C#, MSSQL) do bazy SQLite Genei.
+//! One-time migration of data from the earlier Windows application (C#, MSSQL) to Genea's SQLite database.
 //!
-//! Wejście: zrzut tabel MSSQL w plikach JSON (`tools/migracja/zrzut_mssql.ps1`, tylko odczyt) oraz foldery drzew
-//! na dysku (ścieżki bezwzględne zapisane w danych). Wyjście: NOWY katalog danych Genei (baza + skopiowane foldery).
-//! Niczego w źródle nie zmieniamy: pliki są KOPIOWANE (z liczeniem SHA-256 i sprawdzeniem rozmiaru), baza MSSQL nie jest
-//! w ogóle dotykana przez ten program. Tabele, których Genea jeszcze nie ma (tropy, pytania badawcze, księgi…),
-//! zostają w zrzucie JSON i dojdą kolejnymi etapami.
+//! Input: a dump of the MSSQL tables as JSON files (`tools/migracja/zrzut_mssql.ps1`, read-only) and the tree folders
+//! on disk (absolute paths stored in the data). Output: a NEW Genea data directory (database + copied folders).
+//! Nothing in the source is changed: files are COPIED (with a SHA-256 and a size check), and this program never touches
+//! the MSSQL database at all. Tables that Genea does not have yet (leads, research questions, books…)
+//! stay in the JSON dump and will arrive in later stages.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -91,7 +91,7 @@ fn real(r: &Row, k: &str) -> Option<String> {
     Some(f.to_string())
 }
 
-/// Czas z MSSQL (datetime2, np. "2026-07-16T12:34:56.1234567") jako RFC 3339; błąd = teraz.
+/// An MSSQL time (datetime2, e.g. "2026-07-16T12:34:56.1234567") as RFC 3339; on error = now.
 fn ts(r: &Row, k: &str) -> String {
     let s = txt(r, k);
     let t = s.trim_end_matches('Z');
@@ -100,14 +100,14 @@ fn ts(r: &Row, k: &str) -> String {
         .unwrap_or_else(|_| chrono::Utc::now().to_rfc3339())
 }
 
-// ---------- ścieżki ----------
+// ---------- paths ----------
 
 fn norm(p: &str) -> String {
     p.replace('\\', "/").trim_end_matches('/').to_string()
 }
 
 struct Roots {
-    /// (katalog źródłowy bez końcowego ukośnika, wersja małymi literami, nazwa folderu w Genei)
+    /// (source directory without a trailing slash, lowercase version, folder name in Genea)
     items: Vec<(String, String, String)>,
 }
 
@@ -127,7 +127,7 @@ impl Roots {
         Roots { items }
     }
 
-    /// Ścieżka bezwzględna ze źródła → względna w Genei ("<folder drzewa>/<reszta>", ukośniki `/`).
+    /// Absolute path from the source → relative in Genea ("<tree folder>/<rest>", `/` separators).
     fn rel(&self, abs: &str) -> Option<String> {
         let np = norm(abs);
         let low = np.to_lowercase();
@@ -142,14 +142,14 @@ impl Roots {
     }
 }
 
-// ---------- kopiowanie plików ----------
+// ---------- copying files ----------
 
 #[derive(Default)]
 struct CopyStats {
     files: usize,
     dirs: usize,
     bytes: u64,
-    /// klucz: ścieżka względna małymi literami → (sha256, rozmiar)
+    /// key: lowercase relative path → (sha256, size)
     index: HashMap<String, (String, u64)>,
     errors: Vec<String>,
 }
@@ -210,7 +210,7 @@ fn copy_tree(src: &Path, dst: &Path, rel_base: &str, stats: &mut CopyStats) {
     }
 }
 
-// ---------- budowanie rekordów ----------
+// ---------- building records ----------
 
 fn rec(id: Uuid, created: String, fields: Vec<(&str, Option<String>)>) -> RawRow {
     RawRow {
@@ -253,7 +253,7 @@ fn map_ids(rows: &[Row]) -> HashMap<i64, Uuid> {
     sorted.into_iter().map(|i| (i, Uuid::now_v7())).collect()
 }
 
-/// Data bez godziny (RRRR-MM-DD) z tekstu czasu MSSQL; pusta, gdy brak.
+/// A date without the time (YYYY-MM-DD) from an MSSQL time text; empty when missing.
 fn day(r: &Row, k: &str) -> String {
     let t = txt(r, k);
     if t.len() >= 10 && t.as_bytes()[4] == b'-' {
@@ -275,7 +275,7 @@ fn opt_id(map: &HashMap<i64, Uuid>, r: &Row, k: &str) -> Option<String> {
     int(r, k).and_then(|i| map.get(&i)).map(|u| u.to_string())
 }
 
-/// Główna funkcja: wypełnia `data_dir` (musi być pusty albo nie istnieć) na podstawie zrzutu.
+/// The main function: fills `data_dir` (must be empty or not exist) from the dump.
 pub fn migrate(dump: &Path, data_dir: &Path, opts: &Options) -> Result<Report, String> {
     let mut rep = Report::default();
     if data_dir.join("genea.sqlite").exists() {
@@ -320,7 +320,7 @@ pub fn migrate(dump: &Path, data_dir: &Path, opts: &Options) -> Result<Report, S
     let roots = Roots::new(&trees);
     fs::create_dir_all(data_dir).map_err(|e| format!("Nie można utworzyć {}: {e}", data_dir.display()))?;
 
-    // 1. Kopiowanie folderów drzew (źródło nietknięte).
+    // 1. Copying the tree folders (the source is left untouched).
     let mut stats = CopyStats::default();
     if opts.copy_files {
         for t in &trees {
@@ -367,7 +367,7 @@ pub fn migrate(dump: &Path, data_dir: &Path, opts: &Options) -> Result<Report, S
         bookmarks: map_ids(&bookmarks),
     };
 
-    // 3. Baza.
+    // 3. The database.
     let db = Db::open(&data_dir.join("genea.sqlite")).map_err(|e| e.to_string())?;
     let mut tree_of_person: HashMap<i64, Vec<(i64, Row)>> = HashMap::new();
     for tp in &tree_persons {
@@ -769,7 +769,7 @@ pub fn migrate(dump: &Path, data_dir: &Path, opts: &Options) -> Result<Report, S
                 ),
             )?;
         }
-        // Mapowanie dawnych Id (MSSQL) -> UUID, żeby kolejne dopełnienia nie musiały zgadywać.
+        // Mapping of the old Ids (MSSQL) -> UUID, so that later top-ups do not have to guess.
         for (table, map) in [
             ("trees", &ids.trees),
             ("persons", &ids.persons),
@@ -837,7 +837,7 @@ pub fn migrate(dump: &Path, data_dir: &Path, opts: &Options) -> Result<Report, S
         rep.check(src_files == stats.files, format!("pliki w źródle {src_files} = skopiowane {}", stats.files));
     }
 
-    // Porównanie pole po polu: osoby.
+    // Field-by-field comparison: people.
     let db_persons: HashMap<String, RawRow> =
         db.raw_rows("persons").map_err(|e| e.to_string())?.into_iter().map(|r| (r.id.clone(), r)).collect();
     let mut bad = 0;
@@ -865,7 +865,7 @@ pub fn migrate(dump: &Path, data_dir: &Path, opts: &Options) -> Result<Report, S
     }
     rep.check(bad == 0, format!("osoby: porównanie pole po polu, różnic {bad}"));
 
-    // Spójność odwołań.
+    // Consistency of references.
     let db_rel = db.raw_rows("relationships").map_err(|e| e.to_string())?;
     let person_ids: std::collections::HashSet<&String> = db_persons.keys().collect();
     let dangling = db_rel
@@ -917,7 +917,7 @@ mod tests {
         fs::write(dir.join(format!("{name}.json")), json).unwrap();
     }
 
-    /// Miniaturowy zrzut: dwa drzewa, trzy osoby, relacje, miejsce, zdarzenie ze źródłem, uczestnik, plik z dysku.
+    /// A miniature dump: two trees, three people, relationships, a residence, an event with a source, a participant, a file on disk.
     fn fixture() -> (tempfile::TempDir, PathBuf, PathBuf) {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("Dane").join("Rodzina_Testowa");
@@ -997,29 +997,29 @@ mod tests {
         let (_tmp, dump, out) = fixture();
         let rep = migrate(&dump, &out, &Options { copy_files: true }).unwrap();
         assert!(rep.problems.is_empty(), "problemy: {:?}\n{}", rep.problems, rep.lines.join("\n"));
-        // pliki i foldery (także pusty) skopiowane pod nazwą folderu drzewa z źródła
+        // files and folders (also an empty one) copied under the source tree folder name
         assert_eq!(fs::read(out.join("Rodzina_Testowa/Kowalski/Kowalski_Jan_1890/dokumenty/akt.jpg")).unwrap(), b"JPEGDATA");
         assert!(out.join("Rodzina_Testowa/Kowalski/Pusty_Folder").is_dir());
         let db = Db::open(&out.join("genea.sqlite")).unwrap();
-        // ścieżki względne, sha256 i rozmiar pliku
+        // relative paths, sha256 and file size
         let m = &db.raw_rows("media_files").unwrap()[0];
         assert_eq!(m.fields["file_path"].as_deref(), Some("Rodzina_Testowa/Kowalski/Kowalski_Jan_1890/dokumenty/akt.jpg"));
         assert_eq!(m.fields["size"].as_deref(), Some("8"));
         assert_eq!(m.fields["sha256"].as_deref().unwrap().len(), 64);
-        // źródło w folderze drzewa → względne, spoza → bez zmian
+        // a source inside the tree folder → relative, outside → unchanged
         let srcs = db.raw_rows("sources").unwrap();
         assert!(srcs
             .iter()
             .any(|r| r.fields["file_path"].as_deref() == Some("Rodzina_Testowa/Kowalski/Kowalski_Jan_1890/dokumenty/akt.jpg")));
         assert!(srcs.iter().any(|r| r.fields["file_path"].as_deref() == Some("D:\\Ksiegi\\M\\1.jpg")));
-        // osoby: płeć nieznana, puste → "", folder osoby i gedcom w tree_persons
+        // people: unknown gender, empty → "", person folder and gedcom id in tree_persons
         let p: Vec<_> = db.raw_rows("persons").unwrap();
         assert_eq!(p.iter().filter(|r| r.fields["gender"].as_deref() == Some("Unknown")).count(), 1);
         let tps = db.raw_rows("tree_persons").unwrap();
         assert!(tps.iter().any(|r| r.fields["gedcom_id"].as_deref() == Some("I1")
             && r.fields["folder_path"].as_deref() == Some("Rodzina_Testowa/Kowalski/Kowalski_Jan_1890")));
-        assert!(tps.iter().any(|r| r.fields["folder_path"].as_deref() == Some(""))); // osoba bez folderu
-                                                                                     // relacje i powiązania
+        assert!(tps.iter().any(|r| r.fields["folder_path"].as_deref() == Some(""))); // a person without a folder
+                                                                                     // relationships and links
         let rels = db.raw_rows("relationships").unwrap();
         assert!(rels.iter().any(|r| r.fields["kind"].as_deref() == Some("Spouse") && r.fields["source_id"].is_some()));
         let parts = db.raw_rows("event_participants").unwrap();
@@ -1030,7 +1030,7 @@ mod tests {
         assert_eq!(res.fields["house_number"].as_deref(), Some("12"));
         assert_eq!(res.fields["year_from"].as_deref(), Some("1890"));
         assert_eq!(db.raw_rows("trees").unwrap()[0].fields["description"].as_deref(), Some("opis"));
-        // folder drzewa = nazwa folderu źródłowego (nie nazwa drzewa), więc nowe osoby trafią obok istniejących
+        // tree folder = source folder name (not the tree name), so new people land next to the existing ones
         assert_eq!(db.list_trees().unwrap()[0].folder, "Rodzina_Testowa");
     }
 
@@ -1086,8 +1086,8 @@ mod tests {
             (Some("Answered"), Some("2026-08-07"), Some("2026-08-08"))
         );
         let l = &db.raw_rows("research_log").unwrap()[0];
-        assert_eq!(l.fields["question_id"].as_deref(), Some(q.id.as_str())); // powiązanie z pytaniem przemapowane
-        assert!(l.fields["source_id"].is_some()); // i ze źródłem
+        assert_eq!(l.fields["question_id"].as_deref(), Some(q.id.as_str())); // link to the question remapped
+        assert!(l.fields["source_id"].is_some()); // and to the source
         let ri = &db.raw_rows("review_items").unwrap()[0];
         assert_eq!(
             (ri.fields["kind"].as_deref(), ri.fields["resolved_on"].as_deref(), ri.fields["created_on"].as_deref()),

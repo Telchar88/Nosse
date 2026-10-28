@@ -40,18 +40,18 @@ pub(crate) type Result<T> = std::result::Result<T, SyncError>;
 pub struct Manifest {
     pub format: String,
     pub format_version: u32,
-    /// Wersja schematu bazy w `dane.sqlite` (`PRAGMA user_version`).
+    /// The database schema version in `dane.sqlite` (`PRAGMA user_version`).
     pub schema_version: u32,
     pub created_at: String,
-    /// Identyfikator bazy źródłowej (`meta.db_id`).
+    /// The identifier of the source database (`meta.db_id`).
     pub source_db_id: String,
     pub source_app: String,
     pub source_platform: String,
     pub file_count: u64,
-    /// Identyfikator tego eksportu (baza zapamiętuje swój stan z tej chwili).
+    /// The identifier of this export (the database remembers its state from this moment).
     #[serde(default)]
     pub export_id: String,
-    /// Jeśli źródło jest kopią zaimportowaną z innej bazy: identyfikator tamtej bazy i jej eksportu.
+    /// If the source is a copy imported from another database: the identifier of that database and of its export.
     #[serde(default)]
     pub origin_db_id: Option<String>,
     #[serde(default)]
@@ -62,9 +62,9 @@ pub struct Manifest {
 pub struct ExportReport {
     pub files: u64,
     pub bytes: u64,
-    /// Pliki zarejestrowane w bazie, których nie ma na dysku (pominięte w paczce).
+    /// Files registered in the database that are missing on disk (omitted from the package).
     pub missing: Vec<String>,
-    /// Pliki, których skrót na dysku różni się od zapisanego w bazie (dołączone mimo to).
+    /// Files whose hash on disk differs from the one stored in the database (included anyway).
     pub hash_mismatch: Vec<String>,
 }
 
@@ -89,7 +89,7 @@ pub(crate) fn sha256_file(path: &Path) -> io::Result<String> {
     Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// Sprawdza, że ścieżka z bazy/paczki jest względna i nie wychodzi poza katalog danych.
+/// Checks that a path from the database/package is relative and does not escape the data directory.
 pub(crate) fn safe_relative(rel: &str) -> Result<PathBuf> {
     let p = Path::new(rel);
     let ok = !rel.is_empty() && !rel.contains('\\') && p.components().all(|c| matches!(c, Component::Normal(_)));
@@ -104,7 +104,7 @@ pub(crate) fn temp_path(tag: &str) -> PathBuf {
     std::env::temp_dir().join(format!("genea_{tag}_{}", Uuid::now_v7()))
 }
 
-/// Zapisuje paczkę `.genpak`: kopia bazy + wszystkie zarejestrowane pliki.
+/// Writes a `.genpak` package: a copy of the database + all registered files.
 pub fn export_genpak(db: &Db, data_dir: &Path, out: &Path) -> Result<ExportReport> {
     if out.exists() {
         return Err(SyncError::Invalid("Plik docelowy już istnieje.".into()));
@@ -112,7 +112,7 @@ pub fn export_genpak(db: &Db, data_dir: &Path, out: &Path) -> Result<ExportRepor
     let snapshot = temp_path("export.sqlite");
     db.backup_to(&snapshot)?;
     {
-        // paczka niesie dane, a nie historię wymiany tej bazy
+        // the package carries the data, not this database's exchange history
         let copy = Db::open(&snapshot)?;
         copy.clear_sync_tables()?;
     }
@@ -175,7 +175,7 @@ fn write_pack(db: &Db, data_dir: &Path, snapshot: &Path, tmp_out: &Path, export_
     Ok(report)
 }
 
-/// Czyta i sprawdza manifest paczki (bez rozpakowywania reszty).
+/// Reads and checks the package manifest (without unpacking the rest).
 pub fn read_manifest(genpak: &Path) -> Result<Manifest> {
     let mut zip = zip::ZipArchive::new(File::open(genpak)?)?;
     let mut s = String::new();
@@ -201,9 +201,9 @@ pub fn read_manifest(genpak: &Path) -> Result<Manifest> {
     Ok(m)
 }
 
-/// Pełny import 1:1 do PUSTEGO katalogu danych (bez istniejącej bazy). Rozpakowuje pliki
-/// z weryfikacją SHA-256, odtwarza foldery osób i nadaje kopii nowy `db_id`
-/// (poprzedni zapisuje jako `origin_db_id`).
+/// A full 1:1 import into an EMPTY data directory (no existing database). Unpacks files
+/// with SHA-256 verification, recreates person folders and gives the copy a new `db_id`
+/// (saving the previous one as `origin_db_id`).
 pub fn import_full(genpak: &Path, data_dir: &Path) -> Result<ImportReport> {
     let manifest = read_manifest(genpak)?;
     let db_path = data_dir.join(DB_FILE);
@@ -213,7 +213,7 @@ pub fn import_full(genpak: &Path, data_dir: &Path) -> Result<ImportReport> {
     fs::create_dir_all(data_dir)?;
     let mut zip = zip::ZipArchive::new(File::open(genpak)?)?;
 
-    // 1. baza do pliku tymczasowego (migracje przy otwarciu podnoszą starszy schemat)
+    // 1. the database into a temporary file (migrations on open upgrade an older schema)
     let staged = temp_path("import.sqlite");
     io::copy(&mut zip.by_name(DATABASE)?, &mut File::create(&staged)?)?;
     let db = Db::open(&staged)?;
@@ -224,12 +224,12 @@ pub fn import_full(genpak: &Path, data_dir: &Path) -> Result<ImportReport> {
         db.set_meta("origin_export_id", &manifest.export_id)?;
     }
     db.set_meta("db_id", &new_id.to_string())?;
-    // punkt wyjścia dla przyszłych porównań z bazą źródłową: obie bazy są teraz identyczne
+    // the starting point for future comparisons with the source database: both databases are identical now
     db.sync_base_seed_from_self(&origin.to_string())?;
     let media = db.list_media_files()?;
     let folders_list = db.list_person_folders()?;
 
-    // 2. pliki, z weryfikacją skrótu
+    // 2. files, with hash verification
     let mut written: Vec<PathBuf> = Vec::new();
     let outcome = (|| -> Result<u64> {
         let mut count = 0;
@@ -238,7 +238,7 @@ pub fn import_full(genpak: &Path, data_dir: &Path) -> Result<ImportReport> {
             let dest = data_dir.join(&rel);
             let mut entry = match zip.by_name(&format!("{FILES_DIR}{}", m.file_path)) {
                 Ok(e) => e,
-                Err(_) => continue, // plik był wymieniony jako brakujący już przy eksporcie
+                Err(_) => continue, // the file was already listed as missing at export time
             };
             if let Some(parent) = dest.parent() {
                 fs::create_dir_all(parent)?;

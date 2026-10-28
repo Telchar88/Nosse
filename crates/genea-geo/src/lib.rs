@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Geokodowanie (Nominatim) i kafelki mapy OpenStreetMap z pamięcią podręczną na dysku.
+//! Geocoding (Nominatim) and OpenStreetMap map tiles with an on-disk cache.
 //!
-//! Oba serwisy wymagają identyfikowalnego `User-Agent` i rozsądnego tempa zapytań
-//! (zasady użycia OSM). Kafelki pobiera backend, nie przeglądarka okna: WebView nie wysyła
-//! poprawnego nagłówka, co kończyło się blokadą „403 Access blocked" w wersji Windows.
+//! Both services require an identifiable `User-Agent` and a reasonable request rate
+//! (OSM usage policy). Tiles are fetched by the backend, not by the window's browser: the WebView does not send
+//! a proper header, which used to end in a "403 Access blocked" error in the earlier Windows version.
 
 use std::fs;
 use std::io::Read;
@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-/// UWAGA: zasady OSM zalecają w UA kontakt do autora aplikacji. Uzupełnić przed wydaniem.
+/// NOTE: the OSM policy recommends a contact for the application's author in the UA. Fill it in before release.
 pub const USER_AGENT: &str = "Genea/0.1 (desktop genealogy app)";
 
 const NOMINATIM_URL: &str = "https://nominatim.openstreetmap.org/search";
@@ -40,7 +40,7 @@ pub struct GeoHit {
     pub display_name: String,
 }
 
-/// Składa zapytanie z niepustych części adresu: „Długa 12a, Kraków, małopolskie, Polska".
+/// Builds a query from the non-empty parts of the address: "Długa 12a, Kraków, małopolskie, Polska".
 pub fn build_query(street: &str, house_number: &str, city: &str, region: &str, country: &str) -> String {
     let street_line = [street.trim(), house_number.trim()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" ");
     [street_line.as_str(), city.trim(), region.trim(), country.trim()]
@@ -59,7 +59,7 @@ struct RawHit {
     display_name: String,
 }
 
-/// Parsuje odpowiedź Nominatim (`format=json`): tablica z `lat`/`lon` jako tekst.
+/// Parses a Nominatim response (`format=json`): an array with `lat`/`lon` as text.
 pub fn parse_nominatim(json: &str) -> Result<Vec<GeoHit>, GeoError> {
     let raw: Vec<RawHit> = serde_json::from_str(json).map_err(|e| GeoError::Parse(e.to_string()))?;
     raw.into_iter()
@@ -76,7 +76,7 @@ pub fn parse_nominatim(json: &str) -> Result<Vec<GeoHit>, GeoError> {
 static LAST_GEOCODE: Mutex<Option<Instant>> = Mutex::new(None);
 static TILE_NET: Mutex<()> = Mutex::new(());
 
-/// Szuka współrzędnych (do 5 trafień). Pilnuje limitu 1 zapytania na sekundę.
+/// Looks up coordinates (up to 5 hits). Enforces the limit of 1 request per second.
 pub fn geocode(query: &str) -> Result<Vec<GeoHit>, GeoError> {
     let query = query.trim();
     if query.is_empty() {
@@ -109,7 +109,7 @@ fn tile_path(cache_dir: &Path, z: u32, x: u32, y: u32) -> PathBuf {
 
 const PNG_MAGIC: [u8; 4] = [0x89, b'P', b'N', b'G'];
 
-/// Zwraca kafelek PNG: z dysku, a gdy go nie ma, pobiera z OSM i zapamiętuje.
+/// Returns a PNG tile: from disk, and when it is missing, downloads it from OSM and stores it.
 pub fn tile_cached(cache_dir: &Path, z: u32, x: u32, y: u32) -> Result<Vec<u8>, GeoError> {
     if z > MAX_ZOOM || x >= (1u32 << z) || y >= (1u32 << z) {
         return Err(GeoError::Invalid(format!("Zły kafelek {z}/{x}/{y}.")));
@@ -120,7 +120,7 @@ pub fn tile_cached(cache_dir: &Path, z: u32, x: u32, y: u32) -> Result<Vec<u8>, 
     }
     let _net = TILE_NET.lock().unwrap_or_else(|e| e.into_inner()); // jedno pobieranie naraz
     if let Ok(bytes) = fs::read(&path) {
-        return Ok(bytes); // ktoś inny zdążył pobrać
+        return Ok(bytes); // someone else managed to download it first
     }
     let resp = ureq::get(&format!("{TILE_URL}/{z}/{x}/{y}.png"))
         .set("User-Agent", USER_AGENT)

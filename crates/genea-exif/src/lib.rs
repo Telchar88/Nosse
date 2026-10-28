@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Metadane EXIF — NIE WOLNO ich zgubić przy retuszu (wymaganie użytkownika). Własny, mały czytnik i zapis struktury TIFF/EXIF:
-//! odczyt z JPEG (segment APP1) i z TIFF, przeniesienie do pliku wynikowego bez pól, które po obrocie/kadrze/zmianie kodowania
-//! byłyby fałszywe (wymiary, orientacja, struktura pasków, miniatura), oraz ustawianie opisu, tytułu, tagów i autora
-//! (pola `Windows…` w UTF-16, więc polskie znaki są bezpieczne — w odróżnieniu od dawnej wersji z biblioteką ExifLibNet).
+//! EXIF metadata — it MUST NOT be lost during retouching (a user requirement). Our own small reader and writer of the TIFF/EXIF structure:
+//! reading from JPEG (APP1 segment) and from TIFF, carrying it over to the output file without fields that would be wrong
+//! after rotation/cropping/re-encoding (dimensions, orientation, strip structure, thumbnail), and setting the description, title, tags and author
+//! (`Windows…` fields in UTF-16, so Polish characters are safe — unlike the earlier version that used the ExifLibNet library).
 
-// Odczyt pól TIFF po chunks_exact(n) z indeksowaniem c[0], c[1] jest tu bardziej czytelny niż s_chunks.
+// Reading TIFF fields with chunks_exact(n) and indexing c[0], c[1] is clearer here than as_chunks.
 #![allow(clippy::chunks_exact_to_as_chunks)]
 
 use std::collections::BTreeMap;
@@ -29,8 +29,8 @@ pub const TAG_XP_AUTHOR: u16 = 0x9C9D;
 pub const TAG_XP_KEYWORDS: u16 = 0x9C9E;
 pub const TAG_XP_SUBJECT: u16 = 0x9C9F;
 
-/// Pola, których NIE przenosimy: wymiary i orientacja (po obrocie/kadrze byłyby fałszywe, a obrót jest „wypalony”
-/// w pikselach), struktura pasków i kompresja pliku źródłowego, miniatura oraz MakerNote (zawiera własne przesunięcia).
+/// Fields we do NOT carry over: dimensions and orientation (wrong after rotation/cropping, and the rotation is "burned in"
+/// into the pixels), the strip structure and compression of the source file, the thumbnail and MakerNote (it holds its own offsets).
 const DROP_IFD0: &[u16] = &[
     0x0100, 0x0101, 0x0102, 0x0103, 0x0106, 0x0107, 0x0111, 0x0112, 0x0115, 0x0116, 0x0117, 0x011C, 0x013D, 0x0140, 0x0142, 0x0143, 0x0144,
     0x0145, 0x014A, 0x0201, 0x0202, 0x0212, 0x0213, 0x8769, 0x8825, 0xA005,
@@ -42,7 +42,7 @@ pub struct Entry {
     pub tag: u16,
     pub typ: u16,
     pub count: u32,
-    /// dane w kolejności bajtów little-endian
+    /// data in little-endian byte order
     pub data: Vec<u8>,
 }
 
@@ -96,7 +96,7 @@ impl Reader<'_> {
             };
             let mut data = raw.to_vec();
             if self.be && size > 1 {
-                // normalizacja do little-endian (każdy element osobno; RATIONAL = dwa u32)
+                // normalization to little-endian (each element separately; RATIONAL = two u32)
                 let unit = if size == 8 && typ != 12 { 4 } else { size };
                 for ch in data.chunks_mut(unit) {
                     ch.reverse();
@@ -109,7 +109,7 @@ impl Reader<'_> {
 }
 
 impl Exif {
-    /// Z samej struktury TIFF (nagłówek `II*\0` / `MM\0*`).
+    /// From a bare TIFF structure (the `II*\0` / `MM\0*` header).
     pub fn from_tiff(b: &[u8]) -> Option<Exif> {
         let be = match b.get(0..4)? {
             [0x49, 0x49, 0x2A, 0] => false,
@@ -128,7 +128,7 @@ impl Exif {
         Some(Exif { ifd0, exif, gps })
     }
 
-    /// Z JPEG: segment APP1 zaczynający się od `Exif\0\0`.
+    /// From JPEG: the APP1 segment starting with `Exif\0\0`.
     pub fn from_jpeg(b: &[u8]) -> Option<Exif> {
         if b.get(0..2)? != [0xFF, 0xD8] {
             return None;
@@ -148,7 +148,7 @@ impl Exif {
         None
     }
 
-    /// Z pliku (JPEG albo TIFF rozpoznany po zawartości); pozostałe formaty nie mają EXIF.
+    /// From a file (JPEG or TIFF, recognized by content); other formats have no EXIF.
     pub fn from_file(path: &Path) -> Option<Exif> {
         let b = std::fs::read(path).ok()?;
         Exif::from_jpeg(&b).or_else(|| Exif::from_tiff(&b))
@@ -158,7 +158,7 @@ impl Exif {
         self.ifd0.is_empty() && self.exif.is_empty() && self.gps.is_empty()
     }
 
-    /// Wersja do przeniesienia na inny plik (bez wymiarów, orientacji, struktury pasków, miniatury).
+    /// A version to carry over to another file (without dimensions, orientation, strip structure, thumbnail).
     pub fn sanitized(&self) -> Exif {
         Exif {
             ifd0: self.ifd0.iter().filter(|e| !DROP_IFD0.contains(&e.tag)).cloned().collect(),
@@ -178,7 +178,7 @@ impl Exif {
         Exif::put(&mut self.ifd0, Entry { tag, typ: 2, count: data.len() as u32, data });
     }
 
-    /// Pola Windows (XPTitle, XPKeywords…): UTF-16LE zakończone zerem, typ BYTE.
+    /// Windows fields (XPTitle, XPKeywords…): UTF-16LE terminated with a zero, type BYTE.
     pub fn set_xp(&mut self, tag: u16, text: &str) {
         let mut data: Vec<u8> = text.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
         data.extend_from_slice(&[0, 0]);
@@ -202,7 +202,7 @@ impl Exif {
         Some(String::from_utf16_lossy(&units))
     }
 
-    /// Data z `DateTimeOriginal` (rok), jeśli jest.
+    /// The year from `DateTimeOriginal`, if present.
     pub fn original_year(&self) -> Option<i32> {
         self.get_ascii(TAG_DATE_TIME_ORIGINAL).and_then(|s| s.get(0..4)?.parse().ok())
     }
@@ -213,10 +213,10 @@ impl Exif {
         let mut ifd0: Vec<&Entry> = self.ifd0.iter().filter(|e| e.tag != TAG_EXIF_IFD && e.tag != TAG_GPS_IFD).collect();
         ifd0.sort_by_key(|e| e.tag);
         let mut out = vec![0x49, 0x49, 0x2A, 0, 8, 0, 0, 0];
-        // wskaźniki do pod-katalogów dopisujemy jako dodatkowe wpisy IFD0 z wartością uzupełnianą po zapisaniu pod-IFD
+        // pointers to sub-directories are appended as extra IFD0 entries, with the value filled in after the sub-IFD is written
         let want_exif = !self.exif.is_empty();
         let want_gps = !self.gps.is_empty();
-        let mut ptr_entries: Vec<(u16, usize)> = Vec::new(); // (tag, pozycja pola wartości w `out`)
+        let mut ptr_entries: Vec<(u16, usize)> = Vec::new(); // (tag, position of the value field in `out`)
         let n0 = ifd0.len() + want_exif as usize + want_gps as usize;
         let mut all: Vec<(u16, Option<&Entry>)> = ifd0.iter().map(|e| (e.tag, Some(*e))).collect();
         if want_exif {
@@ -236,13 +236,13 @@ impl Exif {
         out
     }
 
-    /// Wstawia EXIF do JPEG (zastępuje istniejący segment APP1 Exif; po segmencie APP0, jeśli jest).
+    /// Inserts EXIF into a JPEG (replaces an existing Exif APP1 segment; placed after the APP0 segment, if any).
     pub fn write_into_jpeg(&self, jpeg: &[u8]) -> Vec<u8> {
         if jpeg.len() < 4 || jpeg[0..2] != [0xFF, 0xD8] {
             return jpeg.to_vec();
         }
         let mut tiff = self.to_tiff_bytes();
-        // segment ma co najwyżej 65533 bajty — gdy się nie mieści, odrzucamy GPS i największe wpisy
+        // a segment has at most 65533 bytes — when it does not fit, we drop GPS and the largest entries
         let mut me = self.clone();
         while tiff.len() + 8 > 65535 {
             if !me.gps.is_empty() {
@@ -290,9 +290,9 @@ impl Exif {
         out
     }
 
-    // ---------- zapis do TIFF przez `tiff::encoder` ----------
+    // ---------- writing to TIFF through `tiff::encoder` ----------
 
-    /// Dopisuje wpisy do katalogu IFD0 tworzonego obrazu. `exif_dir` — wskaźnik do pod-katalogu Exif (zapisanego wcześniej).
+    /// Appends entries to the IFD0 directory of the image being created. `exif_dir` — a pointer to the Exif sub-directory (written earlier).
     pub fn write_ifd0_tags<W: std::io::Write + std::io::Seek, K: tiff::encoder::TiffKind>(
         &self,
         dir: &mut DirectoryEncoder<'_, W, K>,
@@ -317,7 +317,7 @@ pub fn write_entry<W: std::io::Write + std::io::Seek, K: tiff::encoder::TiffKind
             let text = &d[..d.iter().position(|&b| b == 0).unwrap_or(d.len())];
             match std::str::from_utf8(text) {
                 Ok(s) if s.is_ascii() => dir.write_tag(tag, s),
-                _ => dir.write_tag(tag, &d[..]), // nie-ASCII: zapisujemy surowe bajty (typ BYTE), żeby nic nie ginęło
+                _ => dir.write_tag(tag, &d[..]), // non-ASCII: we write the raw bytes (type BYTE) so nothing is lost
             }
         }
         1 | 7 => dir.write_tag(tag, &d[..]),
@@ -342,7 +342,7 @@ pub fn write_entry<W: std::io::Write + std::io::Seek, K: tiff::encoder::TiffKind
     }
 }
 
-/// Zapisuje IFD (wpisy `(tag, Some(entry))` albo wskaźniki `(tag, None)`) na końcu `out`; zwraca pozycje pól wartości wskaźników.
+/// Writes an IFD (entries `(tag, Some(entry))` or pointers `(tag, None)`) at the end of `out`; returns the positions of the pointers' value fields.
 fn write_ifd(out: &mut Vec<u8>, entries: &[(u16, Option<&Entry>)], n: usize, ptrs: &mut Vec<(u16, usize)>) {
     let start = out.len();
     out.extend_from_slice(&(n as u16).to_le_bytes());
@@ -389,15 +389,15 @@ fn write_sub(out: &mut Vec<u8>, entries: &[Entry]) -> usize {
     off
 }
 
-// ---------- opis zdjęcia wpisywany przez użytkownika (port `PhotoExif` z wersji C#) ----------
+// ---------- the description of a photo entered by the user (a port of `PhotoExif` from the C# version) ----------
 
-/// Pola widoczne w Eksploratorze Windows: Tytuł, Tagi (osoby), Temat (miejsce), Autorzy, Komentarze.
+/// Fields visible in Windows Explorer: Title, Tags (people), Subject (place), Authors, Comments.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct PhotoMeta {
     pub title: String,
     pub description: String,
-    /// osoby / słowa kluczowe rozdzielone „; ”
+    /// people / keywords separated by "; "
     pub keywords: String,
     pub place: String,
     pub author: String,
@@ -423,8 +423,8 @@ impl PhotoMeta {
         }
     }
 
-    /// Wpisuje opis do metadanych. Pusta wartość USUWA pole (świadome czyszczenie). Oryginalny zapis daty ZAWSZE ląduje w komentarzu
-    /// („Data zdjęcia: …”), bo data historyczna bywa niepełna, a pole EXIF wymaga pełnego rrrr:mm:dd gg:mm:ss.
+    /// Writes the description into the metadata. An empty value REMOVES the field (a deliberate clearing). The original date text ALWAYS lands in the comment
+    /// ("Photo date: …"), because a historical date is often incomplete, while the EXIF field requires a full yyyy:mm:dd hh:mm:ss.
     pub fn apply(&self, x: &mut Exif) {
         let set_xp = |x: &mut Exif, tag: u16, v: &str| if v.is_empty() { x.remove(tag) } else { x.set_xp(tag, v) };
         set_xp(x, TAG_XP_TITLE, &self.title);
@@ -460,7 +460,7 @@ impl PhotoMeta {
     }
 }
 
-/// „22 lutego 1968”, „22.02.1968”, „1968-02-22” → „1968:02:22 00:00:00”; niepełne daty („ok. 1938”) → None.
+/// "22 lutego 1968", "22.02.1968", "1968-02-22" → "1968:02:22 00:00:00"; incomplete dates ("ok. 1938") → None.
 pub fn parse_full_date(s: &str) -> Option<String> {
     const MONTHS: [&str; 12] = ["stycz", "lut", "mar", "kwie", "maj", "czerw", "lip", "sierp", "wrze", "paźdz", "listop", "grud"];
     let low = s.trim().to_lowercase();
@@ -481,7 +481,7 @@ pub fn parse_full_date(s: &str) -> Option<String> {
     ((1..=31).contains(&d) && (1..=12).contains(&m) && (1000..=2200).contains(&y)).then(|| format!("{y:04}:{m:02}:{d:02} 00:00:00"))
 }
 
-/// Podsumowanie do testów i diagnostyki: tag → długość danych.
+/// A summary for tests and diagnostics: tag → data length.
 pub fn summary(e: &Exif) -> BTreeMap<u16, usize> {
     e.ifd0.iter().chain(&e.exif).map(|x| (x.tag, x.data.len())).collect()
 }
@@ -535,7 +535,7 @@ mod tests {
         let back = Exif::from_jpeg(&once).unwrap();
         assert_eq!(back.get_xp(TAG_XP_KEYWORDS).unwrap(), "Wróblewski Józef; Żółć Anna");
         assert!(back.ifd0.iter().all(|e| e.tag != TAG_ORIENTATION));
-        // drugi zapis zastępuje, a nie dubluje; obraz nadal się dekoduje
+        // the second write replaces rather than duplicates; the image still decodes
         let mut other = sample().sanitized();
         other.set_ascii(TAG_ARTIST, "Ktoś inny");
         let twice = other.write_into_jpeg(&once);
@@ -557,7 +557,7 @@ mod tests {
             comment: "z albumu".into(),
         };
         m.apply(&mut x);
-        assert_eq!(x.get_ascii(TAG_IMAGE_DESCRIPTION).unwrap(), "Ślub dziadków"); // opis pusty → tytuł
+        assert_eq!(x.get_ascii(TAG_IMAGE_DESCRIPTION).unwrap(), "Ślub dziadków"); // empty description → title
         assert_eq!(x.get_xp(TAG_XP_COMMENT).unwrap(), "z albumu | Data zdjęcia: 12 czerwca 1932");
         assert_eq!(x.original_year(), Some(1932));
         let back = PhotoMeta::read(&Exif::from_tiff(&x.to_tiff_bytes()).unwrap());
@@ -565,7 +565,7 @@ mod tests {
             (back.title.as_str(), back.keywords.as_str(), back.place.as_str()),
             ("Ślub dziadków", "Józef Wróblewski; Anna Żółć", "Lipnica")
         );
-        // niepełna data nie rusza pola daty, ale zostaje w komentarzu
+        // an incomplete date does not touch the date field, but stays in the comment
         let mut y = Exif::default();
         PhotoMeta { date_text: "ok. 1938".into(), ..Default::default() }.apply(&mut y);
         assert!(y.original_year().is_none() && y.get_xp(TAG_XP_COMMENT).unwrap().contains("ok. 1938"));

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Kopia JEDNEGO drzewa do pliku ZIP (`dane.json` + `pliki/...`) i odtwarzanie jej jako NOWEGO drzewa.
-//! Zasady z wersji Windows (pkt 24, 59): zakres = osoby drzewa + relacje, których oba końce są w drzewie, + ich
-//! zdarzenia, miejsca, pliki, źródła i dane badawcze; odtwarzanie przemapowuje wszystkie identyfikatory
-//! (nic nie nadpisuje), wykonuje się w jednej transakcji, a przy błędzie wypakowany katalog jest kasowany.
+//! A backup of ONE tree to a ZIP file (`dane.json` + `files/...`) and restoring it as a NEW tree.
+//! Rules: scope = the tree's people + relationships whose both ends are in the tree, + their
+//! events, residences, files, sources and research data; restoring remaps all identifiers
+//! (nothing is overwritten), runs in a single transaction, and on error the unpacked directory is deleted.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, File};
@@ -24,7 +24,7 @@ pub const TREE_FORMAT_VERSION: u32 = 1;
 const DATA: &str = "dane.json";
 const FILES: &str = "pliki/";
 
-/// Tabele należące do osoby (kolumna `person_id`), poza `tree_persons` i relacjami.
+/// Tables belonging to a person (the `person_id` column), except `tree_persons` and relationships.
 const OWNED: [&str; 11] = [
     "sources",
     "residences",
@@ -39,7 +39,7 @@ const OWNED: [&str; 11] = [
     "face_embeddings",
 ];
 
-/// Kolumny odsyłające do innych rekordów (przemapowywane; spoza kopii -> NULL).
+/// Columns pointing at other records (remapped; outside the backup -> NULL).
 const REFS: [(&str, &[&str]); 16] = [
     ("trees", &[]),
     ("persons", &[]),
@@ -75,7 +75,7 @@ struct TreeData {
     created_at: String,
     tree_name: String,
     tree_folder: String,
-    /// tabela -> rekordy (kolejność tabel zachowana w `order`)
+    /// table -> records (table order preserved in `order`)
     order: Vec<String>,
     tables: BTreeMap<String, Vec<Rec>>,
 }
@@ -115,7 +115,7 @@ fn walk_files(base: &Path, rel: &Path, out: &mut Vec<String>) {
     }
 }
 
-/// Zapisuje kopię drzewa. Plik docelowy nie może istnieć; zapis idzie przez `.part` i zmianę nazwy.
+/// Writes a tree backup. The target file must not exist; writing goes through `.part` and a rename.
 pub fn export_tree(db: &Db, data_dir: &Path, tree_id: Uuid, out: &Path) -> Result<TreeExportReport> {
     if out.exists() {
         return Err(SyncError::Invalid("Plik docelowy już istnieje.".into()));
@@ -170,7 +170,7 @@ fn write_tree(db: &Db, data_dir: &Path, tree_id: Uuid, tmp: &Path) -> Result<Tre
         let rows = live(db.raw_rows(t)?).into_iter().filter(|r| r.fields["person_id"].as_ref().is_some_and(|p| pids.contains(p))).collect();
         tables.insert(t.into(), rows);
     }
-    // źródła przypięte do zdarzeń/miejsc/relacji/dziennika, a należące do osób spoza drzewa
+    // sources attached to events/residences/relationships/the log but belonging to people outside the tree
     let mut need: HashSet<String> = HashSet::new();
     for t in ["relationships", "residences", "events", "research_log"] {
         for r in &tables[t] {
@@ -182,7 +182,7 @@ fn write_tree(db: &Db, data_dir: &Path, tree_id: Uuid, tmp: &Path) -> Result<Tre
     let have: HashSet<String> = tables["sources"].iter().map(|r| r.id.clone()).collect();
     let extra: Vec<RawRow> = live(db.raw_rows("sources")?).into_iter().filter(|r| need.contains(&r.id) && !have.contains(&r.id)).collect();
     tables.get_mut("sources").unwrap().extend(extra);
-    // uczestnicy zdarzeń i ślubów z kopii; osoba spoza drzewa -> samo imię i nazwisko
+    // participants of events and weddings from the backup; a person outside the tree -> just first and last name
     let ev: HashSet<String> = tables["events"].iter().map(|r| r.id.clone()).collect();
     let rl: HashSet<String> = tables["relationships"].iter().map(|r| r.id.clone()).collect();
     let mut parts: Vec<RawRow> = live(db.raw_rows("event_participants")?)
@@ -204,7 +204,7 @@ fn write_tree(db: &Db, data_dir: &Path, tree_id: Uuid, tmp: &Path) -> Result<Tre
     }
     tables.insert("event_participants".into(), parts);
 
-    // pliki: wszystko w folderach osób drzewa + zarejestrowane pliki
+    // files: everything in the tree's person folders + registered files
     let mut paths: Vec<String> = Vec::new();
     for tp in &tps {
         let fp = tp.fields["folder_path"].clone().unwrap_or_default();
@@ -272,7 +272,7 @@ fn write_tree(db: &Db, data_dir: &Path, tree_id: Uuid, tmp: &Path) -> Result<Tre
     Ok(report)
 }
 
-/// Czyta nazwę drzewa z kopii (do podpowiedzi w oknie), sprawdzając format.
+/// Reads the tree name from the backup (as a hint for the window), checking the format.
 pub fn read_tree_name(zip_path: &Path) -> Result<String> {
     Ok(read_data(zip_path)?.tree_name)
 }
@@ -301,7 +301,7 @@ fn unique_dir_name(data_dir: &Path, wanted: &str) -> String {
     name
 }
 
-/// Odtwarza kopię jako NOWE drzewo (nowe identyfikatory, nowy katalog, unikalna nazwa). Nic istniejącego nie jest ruszane.
+/// Restores the backup as a NEW tree (new identifiers, new directory, unique name). Nothing existing is touched.
 pub fn import_tree(db: &Db, data_dir: &Path, zip_path: &Path, name_override: Option<&str>) -> Result<TreeImportReport> {
     let data = read_data(zip_path)?;
     let mut name = name_override.map(str::trim).filter(|s| !s.is_empty()).unwrap_or(&data.tree_name).to_string();
@@ -319,7 +319,7 @@ pub fn import_tree(db: &Db, data_dir: &Path, zip_path: &Path, name_override: Opt
     let new_root =
         unique_dir_name(data_dir, &if old_root.is_empty() { genea_core::model::Tree::default_folder(&name) } else { old_root.clone() });
 
-    // przemapowanie wszystkich identyfikatorów
+    // remapping of all identifiers
     let mut map: HashMap<String, String> = HashMap::new();
     for recs in data.tables.values() {
         for r in recs {
@@ -334,10 +334,10 @@ pub fn import_tree(db: &Db, data_dir: &Path, zip_path: &Path, name_override: Opt
         }
     };
 
-    // 1. pliki
+    // 1. files
     let root_dir = data_dir.join(&new_root);
     let mut zip = zip::ZipArchive::new(File::open(zip_path)?)?;
-    // pliki zapisane POZA nowym katalogiem drzewa (osoba z kilku drzew ma pliki w folderze innego) — sprzątane przy błędzie osobno
+    // files written OUTSIDE the new tree directory (a person in several trees has files in another tree's folder) — cleaned up separately on error
     let mut outside: Vec<PathBuf> = Vec::new();
     let mut hashes: HashMap<String, String> = HashMap::new();
     for r in data.tables.get("media_files").map(|v| v.as_slice()).unwrap_or(&[]) {
@@ -380,7 +380,7 @@ pub fn import_tree(db: &Db, data_dir: &Path, zip_path: &Path, name_override: Opt
         }
     };
 
-    // 2. baza, w jednej transakcji
+    // 2. the database, in a single transaction
     let new_tree_id = map[&data.tables["trees"][0].id].clone();
     let written = db.with_transaction(|db| {
         let mut persons = 0;
@@ -421,7 +421,7 @@ pub fn import_tree(db: &Db, data_dir: &Path, zip_path: &Path, name_override: Opt
     });
     match written {
         Ok(persons) => {
-            // puste podfoldery osób (jak przy zakładaniu osoby)
+            // empty person subfolders (as when creating a person)
             for tp in data.tables.get("tree_persons").map(|v| v.as_slice()).unwrap_or(&[]) {
                 if let Some(Some(p)) = tp.fields.get("folder_path") {
                     if !p.is_empty() {
