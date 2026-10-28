@@ -252,3 +252,38 @@ fn baza_i_pliki_w_osobnych_folderach() {
     h.ok("set_location", json!({ "path": "", "copyData": false }));
     assert!(!h.dir.path().join("app").join("location.json").exists());
 }
+
+#[test]
+fn drzewo_w_wybranym_folderze() {
+    let h = Harness::new();
+    // an existing folder (e.g. copied from version 1) with a surname folder inside is offered and can be reused
+    std::fs::create_dir_all(h.data_dir().join("Stare_Drzewo").join("Nowak")).unwrap();
+    std::fs::create_dir_all(h.data_dir().join("kopie")).unwrap();
+    let folders = h.ok("data_folders", json!({}));
+    let names: Vec<&str> = folders.as_array().unwrap().iter().map(|f| f["name"].as_str().unwrap()).collect();
+    assert!(names.contains(&"Stare_Drzewo") && !names.contains(&"kopie"), "{folders}");
+
+    let tree = h.ok("create_tree", json!({ "name": "Rodzina", "folder": "Stare_Drzewo" }));
+    assert_eq!(tree["folder"], json!("Stare_Drzewo"));
+    // the folder is now taken; a second tree cannot share it, and a path is not a folder name
+    assert!(h.call("create_tree", json!({ "name": "Inne", "folder": "stare_drzewo" })).is_err());
+    assert!(h.call("create_tree", json!({ "name": "Inne", "folder": "a/b" })).is_err());
+    let used = h.ok("data_folders", json!({}));
+    assert_eq!(used.as_array().unwrap().iter().find(|f| f["name"] == "Stare_Drzewo").unwrap()["used_by"], json!("Rodzina"));
+
+    // a person lands under the chosen folder
+    let saved = h.ok("save_person", json!({ "treeId": tree["id"], "person": person_json("Jan", "Nowak"), "isNew": true }));
+    assert!(saved["person"]["id"].is_string());
+    assert!(h.data_dir().join("Stare_Drzewo").join("Nowak").join("Nowak_Jan").join("zdjecia").is_dir());
+
+    // a GEDCOM import into a new tree can name the folder as well
+    let ged = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("genea-import").join("tests").join("fixtures").join("mini.ged");
+    let path = ged.to_string_lossy().to_string();
+    let out = h.ok(
+        "import_commit",
+        json!({ "path": path, "kind": "gedcom", "treeId": null, "newTreeName": "Z GEDCOM", "newTreeFolder": "Import_GED", "selected": [0, 1, 2] }),
+    );
+    let trees = h.ok("list_trees", json!({}));
+    let imported = trees.as_array().unwrap().iter().find(|t| t["id"] == out["tree_id"]).unwrap();
+    assert_eq!(imported["folder"], json!("Import_GED"));
+}

@@ -13,8 +13,9 @@ $("btnTemplate").onclick = async () => {
 };
 
 // Step 1: the source, file, target tree.
-function importSetup() {
+async function importSetup() {
   const chosen = { path: "" };
+  const folderHtml = await folderFieldHtml("newTreeFolder");
   return openDialog({
     title: "Import osób", bodyHtml: `<div class="field radios"><label style="margin-bottom:6px">Rodzaj pliku</label>
         <label><input type="radio" name="kind" value="gedcom" checked> GEDCOM (.ged)</label>
@@ -23,11 +24,15 @@ function importSetup() {
       <div class="field" style="margin-top:12px"><label>Drzewo docelowe</label>
         <select id="treeSel">${state.trees.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join("")}<option value="">— nowe drzewo —</option></select>
         <input id="newTree" placeholder="Nazwa nowego drzewa" style="margin-top:8px;display:none"></div>
+      <div id="newTreeFolderBox" style="display:none">${folderHtml}</div>
       <div class="hint" style="margin-top:10px">Przed zapisem zobaczysz podgląd i wybierzesz, które osoby zaimportować.</div>`,
     onOpen: (ov) => {
       const treeSel = ov.querySelector("#treeSel"), nt = ov.querySelector("#newTree");
       if (state.treeId) treeSel.value = state.treeId;
-      const sync = () => { nt.style.display = treeSel.value === "" ? "block" : "none"; };
+      const sync = () => {
+        nt.style.display = treeSel.value === "" ? "block" : "none";
+        ov.querySelector("#newTreeFolderBox").style.display = treeSel.value === "" ? "block" : "none";
+      };
       treeSel.onchange = sync; sync();
       ov.querySelector("#pickFile").onclick = async () => {
         const kind = ov.querySelector("[name=kind]:checked").value;
@@ -41,7 +46,8 @@ function importSetup() {
         if (!chosen.path) { toast("Najpierw wybierz plik.", true); return undefined; }
         const treeId = ov.querySelector("#treeSel").value || null, name = ov.querySelector("#newTree").value.trim();
         if (!treeId && !name) { toast("Podaj nazwę nowego drzewa.", true); return undefined; }
-        return { kind: ov.querySelector("[name=kind]:checked").value, path: chosen.path, treeId, newTreeName: treeId ? null : name };
+        const newTreeFolder = treeId ? null : ov.querySelector("#newTreeFolder").value.trim() || null;
+        return { kind: ov.querySelector("[name=kind]:checked").value, path: chosen.path, treeId, newTreeName: treeId ? null : name, newTreeFolder };
       } }],
   });
 }
@@ -50,7 +56,7 @@ function importSetup() {
 async function importPeople() {
   const setup = await importSetup();
   if (!setup || setup === "no") return;
-  const { kind, path, treeId, newTreeName } = setup;
+  const { kind, path, treeId, newTreeName, newTreeFolder } = setup;
   const prev = await call("import_preview", { path, kind, treeId });
   if (!prev.rows.length) { toast("W pliku nie znaleziono żadnych osób." + (prev.warnings[0] ? " " + prev.warnings[0] : ""), true); return; }
   const dupLabel = kind === "gedcom" ? "już w drzewie" : "możliwy duplikat";
@@ -75,7 +81,7 @@ async function importPeople() {
       collect: (ov) => { const sel = picked(ov); if (!sel.length) { toast("Zaznacz co najmniej jedną osobę.", true); return undefined; } return sel; } }],
   });
   if (!res || res === "no") return;
-  const out = await call("import_commit", { path, kind, treeId, newTreeName, selected: res });
+  const out = await call("import_commit", { path, kind, treeId, newTreeName, newTreeFolder, selected: res });
   const lines = [`Dodano osób: <b>${out.added}</b>`];
   if (out.skipped_existing) lines.push(`Pominięto (już w drzewie): ${out.skipped_existing}`);
   if (kind === "gedcom") lines.push(`Małżeństw: ${out.spouse_links}, powiązań rodzic–dziecko: ${out.child_links}`);

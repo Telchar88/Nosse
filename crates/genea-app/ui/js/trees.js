@@ -26,10 +26,31 @@ $("trees").addEventListener("click", async (e) => {
   renderTrees();
   await loadPersons();
 });
+// A "Folder on disk" field: free text with suggestions of existing folders that no tree uses yet
+// (e.g. a tree copied from an earlier version). Empty = a folder named after the tree.
+async function folderFieldHtml(id) {
+  let free = [];
+  try { free = (await call("data_folders")).filter((f) => !f.used_by); } catch { /* suggestions are optional */ }
+  const options = free.map((f) => `<option value="${esc(f.name)}">${f.surnames ? esc(`${f.surnames} folderów nazwisk`) : ""}</option>`).join("");
+  return `<div class="field" style="margin-top:12px"><label>Folder na dysku (opcjonalnie)</label>
+      <input id="${id}" list="${id}List" placeholder="domyślnie: nazwa drzewa" autocomplete="off"><datalist id="${id}List">${options}</datalist>
+      <div class="hint">Wpisz nazwę istniejącego folderu, żeby użyć zawartych w nim folderów osób (np. skopiowanych z wcześniejszej wersji). Folder leży w katalogu plików; sama nazwa, bez ścieżki.</div></div>`;
+}
 $("btnNewTree").onclick = async () => {
-  const name = await askText("Nowe drzewo", "Nazwa drzewa", "np. Drzewo Kowalskich");
-  if (!name) return;
-  const t = await call("create_tree", { name });
+  const folderHtml = await folderFieldHtml("newTreeFolder");
+  const res = await openDialog({
+    title: "Nowe drzewo",
+    bodyHtml: `<div class="field"><label>Nazwa drzewa</label><input id="newTreeName" placeholder="np. Drzewo Kowalskich"></div>${folderHtml}`,
+    buttons: [{ id: "no", label: "Anuluj" }, { id: "ok", label: "Utwórz", cls: "primary",
+      collect: (ov) => {
+        const name = ov.querySelector("#newTreeName").value.trim();
+        if (!name) { toast("Podaj nazwę drzewa.", true); return undefined; }
+        return { name, folder: ov.querySelector("#newTreeFolder").value.trim() || null };
+      } }],
+    onOpen: (ov) => ov.querySelector("#newTreeName").addEventListener("keydown", (e) => { if (e.key === "Enter") ov.querySelector('[data-id="ok"]').click(); }),
+  });
+  if (!res || res === "no") return;
+  const t = await call("create_tree", { name: res.name, folder: res.folder });
   toast(`Utworzono drzewo „${t.name}”.`);
   await loadTrees(t.id);
 };
