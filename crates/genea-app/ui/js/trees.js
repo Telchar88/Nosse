@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Genea - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
-// Drzewa, paczki .genpak, porównywanie i scalanie, wymiana przez wspólny folder.
+// Genea - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
+// Trees, .genpak packages, comparing and merging, exchange through a shared folder.
 
-// ---------- drzewa ----------
+// ---------- trees ----------
 async function loadTrees(selectId) {
   state.trees = await call("list_trees");
   const keep = selectId ?? state.treeId ?? state.defaultTreeId;
@@ -13,7 +13,7 @@ async function loadTrees(selectId) {
   await loadPersons();
 }
 function renderTrees() {
-  // Drzewo domyślne (★) zawsze na samej górze listy; reszta alfabetycznie (polskie litery).
+  // The default tree (★) always at the very top of the list; the rest alphabetically (Polish letters).
   state.trees.sort((a, b) => (b.id === state.defaultTreeId) - (a.id === state.defaultTreeId) || a.name.localeCompare(b.name, "pl"));
   $("trees").innerHTML = state.trees.map((t) => `<li data-id="${t.id}" class="${t.id === state.treeId ? "sel" : ""}">${esc(t.name)}${t.id === state.defaultTreeId ? " ★" : ""}</li>`).join("");
   $("btnDelTree").disabled = !state.treeId;
@@ -72,7 +72,7 @@ $("btnImport").onclick = async () => {
   await loadTrees();
 };
 
-// ---------- porównywanie i scalanie z paczką ----------
+// ---------- comparing and merging with a package ----------
 const TABLE_NAMES = { trees: "Drzewa", persons: "Osoby", tree_persons: "Osoby w drzewach", relationships: "Powiązania rodzinne", residences: "Miejsca zamieszkania", events: "Zdarzenia", media_files: "Pliki" };
 const FIELD_NAMES = { first_name: "Imię", last_name: "Nazwisko", maiden_name: "Nazwisko panieńskie", gender: "Płeć", birth_date: "Data urodzenia", birth_year: "Rok urodzenia",
   birth_place: "Miejsce urodzenia", birth_country: "Kraj urodzenia", birth_voivodeship: "Województwo urodzenia", death_date: "Data śmierci", death_place: "Miejsce śmierci",
@@ -159,7 +159,7 @@ async function syncWithPack(given) {
 }
 $("btnSync").onclick = () => syncWithPack();
 
-// ---------- wymiana przez wspólny folder ----------
+// ---------- exchange through a shared folder ----------
 async function exchangeDialog() {
   let packs = [], dir = await call("get_exchange_dir"), closeFn = null;
   const label = { linux: "Linux", windows: "Windows", macos: "macOS" };

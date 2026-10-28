@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Genea Foto - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
-// Pełny ekran wyniku, „Zapisz jako…”, skanowanie, opcje zapisu, menu, skórki, język, pomoc.
+// Genea Foto - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
+// Full-screen result, "Save as…", scanning, save options, menu, skins, language, help.
 
-// ---------- pełny ekran wyniku i „Zapisz jako…” ----------
+// ---------- full-screen result and "Save as…" ----------
 function fullScreenResult() {
   const bmp = after.bmp;
   if (!bmp) { toast(t("save.noFile"), true); return; }
@@ -29,7 +29,7 @@ async function saveAsDialog() {
 }
 
 // ---------- skanowanie (WIA) ----------
-// Zeskanowany plik trafia PROSTO do katalogu źródłowego, lista plików odświeża się od razu, a po zamknięciu okna ostatni skan jest otwierany.
+// A scanned file goes STRAIGHT to the source directory, the file list refreshes at once, and after the window closes the last scan is opened.
 const SCAN_AREAS = [["scan.areaFull", 0, 0], ["9 × 13 cm", 9, 13], ["10 × 15 cm", 10, 15], ["13 × 18 cm", 13, 18], ["15 × 21 cm", 15, 21], ["A5 (14,8 × 21 cm)", 14.8, 21], ["A4 (21 × 29,7 cm)", 21, 29.7]];
 const SCAN_DPIS = [100, 150, 200, 300, 400, 600, 1200];
 async function scanDialog() {
@@ -112,7 +112,7 @@ function savePrefs() {
   saveTimer = setTimeout(() => invoke("set_settings", { value: { ...app.prefs, srcDir: app.srcDir, destDir: app.destDir, last: app.S, lang: I18N.lang } }).catch(() => {}), 400);
 }
 
-// ---------- menu, skórki, język, pomoc ----------
+// ---------- menu, skins, language, help ----------
 const SKINS = ["light", "sepia", "dark", "green"];
 function setSkin(s) { app.prefs.skin = s; document.documentElement.dataset.theme = s; savePrefs(); before.draw(); after.draw(); }
 function setLanguage(l) { setLang(l); buildSliders(); syncControls(); buildBrushPanel(); drawPresets($("presetSel").value); renderFiles(); document.title = t("app.title"); savePrefs(); }

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Genea - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
-// Rodzina i dalsze zakładki formularza osoby.
+// Genea - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
+// Family and the further tabs of the person form.
 
-// ---------- formularz osoby ----------
+// ---------- the person form ----------
 // ---------- rodzina ----------
 const RELATIONS = {
   father: { label: "Ojciec", gender: "Male" }, mother: { label: "Matka", gender: "Female" },
@@ -19,7 +19,7 @@ function roleLabel(m) {
 }
 const lifeYears = (p) => { const b = p.birth_year ?? yearOf(p.birth_date), d = yearOf(p.death_date); return b || d ? `${b || "?"}–${d}` : ""; };
 
-// Okno wyboru: kim jest krewny, nowa czy istniejąca osoba, drugi rodzic dziecka.
+// A picker window: who the relative is, a new or existing person, the child's other parent.
 function relativeDialog(person, fam, preset) {
   const spouses = fam.filter((m) => m.role === "spouse");
   const body = `${preset ? "" : `<div class="field"><label>Kim jest dodawana osoba dla: ${esc(person.last_name)} ${esc(person.first_name)}</label>
@@ -46,7 +46,7 @@ function relativeDialog(person, fam, preset) {
   });
 }
 
-// Wybór istniejącej osoby z bieżącego drzewa (z wyszukiwarką).
+// Picking an existing person from the current tree (with a search box).
 async function pickPerson(excludeIds) {
   const pool = state.persons.filter((p) => !excludeIds.has(p.id));
   if (!pool.length) { toast("W tym drzewie nie ma innych osób do wyboru.", true); return null; }
@@ -72,13 +72,13 @@ async function pickPerson(excludeIds) {
 
 const prefillFor = (person, relation) => {
   const pre = { gender: RELATIONS[relation].gender };
-  // nazwisko ojca przechodzi na dzieci; żona zwykle nosi nazwisko męża
+  // the father's surname passes to the children; a wife usually bears her husband's surname
   if ((relation === "father") || ((relation === "son" || relation === "daughter") && person.gender === "Male")
       || (relation === "husband" && person.gender === "Female")) pre.last_name = person.last_name;
   return pre;
 };
 
-// Dodaje krewnego (z menu kontekstowego lub zakładki Rodzina). Zwraca true, gdy coś dodano.
+// Adds a relative (from the context menu or the Family tab). Returns true when something was added.
 async function addRelativeFlow(person, preset) {
   const fam = await call("get_family", { personId: person.id });
   const choice = await relativeDialog(person, fam, preset);
@@ -99,7 +99,7 @@ async function addRelativeFlow(person, preset) {
   return done;
 }
 
-// Kolejność jak w wersji C#: rodzice, małżonkowie wg daty ślubu, dzieci wg daty urodzenia (starsze wyżej, bez daty na końcu; stabilnie).
+// Order: parents, spouses by wedding date, children by birth date (older first, no date at the end; stable).
 const birthKey = (p) => { const k = DateEntry.sortKey(p.birth_date); return k !== Number.MAX_SAFE_INTEGER ? k : (p.birth_year ? p.birth_year * 10000 : k); };
 function sortFamily(list) {
   const rank = { parent: 0, spouse: 1, child: 2 };
@@ -152,7 +152,7 @@ function familyPane(ov, person, navigate) {
   return load();
 }
 
-// ---------- formularz osoby ----------
+// ---------- the person form ----------
 async function personForm(person, opts = {}) {
   const isNew = !person;
   const base = person ?? { id: crypto.randomUUID(), first_name: "", last_name: "", maiden_name: "", gender: "Unknown", birth_date: "", birth_year: null,
@@ -219,7 +219,7 @@ async function personForm(person, opts = {}) {
         const name = tab.dataset.tab;
         ov.querySelectorAll("[data-tab]").forEach((t) => t.classList.toggle("on", t === tab));
         ov.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.dataset.pane === name));
-        if (name === "family") familyPane(ov, base, navigate);          // odświeżana przy każdym wejściu
+        if (name === "family") familyPane(ov, base, navigate);          // refreshed on every entry
         else if (name === "timeline") timelinePane(ov, base);
         else if (name === "facts") factsPane(ov, base, (v) => applyBadges(ov, v));
         else if (name === "research") researchPane(ov, base);
@@ -230,7 +230,7 @@ async function personForm(person, opts = {}) {
           (name === "places" ? residencesPane : mediaPane)(ov, base.id);
         }
       }));
-      // Otwarcie od razu na wybranej zakładce (menu „Badania…”): dopiero PO podpięciu obsługi zakładek.
+      // Opening straight on a chosen tab (the "Research…" menu): only AFTER the tab handling is attached.
       if (opts.tab && !isNew) ov.querySelector(`[data-tab="${opts.tab}"]`)?.click();
     },
     buttons: [{ id: "no", label: "Zamknij" }, { id: "ok", label: "Zapisz", cls: "primary", collect, action: persist }],

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Szukanie osoby (i jej grobu) w serwisach internetowych z Opcje → Serwisy internetowe. Zależy od base.js (i kolejnych plików podstawowych) i i18n.js.
-// Dane bierzemy z FORMULARZA (także niezapisane): nazwisko panieńskie ma pierwszeństwo przy szukaniu osoby, bo akty urodzenia
-// są indeksowane pod nim; przy szukaniu grobu liczy się nazwisko bieżące i miejsce zgonu (a gdy go brak — urodzenia).
+// Searching for a person (and their grave) in online services from Options → Online services. Depends on base.js (and the following basic files) and i18n.js.
+// The data comes from the FORM (also unsaved): the maiden name takes precedence when searching for a person, because birth records
+// are indexed under it; when searching for a grave the current surname and the place of death count (and when missing — of birth).
 
 async function searchDialog(ov, category) {
   const v = (k) => (ov.querySelector(`[data-k="${k}"]`)?.value ?? "").trim();

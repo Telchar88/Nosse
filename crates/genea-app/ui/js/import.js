@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Genea - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
-// Import osób z GEDCOM i Excela (podgląd i zapis).
+// Genea - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
+// Importing people from GEDCOM and Excel (preview and save).
 
-// ---------- import osób (GEDCOM / Excel) ----------
+// ---------- importing people (GEDCOM / Excel) ----------
 $("btnTemplate").onclick = async () => {
   const path = await window.__TAURI__.dialog.save({ title: "Zapisz szablon", defaultPath: "Szablon_import_osob.xlsx", filters: [{ name: "Excel", extensions: ["xlsx"] }] });
   if (!path) return;
@@ -12,7 +12,7 @@ $("btnTemplate").onclick = async () => {
   toast("Zapisano szablon Excela.");
 };
 
-// Krok 1: źródło, plik, drzewo docelowe.
+// Step 1: the source, file, target tree.
 function importSetup() {
   const chosen = { path: "" };
   return openDialog({
@@ -46,7 +46,7 @@ function importSetup() {
   });
 }
 
-// Krok 2: podgląd z wyborem osób i zapis po potwierdzeniu.
+// Step 2: a preview with a choice of people and saving after confirmation.
 async function importPeople() {
   const setup = await importSetup();
   if (!setup || setup === "no") return;

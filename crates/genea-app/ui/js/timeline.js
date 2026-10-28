@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Kalendarium osoby: jedna chronologiczna lista życia złożona z danych rozrzuconych po zakładkach
-// (urodzenie, zgon, cmentarz z „Danych podstawowych”, fakty z życia, miejsca zamieszkania, małżeństwa, narodziny dzieci).
-// TYLKO DO CZYTANIA (nie może zepsuć danych). Dane podstawowe czytane z formularza (także niezapisane), reszta z bazy.
+// A person's timeline: one chronological list of life made of data scattered across tabs
+// (birth, death, cemetery from "Basic data", life facts, residences, marriages, children's births).
+// READ-ONLY (it cannot spoil data). Basic data is read from the form (also unsaved), the rest from the database.
 
 async function timelinePane(ov, person) {
   const pane = ov.querySelector('[data-pane="timeline"]');
@@ -42,8 +42,8 @@ async function timelinePane(ov, person) {
     add(c.birth_date || (c.birth_year ? String(c.birth_year) : ""), t("tl.childBorn", { name: `${c.first_name} ${c.last_name}`.trim() }), c.birth_place, "");
   }
 
-  rows.sort((a, b) => DateEntry.sortKey(a.date) - DateEntry.sortKey(b.date)); // stabilne: bez daty na końcu
-  // Wiersze mają STAŁĄ wysokość (długi tekst przycięty), a pełna treść zaznaczonego wiersza jest w polu poniżej.
+  rows.sort((a, b) => DateEntry.sortKey(a.date) - DateEntry.sortKey(b.date)); // stable: no date at the end
+  // Rows have a FIXED height (long text is clipped), and the full text of the selected row is in the field below.
   pane.innerHTML = `<div class="minitable fixedrows" style="max-height:250px"><table><colgroup><col style="width:20%"><col style="width:32%"><col style="width:48%"></colgroup>
     <thead><tr><th>${esc(t("fact.date"))}</th><th>${esc(t("tl.event"))}</th><th>${esc(t("fact.place"))}</th></tr></thead><tbody>
     ${rows.map((r, i) => `<tr data-i="${i}" data-id="${i}" class="${r.cls || ""}"><td title="${esc(r.date)}">${esc(r.date)}</td><td title="${esc(r.what)}">${esc(r.what)}${r.detail ? " ¶" : ""}</td><td title="${esc(r.place)}">${esc(r.place)}</td></tr>`).join("")

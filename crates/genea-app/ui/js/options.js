@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Okna z menu Opcje: kopie zapasowe bazy, serwisy internetowe, baza danych i położenie plików.
-// Zależy od base.js (i kolejnych plików podstawowych) (openDialog, askConfirm, call, toast, invoke, $, esc) i i18n.js (t).
+// Windows from the Options menu: database backups, online services, the database and file location.
+// Depends on base.js (and the following basic files) (openDialog, askConfirm, call, toast, invoke, $, esc) and i18n.js (t).
 
 const fmtMb = (bytes) => (bytes / 1048576).toFixed(bytes < 1048576 ? 2 : 1) + " MB";
 const pickFolder = (title) => window.__TAURI__.dialog.open({ title, directory: true, multiple: false });
 
-// ---------- kopie zapasowe bazy ----------
+// ---------- database backups ----------
 async function backupDialog() {
   const info = await call("get_backup_info");
   const s = info.settings;
@@ -40,7 +40,7 @@ async function backupDialog() {
       ov.querySelector("#bkNow").onclick = async () => {
         const msg = ov.querySelector("#bkMsg"); msg.textContent = "…";
         try {
-          // Najpierw zapisz bieżące ustawienia, żeby kopia poszła do wskazanego folderu.
+          // First save the current settings, so the backup goes to the given folder.
           await invoke("save_backup_settings", { settings: {
             enabled: ov.querySelector("#bkEnabled").checked, folder: ov.querySelector("#bkFolder").value.trim(),
             keep_count: +ov.querySelector("#bkCount").value || 1, keep_days: +ov.querySelector("#bkDays").value || 0, keep_months: +ov.querySelector("#bkMonths").value || 0 } });
@@ -102,10 +102,10 @@ async function servicesDialog() {
   });
 }
 
-// ---------- baza danych i położenie plików ----------
+// ---------- the database and file location ----------
 async function databaseDialog() {
   const loc = await call("get_location");
-  let pending = ""; // wybrany nowy folder
+  let pending = ""; // the new folder chosen
   await openDialog({
     title: t("m.database").replace("…", ""), wide: true,
     bodyHtml: `<div class="grid">

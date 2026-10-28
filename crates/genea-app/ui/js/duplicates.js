@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Okno „Możliwe duplikaty osób”: wyniki Db::possible_duplicates bieżącego drzewa (tylko do odczytu).
-// Scalanie (nieodwracalne) jest osobnym krokiem; tu pokazujemy kandydatów i pozwalamy otworzyć każdą osobę.
+// The "Possible duplicate people" window: the results of Db::possible_duplicates for the current tree (read-only).
+// Merging (irreversible) is a separate step; here we show candidates and let you open each person.
 
 async function duplicatesDialog() {
   if (!state.treeId) { toast(t("def.none"), true); return; }
@@ -38,9 +38,9 @@ async function duplicatesDialog() {
   });
 }
 
-// ---------- scalanie grupy duplikatów ----------
-// Wybierasz rekord do ZACHOWANIA (domyślnie ten z największą liczbą powiązań); pozostałe są scalane w niego. Dla każdego
-// scalanego pokazujemy DOKŁADNY podgląd (operacja wykonywana na próbę i wycofywana). Przed scaleniem powstaje kopia bazy.
+// ---------- merging a group of duplicates ----------
+// You pick the record to KEEP (by default the one with the most links); the others are merged into it. For each
+// merged one we show an EXACT preview (the operation is run as a trial and rolled back). A database backup is made before merging.
 async function mergeDialog(group) {
   const people = group.people;
   const label = (key, prefix) => tv(prefix + key) ?? key;
@@ -79,7 +79,7 @@ async function mergeDialog(group) {
       show();
       ov.__keep = () => people[keepIdx()];
     },
-    // „Anuluj” jest akcją wyróżnioną (domyślną), a scalenie — czerwoną i osobną: domyślne „Nie”.
+    // "Cancel" is the highlighted (default) action, and the merge is red and separate: the default is "No".
     buttons: [{ id: "no", label: t("cancel"), cls: "primary" },
       { id: "ok", label: t("mg.confirm"), cls: "danger", collect: (ov) => ov.__keep().id,
         action: async (keepId) => {

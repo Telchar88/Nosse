@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Genea Foto - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
-// Suwaki, presety, zakładki narzędzi, panel pędzla.
+// Genea Foto - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
+// Sliders, presets, tool tabs, the brush panel.
 
 // ---------- suwaki, presety ----------
 function buildSliders() {
@@ -47,7 +47,7 @@ $("btnPresetDel").onclick = async () => {
   await invoke("save_user_presets", { presets: app.presets }); drawPresets("");
 };
 
-// ---------- zakładki narzędzi i panel pędzla ----------
+// ---------- tool tabs and the brush panel ----------
 function showTool(tool) {
   app.tool = tool;
   document.querySelectorAll("#toolTabs button").forEach((b) => b.classList.toggle("on", b.dataset.tool === tool));

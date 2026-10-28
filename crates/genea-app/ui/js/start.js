@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Genea - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
-// Uruchomienie aplikacji (po wczytaniu tego pliku działa reszta skryptów z index.html).
+// Genea - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
+// Application startup (once this file is loaded, the rest of the scripts from index.html work).
 
 // ---------- start ----------
 (async function init() {

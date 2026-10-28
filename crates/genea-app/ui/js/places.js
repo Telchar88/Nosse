@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Okno „Indeks miejscowości” (cała baza, tylko do odczytu): liczby RÓŻNYCH osób per miejscowość z urodzeń, zgonów, ślubów,
-// zdarzeń i zamieszkania. Grupowanie wariantów zapisu (domyślnie włączone) łączy np. „Barwald Gorny” i „Barwałd Górny, Domus 83”.
+// The "Place index" window (the whole database, read-only): counts of DISTINCT people per locality from births, deaths, weddings,
+// events and residences. Grouping spelling variants (on by default) joins e.g. "Barwald Gorny" and "Barwałd Górny, Domus 83".
 
 async function placesDialog() {
   await openDialog({

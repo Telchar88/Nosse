@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Genea - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
-// Lista osób i formularz osoby (dane podstawowe).
+// Genea - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
+// The people list and the person form (basic data).
 
-// ---------- osoby ----------
+// ---------- people ----------
 async function loadPersons() {
   state.persons = state.treeId ? await call("list_persons", { treeId: state.treeId }) : [];
-  // Imiona rodziców liczone raz na wczytanie drzewa (filtr listy nie odpytuje bazy).
+  // Parents' first names computed once per tree load (the list filter does not query the database).
   state.parents = {};
   if (state.treeId) { try { for (const p of await invoke("parent_names", { treeId: state.treeId })) state.parents[p.person_id] = p; } catch { /* kolumny zostaną puste */ } }
   if (!state.persons.some((p) => p.id === state.selectedId)) state.selectedId = null;
@@ -16,7 +16,7 @@ async function loadPersons() {
   $("treeTitle").textContent = state.trees.find((x) => x.id === state.treeId)?.name ?? t("tree.choose");
   renderPersons();
   if (typeof updateTiles === "function") updateTiles();
-  // Raz na uruchomienie dla danego drzewa: czy w folderach osób są pliki bez rekordu w bazie (np. dopisane przez Genea Foto)?
+  // Once per launch for a given tree: are there files in people's folders without a database record (e.g. added by Genea Foto)?
   if (state.treeId && typeof registerFilesDialog === "function") setTimeout(() => { if (!dialogStack.length) registerFilesDialog(true); }, 600);
 }
 function filtered() {
@@ -84,9 +84,9 @@ $("btnDel").onclick = async () => {
   await loadPersons();
 };
 
-// ---------- formularz osoby ----------
-// Pola zakładki "Dane podstawowe". Rodzaje: gender, date (DateEntry), year, addr (ulica|nr domu|nr mieszkania w jednym wierszu),
-// country / voiv (pole tekstowe z podpowiedziami: dowolny wpis zostaje, nic nie jest wymuszane), full, notes. Etykiety = klucze i18n.
+// ---------- the person form ----------
+// Fields of the "Basic data" tab. Kinds: gender, date (DateEntry), year, addr (street|house no.|flat no. in one row),
+// country / voiv (a text field with suggestions: any entry stays, nothing is enforced), full, notes. Labels = i18n keys.
 const FIELDS = [
   ["last_name", "f.last"], ["first_name", "f.first"], ["maiden_name", "f.maiden"], ["gender", "f.gender", "gender"],
   ["#", "sec.birth"],
@@ -157,7 +157,7 @@ function residencesPane(ov, personId) {
 async function residenceDialog(personId, existing) {
   const base = existing ?? { id: crypto.randomUUID(), person_id: personId, street: "", house_number: "", flat_number: "", city: "", region: "", country: "",
     latitude: null, longitude: null, date_from: "", date_to: "", reason: "Unknown", reason_details: "", notes: "", source_id: null };
-  // Pole źródła (z facts.js); nazwę źródła pobieramy tylko, gdy miejsce je ma.
+  // The source field (from facts.js); we fetch the source name only when the place has one.
   let srcName = "";
   if (base.source_id) { try { srcName = ((await invoke("list_sources")).find((x) => x.id === base.source_id) || {}).name || ""; } catch { /* sama nazwa się nie pokaże */ } }
   const src = sourceField(base.source_id, srcName, personId);

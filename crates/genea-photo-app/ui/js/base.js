@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Genea Foto - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
-// Wspólne: komunikaty i okna dialogowe, stan aplikacji.
+// Genea Foto - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
+// Shared: messages and dialogs, application state.
 
-// Genea Foto — interfejs. Przetwarzanie obrazu robi Rust (genea-photo-core); tu: lista plików, dwa podglądy
-// (przed/po) z powiększaniem i przesuwaniem, suwaki, pędzel, zapis i obróbka wsadowa.
+// Genea Foto — UI. Rust (genea-photo-core) does the image processing; here: the file list, two previews
+// (before/after) with zoom and pan, sliders, the brush, saving and batch processing.
 
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 const $ = (id) => document.getElementById(id);
@@ -59,7 +59,7 @@ const askText = (title, label, value = "") => openDialog({
   onOpen: (ov) => ov.querySelector("#dlgText").addEventListener("keydown", (e) => { if (e.key === "Enter") ov.querySelector('[data-id="ok"]').click(); }),
 }).then((v) => (v === null || v === "no" ? null : v));
 
-// menu podręczne
+// context menu
 let menuEl = null;
 function closeMenu() { menuEl?.remove(); menuEl = null; }
 function popup(x, y, items) {

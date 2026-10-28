@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Genea Foto - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
-// Podgląd: płótno z powiększaniem, przesuwaniem i pędzlem; przeliczanie podglądu.
+// Genea Foto - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
+// Preview: a canvas with zoom, pan and the brush; recomputing the preview.
 
-// ---------- podgląd (płótno z powiększaniem, przesuwaniem i pędzlem) ----------
+// ---------- preview (a canvas with zoom, pan and the brush) ----------
 const MAX_ZOOM = 5;
 class Viewer {
   constructor(box, name) {
@@ -37,7 +37,7 @@ class Viewer {
     this.view = { z, x: px - ix * z, y: py - iy * z };
     this.fitMode = false; this.draw(); this.notify();
   }
-  // widok w jednostkach niezależnych od rozdzielczości (środek jako ułamek obrazu, zoom względem szerokości)
+  // a view in resolution-independent units (the center as a fraction of the image, zoom relative to the width)
   getSync() {
     const [w, h] = this.size();
     return { cx: ((w / 2 - this.view.x) / this.view.z) / this.img.width, cy: ((h / 2 - this.view.y) / this.view.z) / this.img.height, zrel: this.view.z * this.img.width, fit: this.fitMode };
@@ -67,7 +67,7 @@ class Viewer {
     c.drawImage(img, this.view.x, this.view.y, img.width * this.view.z, img.height * this.view.z);
     if (app.tool === "tree" && app.faces.length && this.showsFaces()) this.drawFaces(c, img);
     if (app.overlay.width && app.tool === "brush") {
-      const sc = img.width / app.overlay.width; // nakładka ma rozmiar podglądu
+      const sc = img.width / app.overlay.width; // the overlay has the preview size
       c.drawImage(app.overlay, this.view.x, this.view.y, app.overlay.width * sc * this.view.z, app.overlay.height * sc * this.view.z);
     }
   }
@@ -132,7 +132,7 @@ const before = new Viewer($("vBefore"), "before"), after = new Viewer($("vAfter"
 before.partner = after; after.partner = before;
 function partnerDraw(v) { (v === before ? after : before).draw(); }
 
-// ---------- pędzel: nakładka i zapis pociągnięć ----------
+// ---------- brush: the overlay and saving strokes ----------
 const TINT = { Heal: "230,60,60", Smooth: "60,140,230", Lighten: "235,200,60", Darken: "150,90,220" };
 function paintLive(pts, erase) {
   const c = app.overlay.getContext("2d"); if (!pts.length) return;
@@ -164,7 +164,7 @@ async function refreshOverlay() {
   before.draw(); after.draw();
 }
 
-// ---------- przeliczanie podglądu ----------
+// ---------- recomputing the preview ----------
 let renderSeq = 0, renderTimer = null;
 function isNeutral(s) {
   return !s.auto_levels && !s.white_balance && !s.grayscale && !s.brightness && !s.contrast && !s.clarity && !s.saturation && !s.denoise && !s.despeckle && !s.crease && !s.sharpen;

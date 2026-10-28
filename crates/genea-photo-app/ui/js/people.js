@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Genea Foto - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
-// Panel „Drzewo”: osoby, twarze, pamięć twarzy, hurtowe rozpoznawanie.
+// Genea Foto - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
+// The "Tree" panel: people, faces, face memory, bulk recognition.
 
-// ---------- panel „Drzewo”: osoby, twarze, kopiowanie do folderów osób ----------
-// Miękkie polskie litery jak w Genei: litera bazowa pasuje do bazowej i ogonkowej, ogonkowa tylko do siebie.
+// ---------- the "Tree" panel: people, faces, copying to people's folders ----------
+// Soft Polish letters as in Genea: a base letter matches both base and accented, an accented one only itself.
 const baseChar = (c) => c.toLowerCase().replace("ł", "l").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 function matchesPrefix(text, prefix) {
   if (!prefix) return true;
@@ -114,14 +114,14 @@ $("btnNewPerson").onclick = async () => {
   try {
     const [p, tid] = await invoke("link_create_person", { person: { first_name: r.first_name, last_name: r.last_name, maiden_name: r.maiden_name, gender: r.gender, birth_year: r.birth_year ? +r.birth_year : null, notes: r.notes }, treeId: app.treeId, outside: r.outside === "1" });
     if (tid !== app.treeId && r.outside === "1") { app.trees = (await invoke("link_open")).trees; }
-    app.people.push(p); app.people.sort((a, b) => a.label.localeCompare(b.label, "pl")); // osoba spoza rodziny też trafia na listę — inaczej nie dałoby się jej zaznaczyć na zdjęciu
+    app.people.push(p); app.people.sort((a, b) => a.label.localeCompare(b.label, "pl")); // a person from outside the family also goes on the list — otherwise they could not be tagged in a photo
     app.chosen.set(p.id, p);
     if (app.faceSel >= 0 && !app.faces[app.faceSel].person_id) await assignFace(app.faceSel, p);
     pushTags(); renderPeople(); toast(t("np.added", { name: p.tag }));
   } catch (e) { toast(String(e), true); }
 };
 
-// ---------- „Pamięć twarzy”: co zapamiętano (przypisanie twarzy to jedno kliknięcie, więc pomyłkę trzeba umieć cofnąć) ----------
+// ---------- "Face memory": what has been remembered (assigning a face is one click, so a mistake must be reversible) ----------
 async function memoryDialog() {
   if (!(await ensureLink(false))) { toast(app.link?.message || t("tr.noLink"), true); return; }
   let rows = await invoke("faces_memory_list");
@@ -152,7 +152,7 @@ async function memoryDialog() {
   });
 }
 
-// ---------- hurtowe rozpoznawanie: pierwsze odciski z folderów osób i nieznane twarze w katalogu ----------
+// ---------- bulk recognition: first embeddings from people's folders and unknown faces in a directory ----------
 const cropUrls = new Map(); let cropBusy = 0; const cropQueue = [];
 function cropImg(ref, size = 64) {
   const img = document.createElement("img"); img.className = "crop"; img.width = size; img.height = size; img.alt = "";
@@ -172,7 +172,7 @@ function pumpCrops() {
     }).catch(() => {}).finally(() => { cropBusy--; pumpCrops(); });
   }
 }
-// Okno postępu skanu (zdarzenia bulk-progress), z przyciskiem Anuluj; zwraca wynik `work()` albo null po błędzie.
+// The scan progress window (bulk-progress events), with a Cancel button; returns the result of `work()` or null after an error.
 async function withBulkProgress(titleKey, work) {
   const ev = window.__TAURI__.event; let un = null, ovRef = null;
   openDialog({ title: t(titleKey), noClose: true, bodyHtml: `<div class="progress"><div id="bBar"></div></div><p id="bText" class="hint">…</p>`,

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Fakty z życia: lista zdarzeń i ślubów osoby, okno faktu (uczestnicy, źródło), wybór i edycja źródeł, znaczniki przy datach.
-// Zależy od base.js (i kolejnych plików podstawowych) (openDialog, askConfirm, call, toast, state, pickPerson, markRow, esc, $), dateentry.js i i18n.js.
+// Life facts: the list of a person's events and weddings, the fact window (participants, source), picking and editing sources, markers next to dates.
+// Depends on base.js (and the following basic files) (openDialog, askConfirm, call, toast, state, pickPerson, markRow, esc, $), dateentry.js and i18n.js.
 
 const EVENT_KINDS = ["Baptism", "Birth", "Death", "Burial", "Marriage", "School", "Other"];
 const SOURCE_KINDS = ["Document", "Website", "OralRelation", "Other"];
 const rolesFor = (kind) => (kind === "Baptism" ? ["Godfather", "Godmother", "Other"] : kind === "Marriage" ? ["Witness", "Other"] : null);
-const eventLabel = (k) => { const v = tv("ev." + k); return v ?? k; }; // nieznany rodzaj z danych pokazujemy tak, jak jest
+const eventLabel = (k) => { const v = tv("ev." + k); return v ?? k; }; // an unknown kind from the data is shown as it is
 const roleLabel2 = (r) => tv("role." + r) ?? r;
 
-// ---------- źródła ----------
+// ---------- sources ----------
 async function sourceDialog(src, personId) {
   const s = src ?? { id: crypto.randomUUID(), name: "", kind: "Document", file_path: "", url: "", notes: "", person_id: personId ?? null, repository: "", reference: "", accessed_at: "" };
   const f = (k, key, extra = "") => `<div ${extra}><label>${esc(t(key))}</label><input data-k="${k}"></div>`;
@@ -39,7 +39,7 @@ async function sourceDialog(src, personId) {
   return res && res !== "no" ? res : null;
 }
 
-// Wybór źródła z listy. Zwraca { id, name } albo null. Źródła bieżącej osoby są pogrubione i na górze.
+// Picking a source from a list. Returns { id, name } or null. The current person's sources are bold and at the top.
 async function sourcePicker(personId) {
   let all = [];
   const load = async () => { all = await call("list_sources"); };
@@ -85,7 +85,7 @@ async function sourcePicker(personId) {
   return res === "ok" ? chosen : null;
 }
 
-// Pole „Źródło: … [Wybierz…] [Odłącz]”. Zwraca { el, get() }.
+// The "Source: … [Choose…] [Detach]" field. Returns { el, get() }.
 function sourceField(initialId, initialName, personId) {
   let id = initialId ?? null, name = initialName ?? "";
   const el = document.createElement("div");
@@ -100,7 +100,7 @@ function sourceField(initialId, initialName, personId) {
   return { el, get: () => id };
 }
 
-// ---------- uczestnicy (rodzice chrzestni, świadkowie) ----------
+// ---------- participants (godparents, witnesses) ----------
 function participantsEditor(initial, person) {
   const el = document.createElement("div");
   let rows = initial.map((p) => ({ role: p.role, person_id: p.person_id ?? null, name: p.name ?? "" }));
@@ -128,14 +128,14 @@ function participantsEditor(initial, person) {
   draw();
   return {
     el,
-    // convert=true tylko po zmianie rodzaju faktu przez użytkownika; przy otwarciu role z danych zostają nietknięte.
+    // convert=true only after the user changes the fact kind; on opening, the roles from the data stay untouched.
     setRoles(list, convert) { roles = list; if (convert) rows = rows.map((r) => ({ ...r, role: list.includes(r.role) ? r.role : "Other" })); draw(); },
     get: () => rows.filter((r) => r.person_id || r.name.trim()).map((r) => ({ role: r.role, person_id: r.person_id, name: r.person_id ? "" : r.name.trim(), notes: "" })),
   };
 }
 
 // ---------- okno faktu ----------
-// fact: wiersz z list_facts albo null (nowe zdarzenie). Zwraca true, gdy zapisano.
+// fact: a row from list_facts or null (a new event). Returns true when saved.
 async function factDialog(fact, person) {
   const isMarriage = fact?.owner === "marriage";
   const kindNow = fact?.kind ?? "Baptism";
@@ -186,7 +186,7 @@ async function factDialog(fact, person) {
   return !!res && res !== "no";
 }
 
-// ---------- zakładka „Fakty z życia” ----------
+// ---------- the "Life facts" tab ----------
 function factsPane(ov, person, afterChange) {
   const pane = ov.querySelector('[data-pane="facts"]');
   pane.innerHTML = `<div class="minitable fixedrows" style="max-height:330px"><table><colgroup><col style="width:24%"><col style="width:15%"><col style="width:22%"><col style="width:24%"><col style="width:15%"></colgroup><thead><tr><th>${esc(t("fact.kind"))}</th><th>${esc(t("fact.date"))}</th><th>${esc(t("fact.place"))}</th><th>${esc(t("fact.participants"))}</th><th>${esc(t("src.label"))}</th></tr></thead><tbody></tbody></table>
@@ -232,8 +232,8 @@ function factsPane(ov, person, afterChange) {
   return load();
 }
 
-// ---------- znaczniki przy datach (Dane podstawowe) ----------
-// "certificate" = jest akt w plikach (plik istnieje na dysku); "source" = fakt ma źródło. Dymek tłumaczy znaczenie.
+// ---------- markers next to dates (Basic data) ----------
+// "certificate" = a record exists among the files (the file exists on disk); "source" = the fact has a source. A tooltip explains the meaning.
 function applyBadges(ov, v) {
   const set = (which, badge) => {
     const el = ov.querySelector(`[data-badge="${which}"]`);

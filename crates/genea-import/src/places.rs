@@ -32,7 +32,7 @@ fn voivodeship(part: &str) -> Option<String> {
 /// (locality, voivodeship/region, country).
 /// - a recognized Polish voivodeship determines the split: locality before it, country after;
 /// - without a voivodeship: 1 part = locality, 2 = locality + country,
-/// 3 or more = locality (with any middle parts), region, country.
+///   3 or more = locality (with any middle parts), region, country.
 pub fn split_place(s: &str) -> (String, String, String) {
     let parts: Vec<&str> = s.split(',').map(str::trim).filter(|p| !p.is_empty()).collect();
     if parts.is_empty() {

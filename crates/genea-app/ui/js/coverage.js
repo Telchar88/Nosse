@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Mapa pokrycia przodków (tylko do odczytu): przodkowie zaznaczonej osoby w numeracji Ahnentafel i poziom udokumentowania
-// urodzenia, ślubu rodziców i zgonu: akt w plikach > źródło przy fakcie > sama data > brak. Luki (nieznani przodkowie) szare.
+// The ancestor coverage map (read-only): the selected person's ancestors in Ahnentafel numbering and the level of documentation of
+// birth, the parents' wedding and death: a record among the files > a source on the fact > just a date > nothing. Gaps (unknown ancestors) are gray.
 
 async function coverageDialog() {
   const person = state.persons.find((p) => p.id === state.selectedId);
@@ -29,7 +29,7 @@ async function coverageDialog() {
           if (!r.person_id) continue;
           g.known++;
           const facts = [r.birth, r.death];
-          if (r.number >= 2 && r.number % 2 === 0) facts.push(r.marriage); // ślub pary liczymy raz (wiersz ojca)
+          if (r.number >= 2 && r.number % 2 === 0) facts.push(r.marriage); // a couple's wedding is counted once (the father's row)
           for (const f of facts) { if (f === "na") continue; g.facts++; if (documented(f)) g.doc++; }
         }
         const lines = Object.entries(gens).map(([g, v]) => t("cov.line", { g, k: v.known, n: v.total, d: v.doc, f: v.facts, p: v.facts ? Math.round((100 * v.doc) / v.facts) : 0 }));

@@ -84,7 +84,7 @@ pub struct SearchQuery {
     pub country: String,
 }
 
-/// Wbudowane serwisy (wzorce zweryfikowane w wersji C#, 2026-07-19).
+/// Built-in services (patterns verified on 2026-07-19).
 pub fn defaults() -> Vec<SearchService> {
     use CATEGORY_GRAVE as G;
     use CATEGORY_SEARCH as S;

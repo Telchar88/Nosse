@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Genea Foto - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
-// Zapis, obróbka wsadowa, kolejka, opis zdjęcia (metadane).
+// Genea Foto - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
+// Saving, batch processing, the queue, the photo description (metadata).
 
-// ---------- zapis i obróbka wsadowa ----------
+// ---------- saving and batch processing ----------
 const saveOptions = () => ({ dest_dir: app.destDir, add_suffix: app.prefs.addSuffix, also_jpeg: app.prefs.alsoJpeg, jpeg_quality: app.prefs.jpegQuality, tiff_lzw: app.prefs.tiffLzw });
 const norm = (p) => String(p).replace(/[\\/]+$/, "").replace(/\//g, "\\").toLowerCase();
 async function ensureDest() {
@@ -30,7 +30,7 @@ $("btnSave").onclick = async () => {
     $("status").textContent = t("save.done", { n: r.files.length, list: r.files[0] });
   } catch (e) { toast(String(e), true); } finally { setBusy(false); }
 };
-// Plik o tej samej nazwie, ale innej treści u osoby: pytamy RAZ dla wszystkich takich osób (nadpisz / zachowaj oba / pomiń).
+// A file with the same name but different content at a person's: we ask ONCE for all such people (overwrite / keep both / skip).
 async function resolveConflicts(rep, tree) {
   const list = rep.conflicts.map((c) => `<li>${esc(c.label)}</li>`).join("");
   const name = rep.file.split(/[\\/]/).pop();
@@ -45,7 +45,7 @@ async function resolveConflicts(rep, tree) {
   } catch (e) { toast(String(e), true); }
 }
 
-// Wspólne okno postępu dla „cały katalog” i „kolejka”: `start` uruchamia pracę w tle, a zdarzenia batch-progress/batch-done sterują oknem.
+// A shared progress window for "whole directory" and "queue": `start` launches the work in the background, and the batch-progress/batch-done events drive the window.
 async function runWithProgress(titleKey, start) {
   const ev = window.__TAURI__.event;
   const unlisten = [];
@@ -80,7 +80,7 @@ $("btnBatch").onclick = async () => {
   await runWithProgress("batch.title", () => invoke("batch_start", { jobs, options: saveOptions() }));
 };
 
-// ---------- kolejka (ustawienia każdego zdjęcia osobno, przetwarzanie razem) ----------
+// ---------- the queue (each photo's settings separately, processed together) ----------
 app.queue = []; app.queuedPaths = new Set(); let restoring = false, qSyncTimer = null;
 const samePath = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 const inQueue = (path) => app.queue.some((q) => samePath(q.source_file, path));
@@ -124,7 +124,7 @@ async function queueAdd(silent) {
   if (!silent) toast(t("q.added", { name: app.cur.name }));
 }
 $("btnQueue").onclick = () => queueAdd(false);
-// każda zmiana ustawień zdjęcia będącego w kolejce aktualizuje wpis (inaczej wsad po cichu wyprodukowałby starą wersję)
+// every change to the settings of a photo in the queue updates the entry (otherwise the batch would silently produce the old version)
 function syncQueueEntry() {
   if (restoring || !app.cur || !inQueue(app.cur.path)) return;
   clearTimeout(qSyncTimer); qSyncTimer = setTimeout(() => queueAdd(true), 600);
@@ -133,7 +133,7 @@ async function restoreFromQueue(q) {
   restoring = true;
   try {
     app.S = { ...DEFAULT_S, ...q.settings }; syncControls(); drawPresets(app.presets.some((p) => p.name === q.settings.name) ? q.settings.name : "");
-    skipStraightenOnce = true; // decyzja o prostowaniu zapadła i jest zapamiętana
+    skipStraightenOnce = true; // the straightening decision was made and is remembered
     let size = null;
     if (q.angle) size = await invoke("apply_straighten", { angle: q.angle });
     if (q.crop) size = await invoke("apply_crop", { crop: q.crop });
@@ -159,7 +159,7 @@ $("btnQRun").onclick = async () => {
   await runWithProgress("q.title", () => invoke("queue_run", { options: saveOptions() }));
   await loadQueue();
 };
-// ---------- opis zdjęcia (metadane EXIF zapisywane do wyniku) ----------
+// ---------- the photo description (EXIF metadata written to the result) ----------
 const META_FIELDS = [["title", "meta.title"], ["description", "meta.description"], ["keywords", "meta.keywords"], ["place", "meta.place"], ["author", "meta.author"], ["date_text", "meta.date"], ["comment", "meta.comment"]];
 app.lastMeta = null;
 async function metaDialog() {
@@ -172,7 +172,7 @@ async function metaDialog() {
   await invoke("set_photo_meta", { meta: r }); app.lastMeta = r; savePrefs(); syncQueueEntry();
   toast(t("meta.saved"));
 }
-// Formularz opisu zdjęcia (też dla skanowania): zwraca pola albo null.
+// The photo description form (also for scanning): returns the fields or null.
 async function askMeta(m) {
   const body = `<div class="grid">${META_FIELDS.map(([k, lb]) => `<div class="${k === "comment" ? "full" : ""}"><label>${esc(t(lb))}</label>${k === "comment" ? `<textarea data-k="${k}" rows="3"></textarea>` : `<input data-k="${k}">`}</div>`).join("")}
     <div class="full"><label class="chk"><input type="checkbox" id="metaCarry"> <span>${esc(t("meta.carry"))}</span></label></div></div><p class="hint">${esc(t("meta.hint"))}</p>`;

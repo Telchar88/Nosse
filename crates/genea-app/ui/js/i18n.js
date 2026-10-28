@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Wielojęzyczność: słowniki w i18n/<kod>.js dopisują się do window.I18N.dict[<kod>].
-// Dodanie języka = nowy plik słownika + wpis w LANGS + <script> w index.html.
-// W HTML: data-i18n (tekst), data-i18n-ph (placeholder), data-i18n-title (podpowiedź).
-// Liczby mnogie: klucze z końcówką _one / _few / _many / _other (wybór przez Intl.PluralRules), patrz tn().
+// Multilingual support: dictionaries in i18n/<code>.js add themselves to window.I18N.dict[<code>].
+// Adding a language = a new dictionary file + an entry in LANGS + a <script> in index.html.
+// In HTML: data-i18n (text), data-i18n-ph (placeholder), data-i18n-title (tooltip).
+// Plurals: keys ending in _one / _few / _many / _other (chosen through Intl.PluralRules), see tn().
 window.I18N = {
   dict: {},
   lang: "pl",
@@ -24,14 +24,14 @@ function fmt(text, params) {
   return text.replace(/\{(\w+)\}/g, (_, k) => (params && params[k] !== undefined ? params[k] : `{${k}}`));
 }
 
-// t("klucz", {param: wartość}); brak klucza w języku → język zapasowy → sam klucz (widać braki).
+// t("key", {param: value}); a key missing in the language → the fallback language → the key itself (gaps are visible).
 function t(key, params) {
   const d = I18N.dict[I18N.lang] || {};
   const text = d[key] ?? (I18N.dict[I18N.fallback] || {})[key] ?? key;
   return fmt(text, params);
 }
 
-// Surowa wartość klucza (np. tablica miesięcy); undefined, gdy brak także w języku zapasowym.
+// The raw value of a key (e.g. an array of months); undefined when missing in the fallback language too.
 function tv(key) {
   const d = I18N.dict[I18N.lang] || {};
   return d[key] ?? (I18N.dict[I18N.fallback] || {})[key];

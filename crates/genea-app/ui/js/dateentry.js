@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Strukturalne wpisywanie daty (port DateEntry.cs): [kwalifikator] [dzień] [miesiąc z listy] [rok].
-// Składa czytelny zapis ("22 lutego 1968", "ok. 1918", "1809") i trzyma go jako zwykły tekst (daty niepełne są dozwolone).
-// KLUCZOWE: gdy użytkownik niczego nie ruszy, wartość zostaje ORYGINALNYM tekstem (chroni zapisy, których nie da się
-// złożyć z kontrolek: "między 1734 a 1793", "I kwartał 1900", "11.11.1966r."). Nazwy miesięcy i kwalifikatory pochodzą
-// ze słownika języka (date.*); przy odczycie rozpoznajemy zawsze także polskie, bo takie są dane z wersji Windows.
+// Structured date entry: [qualifier] [day] [month from a list] [year].
+// Builds a readable text ("22 lutego 1968", "ok. 1918", "1809") and keeps it as plain text (incomplete dates are allowed).
+// KEY: when the user touches nothing, the value stays the ORIGINAL text (this protects notations that cannot be
+// built from the controls: "między 1734 a 1793", "I kwartał 1900", "11.11.1966r."). Month names and qualifiers come
+// from the language dictionary (date.*); when reading we always recognize Polish ones too, because that is what existing data uses.
 //
-// Użycie: <input type="hidden" data-k="birth_date"> + <div class="dateentry"></div> tuż obok;
-// DateEntry.attach(container, hidden) wypełnia kontrolki z hidden.value i dalej aktualizuje hidden.value + wysyła "input".
+// Usage: <input type="hidden" data-k="birth_date"> + <div class="dateentry"></div> right next to it;
+// DateEntry.attach(container, hidden) fills the controls from hidden.value and then keeps updating hidden.value + fires "input".
 
 const DateEntry = (() => {
   const PL = {
@@ -17,7 +17,7 @@ const DateEntry = (() => {
     gen: ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"],
   };
 
-  // Listy w bieżącym języku (z zapasem w polskim).
+  // Lists in the current language (with a Polish fallback).
   function cur() {
     return {
       q: tv("date.qualifiers") || PL.q,
@@ -26,7 +26,7 @@ const DateEntry = (() => {
     };
   }
 
-  // Wszystkie listy, których używamy do rozpoznawania tekstu: bieżący język + polski.
+  // All the lists we use to recognize text: the current language + Polish.
   function readers() {
     const c = cur();
     return c.nom === PL.nom ? [PL] : [c, PL];
@@ -34,7 +34,7 @@ const DateEntry = (() => {
 
   const startsWithWord = (s, w) => w && s.toLowerCase().startsWith(w.toLowerCase() + " ");
 
-  // Rozbiera tekst na części: { q: indeks kwalifikatora (0 = brak), year, month (1-12 lub 0), day (1-31 lub 0), dotted }.
+  // Splits text into parts: { q: qualifier index (0 = none), year, month (1-12 or 0), day (1-31 or 0), dotted }.
   function parse(raw) {
     const out = { q: 0, year: "", month: 0, day: 0 };
     let s = (raw || "").trim();
@@ -65,7 +65,7 @@ const DateEntry = (() => {
     return out;
   }
 
-  // Składa tekst daty z części (miesiąc w dopełniaczu).
+  // Builds date text from parts (the month in the genitive).
   function compose({ q, day, month, year }) {
     const c = cur();
     const parts = [];
@@ -77,13 +77,13 @@ const DateEntry = (() => {
     return ((q > 0 ? c.q[q] + " " : "") + parts.join(" ")).trim();
   }
 
-  // Rok/miesiąc/dzień z tekstu daty do sortowania (0 = nieznane). Kwalifikator pomijany.
+  // Year/month/day from date text for sorting (0 = unknown). The qualifier is ignored.
   function dateParts(raw) {
     const p = parse(raw);
     return { year: +p.year || 0, month: p.month, day: p.day };
   }
 
-  // Klucz sortowania rrrrMMdd; brak roku = na koniec listy (jak DateSortKey w wersji C#).
+  // A yyyyMMdd sort key; no year = at the end of the list.
   function sortKey(raw) {
     const p = dateParts(raw);
     return p.year ? p.year * 10000 + p.month * 100 + p.day : Number.MAX_SAFE_INTEGER;
@@ -104,7 +104,7 @@ const DateEntry = (() => {
     const update = () => {
       y.value = y.value.replace(/\D/g, "");
       const composed = compose(read());
-      // Nic nie zmieniono względem wczytanej wartości -> oryginał bez zmian.
+      // Nothing changed relative to the loaded value -> the original unchanged.
       hidden.value = composed === initial && original ? original : composed;
       hidden.dispatchEvent(new Event("input", { bubbles: true }));
     };

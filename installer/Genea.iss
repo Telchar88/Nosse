@@ -171,7 +171,7 @@ begin
     if WebView2Downloaded then
     begin
       WizardForm.StatusLabel.Caption := 'Instalacja Microsoft WebView2…';
-      { ShellExec (nie Exec): gdyby pakiet wymagał administratora, Windows zapyta zamiast odmówić kodem 740 (v1, pkt 80) }
+      { ShellExec (nie Exec): gdyby pakiet wymagał administratora, Windows zapyta zamiast odmówić kodem 740 }
       ShellExec('open', ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, Rc);
     end;
   end;

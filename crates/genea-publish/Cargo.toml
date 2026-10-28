@@ -3,7 +3,7 @@ name = "genea-publish"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Narzędzie właściciela: podpisywanie opisu wydania Genei (klucze z wersji C#, plik PEM zaszyfrowany hasłem)"
+description = "Narzędzie właściciela: podpisywanie opisu wydania Genei (klucze jak w wersji 1, plik PEM zaszyfrowany hasłem)"
 
 [dependencies]
 genea-update = { path = "../genea-update", features = ["sign"] }

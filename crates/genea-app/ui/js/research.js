@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Moduł badawczy w oknie osoby (zakładka „Badania”: pytania, dziennik poszukiwań, tropy; zakładka „Komentarze”) oraz okna
-// „Tropy do sprawdzenia (całe drzewo)” i „Lista do przejrzenia i naprawy”. Zależy od base.js (i kolejnych plików podstawowych), facts.js (sourceField) i i18n.js.
+// The research module in the person window (the "Research" tab: questions, search log, leads; the "Comments" tab) and the windows
+// "Leads to check (whole tree)" and "Review and repair list". Depends on base.js (and the following basic files), facts.js (sourceField) and i18n.js.
 
 const todayStr = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const Q_STATUSES = ["Open", "Answered", "Abandoned"];
@@ -10,7 +10,7 @@ const LOG_OUTCOMES = ["NotFound", "Found", "Partial", "Inconclusive"];
 const qStatusLabel = (s) => tv("rs.status." + s) ?? s;
 const outcomeLabel = (o) => tv("rs.outcome." + o) ?? o;
 
-// Lista o stałej wysokości wiersza + panel szczegółów pod spodem + przyciski Dodaj/Edytuj/Usuń.
+// A list with a fixed row height + a details panel underneath + Add/Edit/Delete buttons.
 function listPane(host, { cols, load, detail, add, edit, del, delAsk, extras = [] }) {
   host.innerHTML = `<div class="minitable fixedrows" style="max-height:190px"><table><colgroup>${cols.map((c) => `<col style="width:${c.w}%">`).join("")}</colgroup>
       <thead><tr>${cols.map((c) => `<th>${esc(c.label)}</th>`).join("")}</tr></thead><tbody></tbody></table><div class="empty" style="display:none;padding:14px">${esc(t("rs.none"))}</div></div>
@@ -134,7 +134,7 @@ async function commentDialog(c, person) {
   return saved(r);
 }
 
-// ---------- zakładka „Badania” ----------
+// ---------- the "Research" tab ----------
 function researchPane(ov, person) {
   const pane = ov.querySelector('[data-pane="research"]');
   pane.innerHTML = `<div class="tabs" style="padding:0;margin-bottom:10px"><button class="tab on" data-sub="q">${esc(t("rs.questions"))}</button><button class="tab" data-sub="log">${esc(t("rs.log"))}</button><button class="tab" data-sub="leads">${esc(t("rs.leads"))}</button></div>
@@ -178,7 +178,7 @@ function researchPane(ov, person) {
   show("q");
 }
 
-// ---------- zakładka „Komentarze” ----------
+// ---------- the "Comments" tab ----------
 function commentsPane(ov, person) {
   const host = ov.querySelector('[data-pane="comments"]');
   return listPane(host, {
@@ -190,7 +190,7 @@ function commentsPane(ov, person) {
   });
 }
 
-// ---------- tropy: całe drzewo ----------
+// ---------- leads: the whole tree ----------
 async function treeLeadsDialog() {
   if (!state.treeId) { toast(t("def.none"), true); return; }
   await openDialog({
@@ -287,7 +287,7 @@ async function reviewDialog() {
   });
 }
 
-// Ręczne dodanie osoby do listy do przejrzenia (z menu kontekstowego listy osób).
+// Manually adding a person to the review list (from the people list context menu).
 async function addToReviewDialog(person) {
   if (!person) { toast(t("cov.selectPerson"), true); return; }
   const res = await openDialog({

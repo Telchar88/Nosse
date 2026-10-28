@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Genea Foto - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
-// Skróty klawiszowe i uruchomienie (musi być ładowany jako OSTATNI).
+// Genea Foto - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
+// Keyboard shortcuts and startup (must be loaded LAST).
 
 // ---------- klawisze ----------
 document.addEventListener("keydown", (e) => {

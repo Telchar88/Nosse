@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Genea - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
-// Mapa migracji i pliki osoby (zdjęcia, dokumenty).
+// Genea - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
+// The migration map and a person's files (photos, documents).
 
 // ---------- mapa migracji ----------
 function migrationMap(residences) {
@@ -38,7 +38,7 @@ function migrationMap(residences) {
   });
 }
 
-// ---------- pliki osoby ----------
+// ---------- a person's files ----------
 const CERTS = { None: "", BirthCertificate: "Akt urodzenia", MarriageCertificate: "Akt małżeństwa", DeathCertificate: "Akt zgonu" };
 const KINDS = { Photo: "Zdjęcie", Document: "Dokument", Other: "Inne" };
 const fmtSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
@@ -94,7 +94,7 @@ function mediaPane(ov, personId) {
       if (prevBlob) { URL.revokeObjectURL(prevBlob); prevBlob = null; }
       prev.classList.toggle("clickable", !!url && !url.startsWith("data:application/pdf"));
       if (url && url.startsWith("data:application/pdf")) {
-        // PDF od razu w polu podglądu (wbudowana przeglądarka PDF); adres blob: działa tam, gdzie data: bywa blokowane.
+        // A PDF straight in the preview field (the built-in PDF viewer); a blob: address works where data: is sometimes blocked.
         prevBlob = URL.createObjectURL(await (await fetch(url)).blob());
         if (current()?.id !== m.id) { URL.revokeObjectURL(prevBlob); prevBlob = null; return; }
         prev.innerHTML = `<iframe src="${prevBlob}#toolbar=0&navpanes=0"></iframe>`;
@@ -110,7 +110,7 @@ function mediaPane(ov, personId) {
   prev.addEventListener("click", () => { if (prev.classList.contains("clickable")) viewSel(); });
   body.addEventListener("click", (e) => { const tr = e.target.closest("tr"); if (tr) { sel = tr.dataset.id; markRow(body, sel); btns(); showPreview(); } });
   body.addEventListener("dblclick", (e) => { if (e.target.closest("tr")) openSel(); });
-  // Prawy klik: szybkie oznaczenie rodzaju aktu (akt poświadcza datę), usunięcie oznaczenia, otwarcie pliku.
+  // Right click: a quick marking of the record kind (a record certifies a date), removing the marking, opening the file.
   body.addEventListener("contextmenu", (e) => {
     const tr = e.target.closest("tr"); if (!tr) return;
     e.preventDefault();
@@ -156,7 +156,7 @@ function mediaPane(ov, personId) {
   return load();
 }
 
-// Podgląd pliku w dużym oknie: PDF w wbudowanej przeglądarce okna (WebView2/Edge), obraz do przewijania.
+// A file preview in a large window: a PDF in the window's built-in viewer (WebView2/Edge), an image to scroll.
 const previewable = (m) => !!m && /\.(pdf|jpe?g|png|gif|bmp|webp)$/i.test(m.file_path);
 async function viewMedia(id, name) {
   const url = await call("media_preview", { id });
@@ -164,7 +164,7 @@ async function viewMedia(id, name) {
   let href = null;
   let body;
   if (url.startsWith("data:application/pdf")) {
-    href = URL.createObjectURL(await (await fetch(url)).blob()); // blob: działa w iframe tam, gdzie data: bywa blokowane
+    href = URL.createObjectURL(await (await fetch(url)).blob()); // blob: works in an iframe where data: is sometimes blocked
     body = `<iframe class="viewer" src="${href}"></iframe>`;
   } else body = `<div class="viewer-img"><img alt="" src="${url}"></div>`;
   await openDialog({ title: name, xl: true, bodyHtml: body, buttons: [{ id: "no", label: t("close") }, { id: "open", label: t("view.external"), action: () => call("open_media", { id }) }] });

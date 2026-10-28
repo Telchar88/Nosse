@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Genea - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
-// Wspólne: pomocniki DOM, komunikaty, okna dialogowe, dopasowanie nazwisk (polskie litery).
+// Genea - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
+// Shared: DOM helpers, messages, dialogs, surname matching (Polish letters).
 
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 const $ = (id) => document.getElementById(id);
@@ -38,7 +38,7 @@ function openDialog({ title, bodyHtml, wide, fixed, xl, cls, buttons, onOpen }) 
     const onKey = (e) => { if (e.key === "Escape" && dialogStack[dialogStack.length - 1] === ov) { e.stopPropagation(); close(null); } };
     dialogStack.push(ov);
     document.addEventListener("keydown", onKey, true);
-    ov.querySelector(".x").onclick = () => close(null);   // krzyżyk = to samo co Esc
+    ov.querySelector(".x").onclick = () => close(null);   // the cross = the same as Esc
     for (const b of buttons) {
       const el = document.createElement("button");
       el.textContent = b.label;
@@ -46,7 +46,7 @@ function openDialog({ title, bodyHtml, wide, fixed, xl, cls, buttons, onOpen }) 
       el.dataset.id = b.id;
       el.onclick = async () => {
         const v = b.collect ? b.collect(ov) : b.id;
-        if (v === undefined) return;       // walidacja nie przeszła
+        if (v === undefined) return;       // validation did not pass
         if (b.action) { try { await b.action(v, ov); } catch { return; } }
         close(v);
       };
@@ -68,11 +68,11 @@ const askConfirm = (title, text, okLabel = "Tak", danger = false) => openDialog(
   buttons: [{ id: "no", label: "Anuluj" }, { id: "ok", label: okLabel, cls: danger ? "primary danger" : "primary" }],
 }).then((v) => v === "ok");
 
-// Zaznacza wiersz bez przebudowy tabeli (przebudowa między kliknięciami psuje dwuklik).
+// Selects a row without rebuilding the table (a rebuild between clicks breaks a double click).
 const markRow = (tbody, id) => tbody.querySelectorAll("tr").forEach((r) => r.classList.toggle("sel", r.dataset.id === id));
 const askChoice = (title, text, buttons) => openDialog({ title, bodyHtml: `<p>${text}</p>`, buttons });
 
-// ---------- dopasowanie nazwisk (miękkie polskie litery) ----------
+// ---------- surname matching (soft Polish letters) ----------
 const baseChar = (c) => c.toLowerCase().replace("ł", "l").normalize("NFD").replace(/[̀-ͯ]/g, "");
 function matchesPrefix(text, prefix) {
   if (!prefix) return true;

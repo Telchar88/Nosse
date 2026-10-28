@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Genea Foto - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
-// Lista plików, otwieranie zdjęcia, prostowanie i kadr skanu.
+// Genea Foto - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
+// The file list, opening a photo, straightening and cropping a scan.
 
-// ---------- pliki ----------
+// ---------- files ----------
 function renderFiles() {
   const ul = $("files");
   ul.innerHTML = app.files.length
@@ -14,7 +14,7 @@ function renderFiles() {
   observeThumbs(); setTimeout(thumbFallback, 500);
 }
 $("files").addEventListener("scroll", () => { clearTimeout(thumbFallback.t); thumbFallback.t = setTimeout(thumbFallback, 200); });
-// Miniatury: ładowane dopiero, gdy wiersz wchodzi w widok; po dwie naraz (dekodowanie dużych skanów jest kosztowne).
+// Thumbnails: loaded only when a row enters the view; two at a time (decoding large scans is expensive).
 const thumbCache = new Map(), thumbQueue = []; let thumbBusy = 0, thumbObs = null;
 function observeThumbs() {
   thumbObs?.disconnect();
@@ -25,7 +25,7 @@ function observeThumbs() {
   });
 }
 function queueThumb(li) { if (li.dataset.q) return; li.dataset.q = "1"; thumbQueue.push(li); pumpThumbs(); }
-// zapas: gdy przeglądarka nie dostarcza zdarzeń widoczności (okno w tle), ładujemy wiersze widoczne w liście
+// a fallback: when the browser does not deliver visibility events (a background window), we load the rows visible in the list
 function thumbFallback() {
   const ul = $("files"), box = ul.getBoundingClientRect();
   ul.querySelectorAll("li[data-p]").forEach((li) => { const r = li.getBoundingClientRect(); if (!li.querySelector("img.th").getAttribute("src") && r.bottom >= box.top - 120 && r.top <= box.bottom + 120) queueThumb(li); });
@@ -91,7 +91,7 @@ async function checkStraighten() {
 $("stStraight").onclick = doStraighten;
 $("stCrop").onclick = async () => {
   if (!stInfo) return;
-  if (stInfo.worth_straightening && !stApplied) await doStraighten(); // kadr liczono dla obrazu PO wyprostowaniu
+  if (stInfo.worth_straightening && !stApplied) await doStraighten(); // the crop was computed for the image AFTER straightening
   const size = await invoke("apply_crop", { crop: stInfo.crop });
   await sourceChanged(size); stInfo.worth_cropping = false; showStraightenBar();
 };

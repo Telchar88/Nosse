@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Drzewo graficzne (tylko do odczytu): POTOMKOWIE (osoba + małżonkowie w osobnych ramkach, dzieci pod parą) albo PRZODKOWIE
-// (rodowód: ojciec i matka nad dzieckiem). Układ liczony tutaj (pomiar szerokości poddrzew, potem rozmieszczenie), rysunek to SVG,
-// więc drukuje się jako wektor („Drukuj / zapisz jako PDF”) i zapisuje do pliku .svg. Dwuklik na ramce otwiera osobę.
+// The graphical tree (read-only): DESCENDANTS (a person + spouses in separate boxes, children under the couple) or ANCESTORS
+// (a pedigree: father and mother above the child). The layout is computed here (measuring subtree widths, then placing), drawing is SVG,
+// so it prints as a vector ("Print / save as PDF") and saves to an .svg file. A double click on a box opens the person.
 
-// sg = odstęp między małżonkami (mieści datę ślubu nad linią), gx = odstęp między rodzeństwem/gałęziami.
+// sg = the gap between spouses (fits the wedding date above the line), gx = the gap between siblings/branches.
 const GBOX = { w: 156, h: 54, gx: 16, sg: 84, gy: 64 };
 
 function graphIndex(persons, rels) {
@@ -25,7 +25,7 @@ function graphIndex(persons, rels) {
     }
   }
   const key = (a, b) => [a, b].sort().join("|");
-  // małżonkowie wg daty ślubu (bez daty na końcu)
+  // spouses by wedding date (no date at the end)
   for (const [p, list] of spouses) list.sort((a, b) => DateEntry.sortKey(marriage.get(key(p, a)) || "") - DateEntry.sortKey(marriage.get(key(p, b)) || ""));
   for (const [p, list] of kids) list.sort((a, b) => birthKey(byId.get(a)) - birthKey(byId.get(b)));
   return { byId, kids, parents, spouses, marriage: (a, b) => marriage.get(key(a, b)) || "" };
@@ -155,7 +155,7 @@ async function graphDialog() {
     onOpen: (ov) => {
       const viewEl = ov.querySelector("#gView"), svg = ov.querySelector("#gSvg"), root = ov.querySelector("#gRoot");
       const apply = () => root.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`);
-      // whole=true („Dopasuj”): cały rysunek w oknie, choćby drobny; przy rysowaniu minimum 30 % (czytelne ramki, resztę się przewija).
+      // whole=true ("Fit"): the whole drawing in the window, even if tiny; when drawing, a minimum of 30% (readable boxes, the rest scrolls).
       const fit = (whole) => {
         if (!svgInfo) return;
         const r = viewEl.getBoundingClientRect();
@@ -174,8 +174,8 @@ async function graphDialog() {
         fit();
       };
       ov.querySelector("#gMode").onchange = draw; ov.querySelector("#gDepth").onchange = draw; ov.querySelector("#gFit").onclick = () => fit(true);
-      // przesuwanie przeciąganiem, powiększanie kółkiem do kursora
-      // Przechwytujemy wskaźnik dopiero po PRZECIĄGNIĘCIU (>4 px); inaczej klik/dwuklik na ramce trafiałby w tło zamiast w ramkę.
+      // panning by dragging, zooming with the wheel toward the cursor
+      // We capture the pointer only after a DRAG (>4 px); otherwise a click/double click on a box would hit the background instead of the box.
       let drag = null, moved = false, selected = null;
       const select = (id) => {
         selected = id;
@@ -205,7 +205,7 @@ async function graphDialog() {
       }, { passive: false });
       root.addEventListener("dblclick", (e) => { const g = e.target.closest(".gbox"); if (g) { select(g.dataset.id); openSelected(); } });
       ov.querySelector("#gPrint").onclick = () => {
-        // wektor: do wydruku/PDF idzie cały rysunek bez przesunięcia i powiększenia
+        // vector: the whole drawing goes to print/PDF without pan and zoom
         const keep = root.getAttribute("transform"); root.removeAttribute("transform");
         svg.setAttribute("viewBox", `${svgInfo.minX} ${svgInfo.minY} ${svgInfo.W} ${svgInfo.H}`); svg.classList.add("printing");
         document.body.classList.add("print-graph");

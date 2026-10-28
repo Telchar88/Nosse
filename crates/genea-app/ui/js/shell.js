@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Powłoka aplikacji: boczny pasek z menu, skórki, język, kafelki, okno „O aplikacji".
-// Zależy od base.js (i kolejnych plików podstawowych) (openDialog, state, invoke, $, renderPersons, renderTrees) i i18n.js.
+// The application shell: the sidebar with the menu, skins, language, tiles, the "About" window.
+// Depends on base.js (and the following basic files) (openDialog, state, invoke, $, renderPersons, renderTrees) and i18n.js.
 
 const THEMES = ["light", "sepia", "dark", "green"];
 let appInfo = { version: "", data_dir: "", schema_version: 0 };
 
-// ---------- skórki ----------
+// ---------- skins ----------
 function currentTheme() { return document.documentElement.dataset.theme || "light"; }
 function setTheme(name) {
   if (!THEMES.includes(name)) name = "light";
@@ -20,7 +20,7 @@ function setTheme(name) {
   setTheme(saved || "light");
 })();
 
-// ---------- język ----------
+// ---------- language ----------
 function switchLang(lang) {
   setLang(lang);
   refreshTexts();
@@ -44,7 +44,7 @@ async function exportGedcom() {
   toast(t("ged.done", { n }));
 }
 
-// ---------- inspekcja przez Excel ----------
+// ---------- inspection through Excel ----------
 async function inspectionCreate() {
   if (!state.treeId) { toast(t("def.none"), true); return; }
   const ok = await askConfirm(t("insp.title"), t("insp.createAsk"), t("insp.createGo"));
@@ -66,8 +66,8 @@ async function inspectionApply() {
   });
 }
 
-// ---------- rejestracja nowych plików z dysku ----------
-const scannedTrees = new Set(); // automatyczny skan raz na uruchomienie dla danego drzewa (inaczej komunikat wracałby przy każdym przełączeniu)
+// ---------- registering new files from disk ----------
+const scannedTrees = new Set(); // an automatic scan once per launch for a given tree (otherwise the message would come back on every switch)
 async function registerFilesDialog(auto) {
   const treeId = state.treeId; if (!treeId) { toast(t("def.none"), true); return; }
   if (auto) { if (scannedTrees.has(treeId)) return; scannedTrees.add(treeId); }
@@ -83,7 +83,7 @@ async function registerFilesDialog(auto) {
   } catch { /* komunikat pokazał call() */ }
 }
 
-// ---------- kopia drzewa do ZIP ----------
+// ---------- tree backup to ZIP ----------
 const TREEZIP_FILTER = [{ name: "ZIP", extensions: ["zip"] }];
 async function treeBackup() {
   const tree = state.trees.find((x) => x.id === state.treeId);
@@ -109,7 +109,7 @@ async function treeRestore() {
   toast(t("tz.restored", { name: r.tree_name, p: r.persons, f: r.files }));
 }
 
-// ---------- drzewo domyślne (★) ----------
+// ---------- the default tree (★) ----------
 async function setDefaultTree() {
   const tree = state.trees.find((x) => x.id === state.treeId);
   if (!tree) { toast(t("def.none"), true); return; }
@@ -124,7 +124,7 @@ async function updateTiles() {
   const total = state.persons.length;
   const hasTree = !!state.treeId;
   $("tilePeople").textContent = hasTree ? total : "–";
-  // Jak w wersji C#: braki dat = osoby z pustą datą urodzenia (rok z innego źródła się nie liczy).
+  // Missing dates = people with an empty birth date (a year from another source does not count).
   $("tileMissing").textContent = hasTree ? state.persons.filter((p) => !(p.birth_date || "").trim()).length : "–";
   const media = ["tileActs", "tilePhotos", "tileDocs"];
   if (!hasTree) { media.forEach((id) => ($(id).textContent = "–")); return; }
@@ -140,7 +140,7 @@ function updateFooter() {
 }
 
 // ---------- menu paska bocznego ----------
-// Pozycje: { id } = kliknięcie istniejącego przycisku; { label, onClick, checked } = własne; null = separator.
+// Items: { id } = a click on an existing button; { label, onClick, checked } = custom; null = a separator.
 function menuItems(name) {
   const act = (id) => ({ id, label: $(id).textContent || $(id).title, disabled: $(id).disabled });
   const soon = (key) => ({ label: t(key) + " — " + t("soon"), disabled: true });

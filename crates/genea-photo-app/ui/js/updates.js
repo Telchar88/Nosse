@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Aktualizacje: okno „Sprawdź aktualizacje”, sprawdzanie przy starcie (najwyżej raz na dobę), ostrzeżenie o bazie z nowszej wersji.
-// TEN SAM plik jest w Genei Foto (crates/genea-photo-app/ui/js/updates.js) — zmieniaj oba. Potrzebuje: invoke, t, esc, toast.
-// Okno budujemy samodzielnie (klasy overlay/dialog z app.css), bo w trakcie pobierania musi zostać otwarte i zmieniać przyciski.
+// Updates: the "Check for updates" window, checking at startup (at most once a day), a warning about a database from a newer version.
+// THE SAME file is in Genea (crates/genea-app/ui/js/updates.js) — change both. Needs: invoke, t, esc, toast.
+// We build the window ourselves (overlay/dialog classes from app.css), because during a download it must stay open and change its buttons.
 
 function updOverlay(title) {
   const ov = document.createElement("div");
@@ -22,7 +22,7 @@ function updButtons(d, list) {
 }
 const updMb = (n) => (n / 1048576).toFixed(1);
 
-// Start: potwierdzenie, że ta wersja działa (robi to update_startup), ostrzeżenie o bazie, a potem sprawdzenie aktualizacji.
+// Startup: a confirmation that this version works (update_startup does it), a database warning, and then an update check.
 async function updatesStartup() {
   let s;
   try { s = await invoke("update_startup"); } catch { return; }
@@ -87,7 +87,7 @@ async function updateDialog(r) {
       d.body.querySelector("#upProg").hidden = true;
       if (msg.startsWith("KOPIA:") && !withoutBackup) {
         d.body.querySelector("#upText").textContent = msg.slice(6).trim();
-        // bez kopii bazy tylko po DWÓCH świadomych potwierdzeniach (jak w wersji 1)
+        // without a database backup only after TWO deliberate confirmations (as in version 1)
         updButtons(d, [{ label: t("up.later"), cls: "primary", run: d.close }, { label: t("up.noBackupGo"), run: () => {
           updButtons(d, [{ label: t("cancel"), cls: "primary", run: d.close }, { label: t("up.noBackupSure"), run: () => install(true) }]);
           d.body.querySelector("#upText").textContent = t("up.noBackupAsk");

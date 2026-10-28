@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Czytnik aktów (port pkt 58 wersji Windows): skan księgi na płótnie (powiększanie, przesuwanie, zaznaczanie fragmentu),
-// odczyt przez DOWOLNY czat AI (polecenie + obraz do schowka, odpowiedź wklejana z powrotem), zapis zdarzenia osobom
-// z aktem jako źródłem i kopią strony skanu. Księgi (katalogi) i zakładki pamięta baza (scan_books/scan_bookmarks).
-// Gesty: tryb Przesuwanie/Zaznaczanie (przycisk), Ctrl = tryb odwrotny, spacja = przesuwanie, środkowy/prawy z ruchem =
-// przesuwanie, prawy bez ruchu = menu, kółko = powiększanie do kursora. Zaznaczenie trzymane we współrzędnych OBRAZU.
+// The record reader: a register scan on a canvas (zoom, pan, selecting a fragment),
+// reading through ANY AI chat (a prompt + an image to the clipboard, the answer pasted back), saving an event to people
+// with the record as the source and a copy of the scan page. Books (directories) and bookmarks are remembered by the database (scan_books/scan_bookmarks).
+// Gestures: the Pan/Select mode (a button), Ctrl = the opposite mode, space = pan, middle/right with movement =
+// pan, right without movement = menu, wheel = zoom toward the cursor. The selection is kept in IMAGE coordinates.
 
 const R = (k, v) => t("rd." + k, v);
 const CERT_OF = { Baptism: "BirthCertificate", Birth: "BirthCertificate", Marriage: "MarriageCertificate", Death: "DeathCertificate", Burial: "DeathCertificate" };
@@ -36,7 +36,7 @@ Odpowiedz WYŁĄCZNIE jednym blokiem JSON (bez komentarzy poza nim), z polami �
 ZASADY: NIE ZGADUJ. Miejsca niepewne oznacz [?] i opisz w "uwagi". Jeśli rok nie jest widoczny w akcie, weź go z nagłówka strony. Brakującą datę zostaw pustą — uzupełni ją człowiek.${list}`;
 }
 
-// Odpowiedź czatu -> pola. Wycina JSON z otaczającego tekstu i obramowania ```; gdy to nie JSON — całość do tłumaczenia.
+// The chat answer -> fields. Cuts the JSON out of surrounding text and ``` fencing; when it is not JSON — everything goes to the translation.
 function parseReaderAnswer(text) {
   const raw = String(text ?? "").trim();
   const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
@@ -74,7 +74,7 @@ async function readerDialog() {
   const view = { x: 0, y: 0, z: 1 };
   const chosen = new Map(); // id -> { label, treeId }
   let pickTree = tree0 ?? trees[0]?.id, pickPersons = [], pickQuery = "";
-  let reqScan = null; // plik i nazwa księgi z chwili zlecenia odczytu (do opisu zdarzenia)
+  let reqScan = null; // the file and book name at the moment the reading was requested (for the event description)
 
   const evKinds = ["Baptism", "Birth", "Marriage", "Death", "Burial"];
   const body = `<div class="reader">
@@ -124,14 +124,14 @@ async function readerDialog() {
       DateEntry.attach($$("rdDateBox"), $$("rdDate"));
       const setDate = (v) => { $$("rdDate").value = v; $$("rdDateBox").innerHTML = ""; DateEntry.attach($$("rdDateBox"), $$("rdDate")); };
 
-      // ---------- płótno ----------
+      // ---------- canvas ----------
       const draw = () => {
         const r = wrap.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
         if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); cv.style.width = r.width + "px"; cv.style.height = r.height + "px"; }
         ctx2.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx2.fillStyle = getComputedStyle(wrap).getPropertyValue("--panel") || "#888"; ctx2.fillRect(0, 0, r.width, r.height);
         if (!img) return;
-        // tylko widoczny wycinek obrazu
+        // only the visible part of the image
         const sx = Math.max(0, -view.x / view.z), sy = Math.max(0, -view.y / view.z);
         const sw = Math.min(img.width, (r.width - view.x) / view.z) - sx;
         const sh = Math.min(img.height, (r.height - view.y) / view.z) - sy;
@@ -237,13 +237,13 @@ async function readerDialog() {
       wrap.addEventListener("pointerup", (e) => {
         if (!drag) return;
         const d = drag; drag = null;
-        if (d.kind === "new" && (!d.moved || !sel || sel.w * view.z < 8 || sel.h * view.z < 8)) sel = d.prev; // za mały prostokąt = stan sprzed przeciągnięcia
+        if (d.kind === "new" && (!d.moved || !sel || sel.w * view.z < 8 || sel.h * view.z < 8)) sel = d.prev; // too small a rectangle = the state from before the drag
         if (d.kind === "pan" && d.button === 2 && !d.moved) { const [px, py] = pos(e); showMenu(e.clientX, e.clientY, px, py); }
         draw(); updateCursor(e);
       });
       wrap.addEventListener("contextmenu", (e) => e.preventDefault());
       wrap.addEventListener("wheel", (e) => { if (!img) return; e.preventDefault(); const [px, py] = pos(e); zoomAt(px, py, e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
-      // Esc przy zaznaczeniu czyści zaznaczenie (zamiast zamykać okno): nasłuch na window w fazie przechwytywania
+      // Esc with a selection clears the selection (instead of closing the window): a listener on window in the capture phase
       const escGuard = (e) => {
         if (!ov.isConnected) { window.removeEventListener("keydown", escGuard, true); return; }
         if (e.key === "Escape" && sel && document.activeElement === wrap) { sel = null; draw(); e.stopPropagation(); }
@@ -258,7 +258,7 @@ async function readerDialog() {
       wrap.addEventListener("keyup", (e) => { if (e.key === " ") spaceDown = false; updateCursor(e); });
       wrap.addEventListener("blur", () => { spaceDown = false; });
 
-      // menu podręczne
+      // context menu
       let menuEl = null;
       const closeMenu = () => { menuEl?.remove(); menuEl = null; };
       const popup = (x, y, items) => {
@@ -278,7 +278,7 @@ async function readerDialog() {
       ]);
       const defaultHeader = () => (img ? { x: 0, y: 0, w: img.width, h: Math.round(img.height * 0.16) } : null);
 
-      // ---------- narzędzia ----------
+      // ---------- tools ----------
       const syncTools = () => { $$("rdToolPan").classList.toggle("on", tool === "pan"); $$("rdToolSel").classList.toggle("on", tool === "select"); updateCursor(null); };
       const setTool = (v) => { tool = v; try { localStorage.setItem("rd.tool", v); } catch {} syncTools(); };
       $$("rdToolPan").onclick = () => setTool("pan"); $$("rdToolSel").onclick = () => setTool("select");
@@ -288,7 +288,7 @@ async function readerDialog() {
       $$("rdFit").onclick = fit;
       $$("rd11").onclick = () => { const r = wrap.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, 1 / view.z); };
 
-      // ---------- księga i nawigacja ----------
+      // ---------- book and navigation ----------
       const join = (folder, name) => folder + (folder.includes("\\") ? "\\" : "/") + name;
       const label = () => {
         if (!book) { $$("rdPos").textContent = ""; return; }
@@ -369,7 +369,7 @@ async function readerDialog() {
         return res;
       };
 
-      // ---------- odczyt przez AI ----------
+      // ---------- reading through AI ----------
       const cropCanvas = () => {
         const c = document.createElement("canvas");
         const hr = headerRect;
@@ -432,7 +432,7 @@ async function readerDialog() {
         toast(R("answerLoaded"));
       };
 
-      // ---------- osoby ----------
+      // ---------- people ----------
       const treeSel = $$("rdTree");
       const drawTrees = () => { treeSel.innerHTML = trees.map((tr) => `<option value="${tr.id}" ${tr.id === pickTree ? "selected" : ""}>${esc(tr.name)}</option>`).join(""); };
       const personLabel = (p) => `${p.last_name} ${p.first_name}`.trim() + (p.maiden_name ? ` (z d. ${p.maiden_name})` : "") + (p.birth_year ? `, ${p.birth_year}` : "");
@@ -473,7 +473,7 @@ async function readerDialog() {
         ]);
       };
 
-      // ---------- zapis aktu ----------
+      // ---------- saving a record ----------
       $$("rdSave").onclick = async () => {
         if (!chosen.size) { toast(R("pickSomeone"), true); return; }
         const kind = $$("rdKind").value, date = $$("rdDate").value.trim(), place = $$("rdPlace").value.trim(), no = $$("rdNo").value.trim();
@@ -512,16 +512,16 @@ async function readerDialog() {
       };
 
       drawTrees(); loadPickList();
-      // wznowienie: ostatnia księga, jeśli istnieje
+      // resuming: the last book, if it exists
       call("scan_books").then((l) => { if (l.length && !book) status(R("hintBooks")); }).catch(() => {});
     },
   });
 }
 
-// ---------- propozycje uzupełnienia danych osób z aktu (było / będzie) ----------
-// Reguły (z wersji Windows, pkt 64): wiersz z INNĄ wartością w bazie jest pomarańczowy i NIGDY nie zaznaczony z góry; osoby wyraźnie
-// spoza rachunku (rocznik ±1 od aktu przy chrzcie, zmarły w innym roku przy zgonie) są pomijane; z góry zaznaczony jest tylko JEDYNY
-// pasujący bohater aktu — przy kilku kandydatach decyduje człowiek. Nic nie jest zapisywane bez kliknięcia „Zapisz zaznaczone”.
+// ---------- proposals to complete people's data from a record (was / will be) ----------
+// Rules: a row with a DIFFERENT value in the database is orange and NEVER pre-selected; people clearly
+// outside the count (a birth year ±1 from the record for a baptism, someone who died in another year for a death) are skipped; only the ONLY
+// matching protagonist of the record is pre-selected — with several candidates a human decides. Nothing is saved without clicking "Save selected".
 async function proposalsDialog({ kind, date, place, sourceId, ids }) {
   const year = (s) => { const m = /(?<!\d)(1[5-9]\d{2}|20\d{2})(?!\d)/.exec(s || ""); return m ? +m[1] : null; };
   const actYear = year(date);

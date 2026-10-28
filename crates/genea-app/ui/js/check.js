@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
-// Okna kontroli bieżącego drzewa (tylko do odczytu): „Kontrola danych (sprzeczności)” i „Kontrola plików i folderów”.
-// Wspólna lista problemów: waga, osoba, opis (tłumaczony po kodzie: <prefix>.<kod>); dwuklik otwiera osobę, a po jej
-// zamknięciu kontrola liczy się od nowa.
+// Check windows for the current tree (read-only): "Data check (contradictions)" and "Files and folders check".
+// A shared list of problems: severity, person, description (translated by code: <prefix>.<code>); a double click opens the person, and after
+// closing it the check is recomputed.
 
 async function issueListDialog({ title, command, prefix, hint, repairable = [] }) {
   if (!state.treeId) { toast(t("def.none"), true); return; }
