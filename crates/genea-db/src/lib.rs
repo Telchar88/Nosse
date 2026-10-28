@@ -15,6 +15,7 @@ mod mediascan;
 mod merge_person;
 mod migrate;
 mod places;
+pub mod pointer;
 mod rawsync;
 mod repair;
 mod repo;

@@ -85,7 +85,7 @@ fn site_a(root: &Path) -> (Site, Person, Uuid) {
 fn site_b(root: &Path, a: &Site) -> Site {
     let pack = a.export("start");
     let dir = root.join("B");
-    import_full(&pack, &dir).unwrap();
+    import_full(&pack, &dir, &dir).unwrap();
     Site::open(&dir)
 }
 

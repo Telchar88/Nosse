@@ -191,9 +191,9 @@ I18N.dict.en = {
 
   "db.engine": "Database engine", "db.engineHint": "a single file, no server; schema v{v}", "db.file": "Database file", "db.check": "Check database integrity",
   "db.ok": "The database is fine.", "db.problems": "Problems found: {n}.",
-  "db.location": "Data location", "db.dataDir": "Data folder (database, people's folders, settings)", "db.custom": "(custom)", "db.default": "(default)",
+  "db.location": "Data location", "db.dataDir": "Files folder (people's folders: photos, scans, documents)", "db.custom": "(custom)", "db.default": "(default)",
   "db.dataHint": "The database stores relative paths, so the whole folder can be moved elsewhere (another disk, a cloud folder). Data on a network drive is slower, and the database must not be open on two computers at once.",
-  "db.change": "Change location…", "db.copy": "Copy data to the new location", "db.copyHint": "Copies the database and people's folders. The old data stays where it is; delete it yourself once you have checked that everything works.",
+  "db.dbDir": "Database folder (database, settings, backups)", "db.dbDirHint": "By default the same as the files folder. Keep it outside a cloud-synced folder, even when the files are in the cloud.", "db.changeDb": "Change database folder…", "db.cloudWarn": "The chosen folder looks cloud-synced (OneDrive, Dropbox, Google Drive, iCloud). A database in such a folder can get corrupted. We recommend a local folder; you can send backups to the cloud.", "db.change": "Change files folder…", "db.copy": "Copy data to the new location", "db.copyHint": "Copies the database and people's folders. The old data stays where it is; delete it yourself once you have checked that everything works.",
   "db.apply": "Apply", "db.resetDefault": "Return to the default location",
   "db.confirmCopy": "Copy the data to “{dir}” and use that folder after restart?", "db.confirmUse": "Use the folder “{dir}” after restart (without copying)? If it contains a Genea database it will be opened; if it is empty, a new empty database will be created.",
   "db.confirmReset": "Return to the default data folder “{dir}” after restart? Data from the current location will not be copied or deleted.",

@@ -109,8 +109,8 @@ pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>, without
         Layout::current().ok_or("Ten program nie został zainstalowany instalatorem — aktualizację pobierz i zainstaluj ręcznie.")?;
     let m = state.updates.manifest.lock().map_err(err)?.clone().ok_or("Najpierw sprawdź dostępność aktualizacji.")?;
     let suffix = format!("przed_aktualizacja_{}", m.wersja);
-    let bsettings: BackupSettings = serde_json::from_value(read_settings_at(&state.data_dir)["backup"].clone()).unwrap_or_default();
-    let folder = backup_folder(&state.data_dir, &bsettings);
+    let bsettings: BackupSettings = serde_json::from_value(read_settings_at(&state.db_dir)["backup"].clone()).unwrap_or_default();
+    let folder = backup_folder(&state.db_dir, &bsettings);
     let backup_res = {
         let db = state.db.lock().map_err(err)?;
         backup::run(&db, &folder, Some(&suffix), &bsettings, local_now())
@@ -121,7 +121,7 @@ pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>, without
         Err(_) => None,
     };
     let settings_copied =
-        service::copy_settings(&[&state.default_dir, &state.data_dir], &folder.join(format!("ustawienia_{suffix}"))).unwrap_or(0);
+        service::copy_settings(&[&state.default_dir, &state.db_dir], &folder.join(format!("ustawienia_{suffix}"))).unwrap_or(0);
     let cancel = state.updates.cancel.clone();
     cancel.store(false, Ordering::Relaxed);
     let app2 = app.clone();

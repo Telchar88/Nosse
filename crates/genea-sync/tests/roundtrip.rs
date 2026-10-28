@@ -57,7 +57,7 @@ fn eksport_i_import_1_do_1() {
     assert_eq!(man.source_db_id, db.db_id().unwrap().to_string());
     assert_eq!(man.file_count, 2);
 
-    let imp = import_full(&pack, &dst).unwrap();
+    let imp = import_full(&pack, &dst, &dst).unwrap();
     assert_eq!(imp.files, 2);
 
     let db2 = Db::open(&dst.join("genea.sqlite")).unwrap();
@@ -79,7 +79,7 @@ fn import_odmawia_gdy_baza_istnieje() {
     let pack = tmp.path().join("a.genpak");
     let (db, _) = fixture(&src);
     export_genpak(&db, &src, &pack).unwrap();
-    assert!(import_full(&pack, &src).is_err());
+    assert!(import_full(&pack, &src, &src).is_err());
 }
 
 #[test]
@@ -125,5 +125,5 @@ fn import_odrzuca_uszkodzona_paczke() {
     let bad = tmp.path().join("bad.genpak");
     fs::File::create(&bad).unwrap().write_all(b"to nie jest zip").unwrap();
     assert!(read_manifest(&bad).is_err());
-    assert!(import_full(&bad, &tmp.path().join("x")).is_err());
+    assert!(import_full(&bad, &tmp.path().join("x"), &tmp.path().join("x")).is_err());
 }

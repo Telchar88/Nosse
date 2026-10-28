@@ -111,8 +111,8 @@ pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>, without
     let m = state.updates.manifest.lock().map_err(err)?.clone().ok_or("Najpierw sprawdź dostępność aktualizacji.")?;
     let suffix = format!("przed_aktualizacja_{}", m.wersja);
     // a backup of the SHARED database: through an open connection or by opening one for a moment
-    let data_dir = link::genea_data_dir(&state.app_dir);
-    let (bsettings, folder) = backup::settings_of_data_dir(&data_dir);
+    let (_, db_dir) = link::genea_dirs(&state.app_dir);
+    let (bsettings, folder) = backup::settings_of_db_dir(&db_dir);
     let backup_res: Result<std::path::PathBuf, String> = {
         let mut guard = state.link.lock().map_err(err)?;
         if guard.is_none() {
@@ -129,7 +129,7 @@ pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>, without
         Err(_) => None,
     };
     let settings_copied =
-        service::copy_settings(&[&state.app_dir, &data_dir], &folder.join(format!("ustawienia_foto_{suffix}"))).unwrap_or(0);
+        service::copy_settings(&[&state.app_dir, &db_dir], &folder.join(format!("ustawienia_foto_{suffix}"))).unwrap_or(0);
     let cancel = state.updates.cancel.clone();
     cancel.store(false, Ordering::Relaxed);
     let app2 = app.clone();

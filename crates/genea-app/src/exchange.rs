@@ -119,7 +119,7 @@ pub struct SyncOutcome {
 #[tauri::command]
 pub async fn sync_apply(state: tauri::State<'_, AppState>, path: String, decisions: genea_sync::Decisions) -> Res<SyncOutcome> {
     let settings = backup_settings_of(&state);
-    let folder = backup_folder(&state.data_dir, &settings);
+    let folder = backup_folder(&state.db_dir, &settings);
     let db = state.db.lock().map_err(err)?;
     backup::run(&db, &folder, Some("przed_synchronizacja"), &settings, local_now())
         .map_err(|e| format!("Nie udało się wykonać kopii bazy, więc nic nie zmieniono: {e}"))?;

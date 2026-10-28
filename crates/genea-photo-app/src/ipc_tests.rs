@@ -24,7 +24,7 @@ struct Harness {
 impl Harness {
     fn new() -> Harness {
         let dir = tempfile::tempdir().unwrap();
-        // the layout as in an installation: the Genea Foto directory next to the Genea directory (with the database), hence `genea_data_dir`
+        // the layout as in an installation: the Genea Foto directory next to the Genea directory (with the database), hence `genea_dirs`
         let app_dir = dir.path().join("pl.genea.foto");
         std::fs::create_dir_all(&app_dir).unwrap();
         let state = AppState {

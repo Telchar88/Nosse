@@ -92,15 +92,15 @@ pub async fn import_genpak(state: tauri::State<'_, AppState>, path: String) -> R
     let path = PathBuf::from(path);
     genea_sync::read_manifest(&path).map_err(err)?;
 
-    let db_file = state.data_dir.join("genea.sqlite");
-    let backup = state.data_dir.join(format!("genea.sqlite.przed_importem_{}", local_now().format("%Y%m%d_%H%M%S")));
+    let db_file = state.db_dir.join("genea.sqlite");
+    let backup = state.db_dir.join(format!("genea.sqlite.przed_importem_{}", local_now().format("%Y%m%d_%H%M%S")));
     *guard = Db::open_in_memory().map_err(err)?; // releases the database file
     if let Err(e) = std::fs::rename(&db_file, &backup) {
         // we must NOT stay on an in-memory database — anything written afterwards would be lost when the program closes
         *guard = Db::open(&db_file).map_err(err)?;
         return Err(format!("Nie można odłożyć obecnej bazy (czy Genea Foto jest otwarta?): {e}"));
     }
-    let result = genea_sync::import_full(&path, &state.data_dir);
+    let result = genea_sync::import_full(&path, &state.data_dir, &state.db_dir);
     if result.is_err() {
         let _ = std::fs::remove_file(&db_file);
         let _ = std::fs::rename(&backup, &db_file);

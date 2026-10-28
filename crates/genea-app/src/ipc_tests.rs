@@ -29,6 +29,7 @@ impl Harness {
         let db = genea_db::Db::open(&data_dir.join("genea.sqlite")).unwrap();
         let state = AppState {
             db: std::sync::Mutex::new(db),
+            db_dir: data_dir.clone(),
             data_dir,
             default_dir,
             startup_warning: None,
@@ -218,4 +219,35 @@ fn ustawienia_serwisy_i_polozenie_danych() {
     let tree = h.ok("create_tree", json!({ "name": "Domyślne" }));
     h.ok("set_default_tree", json!({ "treeId": tree["id"] }));
     assert_eq!(h.ok("get_default_tree", json!({})), tree["id"]);
+}
+
+#[test]
+fn baza_i_pliki_w_osobnych_folderach() {
+    let h = Harness::new();
+    let loc = h.ok("get_location", json!({}));
+    assert_eq!(loc["db_dir"], loc["data_dir"], "domyślnie baza leży razem z plikami");
+
+    // a relative path is refused; with a full path both folders are created and the pointer written
+    assert!(h.call("set_location", json!({ "path": "Dane", "copyData": false })).is_err());
+    let (files, db) = (h.dir.path().join("pliki"), h.dir.path().join("baza"));
+    h.ok("set_location", json!({ "path": files.to_string_lossy(), "copyData": false, "dbPath": db.to_string_lossy() }));
+    assert!(files.is_dir() && db.is_dir());
+    let pointer = std::fs::read_to_string(h.dir.path().join("app").join("location.json")).unwrap();
+    let v: Value = serde_json::from_str(&pointer).unwrap();
+    assert_eq!(v["data_dir"], json!(files.display().to_string()));
+    assert_eq!(v["db_dir"], json!(db.display().to_string()));
+
+    // copying data: the database lands in the database folder, the person folders in the files folder
+    let tree = h.ok("create_tree", json!({ "name": "Kopiowanie" }));
+    h.ok("save_person", json!({ "treeId": tree["id"], "person": person_json("Jan", "Nowak"), "isNew": true }));
+    let (files2, db2) = (h.dir.path().join("pliki2"), h.dir.path().join("baza2"));
+    let done = h.ok("set_location", json!({ "path": files2.to_string_lossy(), "copyData": true, "dbPath": db2.to_string_lossy() }));
+    assert!(done["files"].as_u64().unwrap() >= 1);
+    assert!(db2.join("genea.sqlite").is_file());
+    assert!(!files2.join("genea.sqlite").exists());
+    assert!(files2.join("Kopiowanie").join("Nowak").join("Nowak_Jan").is_dir());
+
+    // back to the defaults removes the pointer
+    h.ok("set_location", json!({ "path": "", "copyData": false }));
+    assert!(!h.dir.path().join("app").join("location.json").exists());
 }

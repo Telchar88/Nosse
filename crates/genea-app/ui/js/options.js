@@ -105,7 +105,9 @@ async function servicesDialog() {
 // ---------- the database and file location ----------
 async function databaseDialog() {
   const loc = await call("get_location");
-  let pending = ""; // the new folder chosen
+  let pending = ""; // the new folder for the people's files chosen
+  let pendingDb = ""; // the new folder for the database chosen
+  const cloud = (p) => /onedrive|dropbox|google ?drive|icloud|\\box\\|\\mega\\/i.test(p || "");
   await openDialog({
     title: t("m.database").replace("…", ""), wide: true,
     bodyHtml: `<div class="grid">
@@ -116,6 +118,9 @@ async function databaseDialog() {
         <div class="full"><label>${esc(t("db.dataDir"))}</label><div>${esc(loc.data_dir)} <span class="hint">${loc.custom ? esc(t("db.custom")) : esc(t("db.default"))}</span></div>
           <div class="hint">${esc(t("db.dataHint"))}</div></div>
         <div class="full btnrow"><button id="dbPick">${esc(t("db.change"))}</button><b id="dbNew"></b></div>
+        <div class="full"><label>${esc(t("db.dbDir"))}</label><div>${esc(loc.db_dir)}</div>
+          <div class="hint">${esc(t("db.dbDirHint"))}</div></div>
+        <div class="full btnrow"><button id="dbPickDb">${esc(t("db.changeDb"))}</button><b id="dbNewDb"></b></div>
         <div class="full"><label class="radios"><input type="checkbox" id="dbCopy" checked> ${esc(t("db.copy"))}</label>
           <div class="hint">${esc(t("db.copyHint"))}</div></div>
         <div class="full btnrow"><button id="dbApply" class="primary" disabled>${esc(t("db.apply"))}</button>
@@ -133,18 +138,27 @@ async function databaseDialog() {
         const p = await pickFolder(t("db.change"));
         if (p) { pending = p; ov.querySelector("#dbNew").textContent = p; ov.querySelector("#dbApply").disabled = false; }
       };
-      const finish = async (path, copy) => {
-        const r = await call("set_location", { path, copyData: copy });
+      ov.querySelector("#dbPickDb").onclick = async () => {
+        const p = await pickFolder(t("db.changeDb"));
+        if (p) { pendingDb = p; ov.querySelector("#dbNewDb").textContent = p; ov.querySelector("#dbApply").disabled = false; }
+      };
+      const finish = async (path, copy, dbPath) => {
+        const r = await call("set_location", { path, copyData: copy, dbPath });
         toast(copy ? t("db.copied", { files: r.files, mb: r.megabytes.toFixed(1) }) : t("db.saved"));
         if (await askConfirm(t("db.restartTitle"), esc(t("db.restartAsk")), t("db.restart"))) await invoke("restart_app");
       };
       ov.querySelector("#dbApply").onclick = async () => {
-        if (!pending) return;
+        if (!pending && !pendingDb) return;
         const copy = ov.querySelector("#dbCopy").checked;
-        if (await askConfirm(t("db.apply"), esc(t(copy ? "db.confirmCopy" : "db.confirmUse", { dir: pending })), t("db.apply"))) await finish(pending, copy);
+        // what stays unchanged keeps its current value (a separate database folder must not silently join the files)
+        const path = pending || loc.data_dir;
+        const dbPath = pendingDb || (loc.db_dir !== loc.data_dir ? loc.db_dir : "");
+        const dir = [pending, pendingDb].filter(Boolean).join(" + ");
+        const warn = cloud(dbPath || path) ? `<p><b>${esc(t("db.cloudWarn"))}</b></p>` : "";
+        if (await askConfirm(t("db.apply"), warn + esc(t(copy ? "db.confirmCopy" : "db.confirmUse", { dir })), t("db.apply"))) await finish(path, copy, dbPath);
       };
       const reset = ov.querySelector("#dbReset");
-      if (reset) reset.onclick = async () => { if (await askConfirm(t("db.resetDefault"), esc(t("db.confirmReset", { dir: loc.default_dir })), t("db.resetDefault"))) await finish("", false); };
+      if (reset) reset.onclick = async () => { if (await askConfirm(t("db.resetDefault"), esc(t("db.confirmReset", { dir: loc.default_dir })), t("db.resetDefault"))) await finish("", false, ""); };
     },
   });
 }

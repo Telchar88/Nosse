@@ -201,16 +201,17 @@ pub fn read_manifest(genpak: &Path) -> Result<Manifest> {
     Ok(m)
 }
 
-/// A full 1:1 import into an EMPTY data directory (no existing database). Unpacks files
+/// A full 1:1 import into an EMPTY data directory (files) and database directory (usually the same; no existing database). Unpacks files
 /// with SHA-256 verification, recreates person folders and gives the copy a new `db_id`
 /// (saving the previous one as `origin_db_id`).
-pub fn import_full(genpak: &Path, data_dir: &Path) -> Result<ImportReport> {
+pub fn import_full(genpak: &Path, data_dir: &Path, db_dir: &Path) -> Result<ImportReport> {
     let manifest = read_manifest(genpak)?;
-    let db_path = data_dir.join(DB_FILE);
+    let db_path = db_dir.join(DB_FILE);
     if db_path.exists() {
-        return Err(SyncError::Invalid("W katalogu danych jest już baza. Pełny import działa tylko do pustej bazy.".into()));
+        return Err(SyncError::Invalid("W folderze bazy jest już baza. Pełny import działa tylko do pustej bazy.".into()));
     }
     fs::create_dir_all(data_dir)?;
+    fs::create_dir_all(db_dir)?;
     let mut zip = zip::ZipArchive::new(File::open(genpak)?)?;
 
     // 1. the database into a temporary file (migrations on open upgrade an older schema)

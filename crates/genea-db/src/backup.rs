@@ -112,13 +112,13 @@ pub fn select_to_keep(
     keep
 }
 
-/// The backup settings and backup folder saved by Genea in `<data dir>/settings.json` (an empty folder = `<data dir>/kopie`).
+/// The backup settings and backup folder saved by Genea in `<db dir>/settings.json` (an empty folder = `<db dir>/kopie`).
 /// Genea Foto uses this so that a pre-update backup lands where all the others do.
-pub fn settings_of_data_dir(data_dir: &Path) -> (BackupSettings, PathBuf) {
+pub fn settings_of_db_dir(db_dir: &Path) -> (BackupSettings, PathBuf) {
     let v: serde_json::Value =
-        std::fs::read_to_string(data_dir.join("settings.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        std::fs::read_to_string(db_dir.join("settings.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let s: BackupSettings = serde_json::from_value(v["backup"].clone()).unwrap_or_default();
-    let folder = if s.folder.trim().is_empty() { data_dir.join("kopie") } else { PathBuf::from(s.folder.trim()) };
+    let folder = if s.folder.trim().is_empty() { db_dir.join("kopie") } else { PathBuf::from(s.folder.trim()) };
     (s, folder)
 }
 

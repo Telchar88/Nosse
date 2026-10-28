@@ -17,6 +17,7 @@ const GENEA_DIR: &str = "pl.genea.app";
 
 pub struct Link {
     pub db: Db,
+    /// The person folders; paths in the database are relative to it.
     pub data_dir: PathBuf,
     /// The database was opened by a newer version of the program (a description for the warning).
     pub newer: Option<String>,
@@ -56,16 +57,11 @@ pub struct NewPerson {
     pub notes: String,
 }
 
-/// Genea's data directory: the pointer in `<AppData>\pl.genea.app\location.json`, otherwise that directory.
-pub fn genea_data_dir(foto_dir: &Path) -> PathBuf {
+/// Genea's directories `(data_dir, db_dir)`: the pointer in `<AppData>\pl.genea.app\location.json`, otherwise that directory.
+/// `data_dir` holds the person folders, `db_dir` the database, settings and backups (the same unless set separately).
+pub fn genea_dirs(foto_dir: &Path) -> (PathBuf, PathBuf) {
     let default_dir = foto_dir.parent().map(|p| p.join(GENEA_DIR)).unwrap_or_else(|| foto_dir.join(GENEA_DIR));
-    std::fs::read_to_string(default_dir.join("location.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-        .and_then(|v| v["data_dir"].as_str().map(|s| s.trim().to_string()))
-        .filter(|s| !s.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or(default_dir)
+    genea_db::pointer::dirs(&default_dir)
 }
 
 pub fn person_dto(p: &Person) -> PersonDto {
@@ -99,10 +95,12 @@ pub fn person_dto(p: &Person) -> PersonDto {
 
 impl Link {
     pub fn open(foto_dir: &Path) -> Result<Link, String> {
-        let data_dir = genea_data_dir(foto_dir);
-        let file = data_dir.join(DB_FILE);
+        let (data_dir, db_dir) = genea_dirs(foto_dir);
+        let file = db_dir.join(DB_FILE);
         // The database shared with Genea. When there is none yet, we create it here (the same file and schema) — Genea will pick it up on its first start.
-        std::fs::create_dir_all(&data_dir).map_err(|e| format!("Nie można utworzyć katalogu danych ({}): {e}", data_dir.display()))?;
+        for dir in [&data_dir, &db_dir] {
+            std::fs::create_dir_all(dir).map_err(|e| format!("Nie można utworzyć katalogu danych ({}): {e}", dir.display()))?;
+        }
         // a database from a newer version opens anyway (migrations are purely additive), but with a warning
         let own = env!("CARGO_PKG_VERSION");
         let (db, mut newer) = match Db::open(&file) {
@@ -191,15 +189,26 @@ mod tests {
     }
 
     #[test]
-    fn katalog_danych_z_wskaznika_albo_domyslny() {
+    fn katalogi_z_wskaznika_albo_domyslne() {
         let tmp = tempfile::tempdir().unwrap();
         let foto = tmp.path().join("pl.genea.foto");
         let genea = tmp.path().join("pl.genea.app");
         std::fs::create_dir_all(&genea).unwrap();
-        assert_eq!(genea_data_dir(&foto), genea);
+        assert_eq!(genea_dirs(&foto), (genea.clone(), genea.clone()));
         let custom = tmp.path().join("gdzie_indziej");
         std::fs::write(genea.join("location.json"), format!("{{\"data_dir\": {:?}}}", custom.to_string_lossy())).unwrap();
-        assert_eq!(genea_data_dir(&foto), custom);
+        assert_eq!(genea_dirs(&foto), (custom.clone(), custom.clone()));
+        // the database in a separate folder; the files stay where they were
+        let db = tmp.path().join("baza");
+        std::fs::write(
+            genea.join("location.json"),
+            format!("{{\"data_dir\": {:?}, \"db_dir\": {:?}}}", custom.to_string_lossy(), db.to_string_lossy()),
+        )
+        .unwrap();
+        assert_eq!(genea_dirs(&foto), (custom, db.clone()));
+        let link = Link::open(&foto).unwrap();
+        assert!(db.join("genea.sqlite").is_file(), "the database is created in the database folder");
+        assert!(!link.data_dir.join("genea.sqlite").exists());
     }
 
     #[test]

@@ -85,7 +85,7 @@ pub async fn inspection_create<R: tauri::Runtime>(
 #[tauri::command]
 pub async fn inspection_apply(state: tauri::State<'_, AppState>, tree_id: Uuid) -> Res<genea_import::InspectionApplyReport> {
     let settings = backup_settings_of(&state);
-    let folder = backup_folder(&state.data_dir, &settings);
+    let folder = backup_folder(&state.db_dir, &settings);
     let db = state.db.lock().map_err(err)?;
     let path = inspection_path(&state, &db, tree_id)?;
     if !path.is_file() {

@@ -32,7 +32,10 @@ use tauri::Manager;
 
 struct AppState {
     db: Mutex<Db>,
+    /// The person folders (photos, scans, documents); database paths are relative to it.
     data_dir: PathBuf,
+    /// The database, settings.json and the default backup folder (the same as `data_dir` unless configured separately).
+    db_dir: PathBuf,
     /// The fixed application directory (location.json lies here); data_dir may point elsewhere.
     default_dir: PathBuf,
     startup_warning: Option<String>,
@@ -199,15 +202,16 @@ fn main() {
         .setup(|app| {
             let default_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&default_dir)?;
-            let (data_dir, mut startup_warning) = location::resolve_data_dir(&default_dir);
+            let (data_dir, db_dir, mut startup_warning) = location::resolve_dirs(&default_dir);
             let rolled_back = std::env::args().find_map(|a| a.strip_prefix("--wycofano=").map(String::from));
-            let (db, db_newer) = open_database(&data_dir.join(location::DB_FILE), rolled_back.is_some())?;
-            if let Some(w) = backups::auto_backup(&db, &data_dir) {
+            let (db, db_newer) = open_database(&db_dir.join(location::DB_FILE), rolled_back.is_some())?;
+            if let Some(w) = backups::auto_backup(&db, &db_dir) {
                 startup_warning = Some(startup_warning.map(|x| format!("{x} {w}")).unwrap_or(w));
             }
             app.manage(AppState {
                 db: Mutex::new(db),
                 data_dir,
+                db_dir,
                 default_dir,
                 startup_warning,
                 db_newer,

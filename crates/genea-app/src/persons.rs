@@ -40,7 +40,7 @@ pub fn merge_preview(state: tauri::State<AppState>, keep: Uuid, remove: Uuid) ->
 #[tauri::command]
 pub async fn merge_persons(state: tauri::State<'_, AppState>, keep: Uuid, removes: Vec<Uuid>) -> Res<Vec<genea_db::MergeReport>> {
     let settings = backup_settings_of(&state);
-    let folder = backup_folder(&state.data_dir, &settings);
+    let folder = backup_folder(&state.db_dir, &settings);
     let db = state.db.lock().map_err(err)?;
     backup::run(&db, &folder, Some("przed_scalaniem"), &settings, local_now())
         .map_err(|e| format!("Nie udało się wykonać kopii bazy, więc nic nie scalono: {e}"))?;

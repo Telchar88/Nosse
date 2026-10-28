@@ -191,9 +191,9 @@ I18N.dict.pl = {
 
   "db.engine": "Silnik bazy", "db.engineHint": "jeden plik, bez serwera; schemat v{v}", "db.file": "Plik bazy", "db.check": "Sprawdź spójność bazy",
   "db.ok": "Baza jest w porządku.", "db.problems": "Znaleziono problemów: {n}.",
-  "db.location": "Położenie danych", "db.dataDir": "Katalog danych (baza, foldery osób, ustawienia)", "db.custom": "(własny)", "db.default": "(domyślny)",
+  "db.location": "Położenie danych", "db.dataDir": "Katalog plików (foldery osób: zdjęcia, skany, dokumenty)", "db.custom": "(własny)", "db.default": "(domyślny)",
   "db.dataHint": "W bazie są ścieżki względne, więc cały katalog można przenieść w inne miejsce (dysk, folder chmury). Dane zapisane na dysku sieciowym działają wolniej, a baza nie powinna być otwarta jednocześnie na dwóch komputerach.",
-  "db.change": "Zmień położenie…", "db.copy": "Skopiuj dane do nowego miejsca", "db.copyHint": "Kopiuje bazę i foldery osób. Stare dane zostają w dotychczasowym miejscu, usuniesz je sam po sprawdzeniu, że wszystko działa.",
+  "db.dbDir": "Folder bazy (baza, ustawienia, kopie zapasowe)", "db.dbDirHint": "Domyślnie ten sam co folder plików. Warto go trzymać poza folderem synchronizowanym przez chmurę, nawet jeśli pliki są w chmurze.", "db.changeDb": "Zmień folder bazy…", "db.cloudWarn": "Wybrany folder wygląda na synchronizowany przez chmurę (OneDrive, Dropbox, Dysk Google, iCloud). Baza w takim folderze może się uszkodzić. Zalecamy folder lokalny; kopie zapasowe możesz kierować do chmury.", "db.change": "Zmień folder plików…", "db.copy": "Skopiuj dane do nowego miejsca", "db.copyHint": "Kopiuje bazę i foldery osób. Stare dane zostają w dotychczasowym miejscu, usuniesz je sam po sprawdzeniu, że wszystko działa.",
   "db.apply": "Zastosuj", "db.resetDefault": "Wróć do położenia domyślnego",
   "db.confirmCopy": "Skopiować dane do „{dir}” i używać tego folderu po ponownym uruchomieniu?", "db.confirmUse": "Używać folderu „{dir}” po ponownym uruchomieniu (bez kopiowania)? Jeśli jest tam baza Genei, zostanie otwarta; jeśli folder jest pusty, powstanie nowa, pusta baza.",
   "db.confirmReset": "Wrócić do domyślnego katalogu danych „{dir}” po ponownym uruchomieniu? Dane z obecnego położenia nie zostaną skopiowane ani skasowane.",
