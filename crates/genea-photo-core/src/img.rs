@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Podstawowe typy obrazu: RGB 8-bit (przeplot) i jeden kanał 8-bit. Zero zależności poza standardową biblioteką.
+//! Basic image types: 8-bit RGB (interleaved) and a single 8-bit channel. Zero dependencies beyond the standard library.
 
 use rayon::prelude::*;
 
@@ -8,7 +8,7 @@ use rayon::prelude::*;
 pub struct Img {
     pub w: usize,
     pub h: usize,
-    /// R,G,B,R,G,B,… (długość = w·h·3)
+    /// R,G,B,R,G,B,… (length = w·h·3)
     pub data: Vec<u8>,
 }
 
@@ -35,7 +35,7 @@ impl Img {
         let i = (y * self.w + x) * 3;
         [self.data[i], self.data[i + 1], self.data[i + 2]]
     }
-    /// Rozdziela na trzy płaszczyzny.
+    /// Splits into three planes.
     pub fn split(&self) -> [Gray; 3] {
         let n = self.w * self.h;
         let mut p = [vec![0u8; n], vec![0u8; n], vec![0u8; n]];
@@ -57,7 +57,7 @@ impl Img {
         }
         Img { w: r.w, h: r.h, data }
     }
-    /// Obrót o wielokrotność 90° (0, 90, 180, 270 zgodnie z ruchem wskazówek zegara).
+    /// Rotation by a multiple of 90° (0, 90, 180, 270 clockwise).
     pub fn rotated(&self, deg: i32) -> Img {
         match deg.rem_euclid(360) {
             90 => {
@@ -96,7 +96,7 @@ impl Img {
             _ => self.clone(),
         }
     }
-    /// Wycinek (współrzędne przycięte do obrazu).
+    /// A crop (coordinates clamped to the image).
     pub fn crop(&self, x: usize, y: usize, w: usize, h: usize) -> Img {
         let x = x.min(self.w);
         let y = y.min(self.h);
@@ -109,7 +109,7 @@ impl Img {
         }
         o
     }
-    /// Zmniejsza tak, by dłuższy bok miał co najwyżej `max_side` (filtr powierzchniowy/trójkątny); nie powiększa.
+    /// Shrinks so that the longer side is at most `max_side` (an area/triangle filter); does not enlarge.
     pub fn downscaled(&self, max_side: usize) -> Img {
         let long = self.w.max(self.h);
         if long <= max_side {
@@ -118,7 +118,7 @@ impl Img {
         let k = max_side as f64 / long as f64;
         self.resized(((self.w as f64 * k).round() as usize).max(1), ((self.h as f64 * k).round() as usize).max(1))
     }
-    /// Zmiana rozmiaru: uśrednianie obszarów (zmniejszanie) albo interpolacja dwuliniowa (powiększanie).
+    /// Resizing: area averaging (shrinking) or bilinear interpolation (enlarging).
     pub fn resized(&self, nw: usize, nh: usize) -> Img {
         if nw == self.w && nh == self.h {
             return self.clone();
@@ -129,7 +129,7 @@ impl Img {
         o.data.par_chunks_mut(nw * 3).enumerate().for_each(|(y, row)| {
             for x in 0..nw {
                 if xs > 1.0 || ys > 1.0 {
-                    // średnia z prostokąta źródłowego
+                    // the mean over the source rectangle
                     let x0 = (x as f64 * xs).floor() as usize;
                     let x1 = (((x + 1) as f64 * xs).ceil() as usize).min(self.w).max(x0 + 1);
                     let y0 = (y as f64 * ys).floor() as usize;
@@ -191,7 +191,7 @@ impl Gray {
     }
 }
 
-/// Zaokrąglenie z nasyceniem do u8 (jak `saturate_cast<uchar>`).
+/// Rounding with saturation to u8 (like `saturate_cast<uchar>`).
 #[inline]
 pub fn sat(v: f32) -> u8 {
     v.round().clamp(0.0, 255.0) as u8

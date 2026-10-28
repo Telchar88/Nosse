@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Odszumianie non-local means (odpowiednik `fastNlMeansDenoisingColored`): obraz → Lab, osobno jasność (h) i barwa (h),
-//! okno szablonu 7×7, okno wyszukiwania 15×15. Waga = exp(-d²/h²), gdzie d² to średnia kwadratów różnic w szablonie
-//! (dla barwy: średnia z obu kanałów). Dla przesunięcia (dx, dy) różnice liczone są raz na całym obrazie i sumowane
-//! filtrem pudełkowym, więc koszt to ~okno wyszukiwania × liczba pikseli, rozłożony na wszystkie rdzenie.
+//! Non-local means denoising (the equivalent of `fastNlMeansDenoisingColored`): image → Lab, luminance (h) and color (h) separately,
+//! a 7×7 template window, a 15×15 search window. Weight = exp(-d²/h²), where d² is the mean of squared differences in the template
+//! (for color: the mean over both channels). For a shift (dx, dy) the differences are computed once over the whole image and summed
+//! with a box filter, so the cost is ~ the search window × the pixel count, spread over all cores.
 
 use rayon::prelude::*;
 
@@ -19,7 +19,7 @@ pub fn denoise_colored(src: &Img, h: f32, template: usize, search: usize) -> Img
     from_lab(&l2, &a2, &b2)
 }
 
-/// NLM dla 1 lub 2 płaszczyzn liczonych wspólnym dystansem.
+/// NLM for 1 or 2 planes computed with a shared distance.
 pub fn nlm_planes(planes: &[&Gray], h: f32, template: usize, search: usize) -> Vec<Gray> {
     let (w, hh) = (planes[0].w, planes[0].h);
     let cn = planes.len();
@@ -42,21 +42,21 @@ pub fn nlm_planes(planes: &[&Gray], h: f32, template: usize, search: usize) -> V
         })
         .collect();
 
-    // waga z tablicy: x = dist·inv = (średni kwadrat różnic)/(h²·cn); exp(-x) próbkowane po 1/BINS_PER_UNIT
+    // the weight from a table: x = dist·inv = (mean squared difference)/(h²·cn); exp(-x) sampled every 1/BINS_PER_UNIT
     const RANGE: f32 = 10.0; // dla x ≥ RANGE waga < 5e-5 — pomijamy
     const BINS: usize = 1024;
     let scale = BINS as f32 / RANGE;
     let lut: Vec<f32> = (0..BINS).map(|i| (-((i as f32 + 0.5) / scale)).exp()).collect();
     let mul = scale / (h * h * cn as f32 * (template * template) as f32);
 
-    let (dw, dh) = (w + 2 * tr, hh + 2 * tr); // obszar różnic: obraz z marginesem szablonu
+    let (dw, dh) = (w + 2 * tr, hh + 2 * tr); // the differences area: the image with a template margin
     let mut sum_w = vec![0f32; w * hh];
     let mut sum_v = vec![0f32; w * hh * cn];
     let block = 16usize;
     let mut hs = vec![0u32; dh * w];
     for oy in -(sr as isize)..=(sr as isize) {
         for ox in -(sr as isize)..=(sr as isize) {
-            // A: różnice kwadratowe i suma pozioma okna `template` dla każdego wiersza obszaru
+            // A: squared differences and the horizontal sum of the `template` window for each row of the area
             hs.par_chunks_mut(w).enumerate().for_each_init(
                 || vec![0u32; dw],
                 |d, (y, row)| {
@@ -86,7 +86,7 @@ pub fn nlm_planes(planes: &[&Gray], h: f32, template: usize, search: usize) -> V
                     }
                 },
             );
-            // B: suma pionowa (przesuwane okno w obrębie bloku wierszy), waga z tablicy, akumulacja
+            // B: the vertical sum (a sliding window within a block of rows), the weight from the table, accumulation
             let hs_ref = &hs;
             let padded_ref = &padded;
             sum_w.par_chunks_mut(block * w).zip(sum_v.par_chunks_mut(block * w * cn)).enumerate().for_each(|(bi, (wchunk, vchunk))| {
@@ -161,7 +161,7 @@ mod tests {
         let (clean, noisy) = noisy(7);
         let den = denoise_colored(&noisy, 8.0, 7, 15);
         assert!(mse(&den, &clean) < mse(&noisy, &clean) * 0.5, "mse {} -> {}", mse(&noisy, &clean), mse(&den, &clean));
-        // krawędź nadal ostra: piksele tuż po obu stronach różnią się o ponad 90
+        // the edge is still sharp: pixels right on both sides differ by more than 90
         let l = den.px(30, 32)[0] as i32;
         let r = den.px(34, 32)[0] as i32;
         assert!(r - l > 90, "krawędź rozmyta: {l} / {r}");

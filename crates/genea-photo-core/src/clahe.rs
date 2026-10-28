@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! CLAHE (adaptacyjne wyrównanie histogramu z ograniczeniem kontrastu) — odpowiednik `createCLAHE(clip, 8×8)` OpenCV.
+//! CLAHE (contrast-limited adaptive histogram equalization) — the equivalent of OpenCV's `createCLAHE(clip, 8×8)`.
 
 use rayon::prelude::*;
 
@@ -8,7 +8,7 @@ use crate::img::{reflect101, Gray};
 
 pub fn clahe(src: &Gray, clip_limit: f64, tiles: usize) -> Gray {
     let (w, h) = (src.w, src.h);
-    // uzupełnienie do wielokrotności liczby kafelków (odbicie od brzegu)
+    // padding to a multiple of the tile count (reflected at the edge)
     let pw = w.div_ceil(tiles) * tiles;
     let ph = h.div_ceil(tiles) * tiles;
     let padded: Vec<u8> = if (pw, ph) == (w, h) {
@@ -28,7 +28,7 @@ pub fn clahe(src: &Gray, clip_limit: f64, tiles: usize) -> Gray {
     let clip = ((clip_limit * area / 256.0).max(1.0)) as u32;
     let scale = 255.0 / area;
 
-    // tablice przejścia dla każdego kafelka
+    // lookup tables for each tile
     let luts: Vec<[u8; 256]> = (0..tiles * tiles)
         .into_par_iter()
         .map(|t| {
@@ -101,7 +101,7 @@ mod tests {
     fn niski_kontrast_zostaje_rozciagniety() {
         let mut g = Gray::new(64, 64);
         for i in 0..64 * 64 {
-            g.data[i] = 100 + ((i * 7) % 20) as u8; // wąski zakres 100..119
+            g.data[i] = 100 + ((i * 7) % 20) as u8; // a narrow range 100..119
         }
         let out = clahe(&g, 4.0, 8);
         let (mn, mx) = (out.data.iter().min().unwrap(), out.data.iter().max().unwrap());

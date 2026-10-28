@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Domalowywanie (inpainting) metodą Telei (Fast Marching) — odpowiednik `Cv2.Inpaint(..., Telea)`.
-//! Maska: niezerowe piksele = do zamalowania. Pracuje na RGB, każdy kanał z tymi samymi wagami.
+//! Inpainting with Telea's method (Fast Marching) — the equivalent of OpenCV's `Inpaint(..., Telea)`.
+//! Mask: nonzero pixels = to be painted over. Works on RGB, every channel with the same weights.
 //!
-//! Uproszczenie względem OpenCV (świadome): `InpaintMethod.NS` (Naviera–Stokesa), używany dawniej do zagięć, jest
-//! zastąpiony tą samą metodą Telei — obie dają tu zbliżony efekt, a NS jest znacznie bardziej skomplikowany.
+//! A deliberate simplification relative to OpenCV: `InpaintMethod.NS` (Navier–Stokes), once used for creases, is
+//! replaced by the same Telea method — both give a similar effect here, and NS is considerably more complicated.
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -32,7 +32,7 @@ impl Field {
     fn inb(&self, x: isize, y: isize) -> bool {
         x >= 0 && y >= 0 && (x as usize) < self.w && (y as usize) < self.h
     }
-    /// Rozwiązanie równania eikonalnego z dwóch sąsiadów (jak `FastMarching_solve`).
+    /// Solving the eikonal equation from two neighbors (like `FastMarching_solve`).
     fn solve(&self, x1: isize, y1: isize, x2: isize, y2: isize) -> f32 {
         let known = |x: isize, y: isize| self.inb(x, y) && self.flag[self.i(x, y)] == KNOWN;
         let (k1, k2) = (known(x1, y1), known(x2, y2));
@@ -89,8 +89,8 @@ pub fn telea(src: &Img, mask: &Gray, radius: usize) -> Img {
         }
     }
 
-    // 1. Odległość od otworu dla znanych pikseli w pobliżu (potrzebna do wag „poziomu”): marsz na zewnątrz,
-    //    do `range + 1` od brzegu. Znane piksele dalej zostają z T = 0.
+    // 1. The distance from the hole for known pixels nearby (needed for the "level" weights): a march outwards,
+    // up to `range + 1` from the edge. Farther known pixels keep T = 0.
     {
         let mut g = Field { w, h, flag: vec![INSIDE; w * h], t: vec![BIG; w * h] };
         let mut heap: BinaryHeap<Reverse<(u32, usize)>> = BinaryHeap::new();
@@ -100,7 +100,7 @@ pub fn telea(src: &Img, mask: &Gray, radius: usize) -> Img {
                 if f.flag[i] != INSIDE {
                     continue;
                 }
-                // piksele otworu są „znane” w tym marszu (T = 0), a rośnie on w znany obszar
+                // hole pixels are "known" in this march (T = 0), and it grows into the known area
                 g.flag[i] = KNOWN;
                 g.t[i] = 0.0;
             }
@@ -151,8 +151,8 @@ pub fn telea(src: &Img, mask: &Gray, radius: usize) -> Img {
         }
     }
 
-    // 2. Marsz do wnętrza otworu. Pasmo startowe = znane piksele przy otworze (T = 0); każdy piksel otworu jest
-    //    wypełniany w chwili wejścia do pasma (jak w OpenCV), z sąsiadów znanych lub już wypełnionych.
+    // 2. The march into the hole. The starting band = known pixels next to the hole (T = 0); each hole pixel is
+    // filled when it enters the band (as in OpenCV), from known or already filled neighbors.
     let mut heap: BinaryHeap<Reverse<(u32, usize)>> = BinaryHeap::new();
     for y in 0..h as isize {
         for x in 0..w as isize {
@@ -312,7 +312,7 @@ mod tests {
             }
         }
         assert!(worst <= 12, "największy błąd w otworze: {worst}");
-        // poza maską nic się nie zmienia
+        // nothing changes outside the mask
         assert_eq!(fixed.px(5, 5), dirty.px(5, 5));
     }
 

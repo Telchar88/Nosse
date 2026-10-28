@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Przegląd katalogu: ile zdjęć ma twarze (YuNet). faces_scan <katalog> [rysuj_nazwa_pliku.jpg wyjscie.jpg]
+//! A directory survey: how many photos have faces (YuNet). faces_scan <dir> [draw_file_name.jpg output.jpg]
 use genea_photo_core::{faces, imageio, Img};
 use std::path::Path;
 
@@ -44,7 +44,7 @@ fn main() {
         }
         imageio::save(&out.downscaled(1600), Path::new(&a[3]), 88, false).unwrap();
         println!("twarzy: {}", found.len());
-        // odciski pierwszej twarzy i porównanie ze wszystkimi pozostałymi
+        // embeddings of the first face and a comparison with all the others
         let embs: Vec<Vec<f32>> = found.iter().filter_map(|f| faces::embed(&img, &f.landmarks).ok()).collect();
         if embs.len() > 1 {
             println!("podobieństwo 0↔1: {:.2}", faces::similarity_of(&embs[0], &embs[1]));

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Wykrywanie (YuNet) i rozpoznawanie (SFace) twarzy modelami ONNX uruchamianymi przez `tract` (czysty Rust).
-//! Port `FaceDetector`/`FaceRecognizer` z wersji C#: ten sam dekoder 12 wyjść YuNet, ta sama normalizacja odcisku.
-//! Model wykrywania daje ramkę i 5 punktów (oczy, nos, kąciki ust); odcisk = 128 liczb z wyrównanego wycinka 112×112.
+//! Face detection (YuNet) and recognition (SFace) with ONNX models run through `tract` (pure Rust).
+//! A port of OpenCV's `FaceDetector`/`FaceRecognizer`: the same 12-output YuNet decoder, the same embedding normalization.
+//! The detection model gives a box and 5 landmarks (eyes, nose, mouth corners); an embedding = 128 numbers from an aligned 112×112 crop.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -14,7 +14,7 @@ use crate::img::Img;
 
 pub const YUNET_FILE: &str = "yunet_2023mar.onnx";
 pub const SFACE_FILE: &str = "sface_2021dec.onnx";
-/// Zapisywana przy odcisku — odciski z RÓŻNYCH modeli są nieporównywalne.
+/// Stored with an embedding — embeddings from DIFFERENT models are not comparable.
 pub const MODEL_NAME: &str = "sface_2021dec";
 pub const DIM: usize = 128;
 pub const SUGGEST_THRESHOLD: f32 = 0.45;
@@ -27,7 +27,7 @@ pub struct Face {
     pub w: i32,
     pub h: i32,
     pub confidence: f32,
-    /// 0,1 = oczy, 2 = nos, 3,4 = kąciki ust (współrzędne w pikselach obrazu wejściowego)
+    /// 0,1 = eyes, 2 = nose, 3,4 = mouth corners (coordinates in pixels of the input image)
     pub landmarks: [(f32, f32); 5],
 }
 
@@ -40,7 +40,7 @@ struct Loaded {
 
 static DIRS: OnceLock<Mutex<Vec<PathBuf>>> = OnceLock::new();
 
-/// Dodatkowy katalog, w którym szukamy modeli (poza katalogiem programu i `models/` obok niego).
+/// An extra directory where we look for models (besides the program directory and the `models/` next to it).
 pub fn add_model_dir(p: impl Into<PathBuf>) {
     DIRS.get_or_init(|| Mutex::new(Vec::new())).lock().unwrap().push(p.into());
 }
@@ -71,7 +71,7 @@ pub fn recognizer_available() -> bool {
 
 fn load(path: &Path, shape: [usize; 4]) -> Result<Loaded, String> {
     let model = tract_onnx::onnx()
-        .with_ignore_value_info(true) // kształty pośrednie w pliku są na stałe 640×640 — wymiary liczymy sami
+        .with_ignore_value_info(true) // the intermediate shapes in the file are fixed at 640×640 — we compute the dimensions ourselves
         .model_for_path(path)
         .and_then(|m| m.with_input_fact(0, f32::fact(shape).into()))
         .and_then(|m| m.into_optimized())
@@ -87,7 +87,7 @@ fn run(l: &Loaded, input: Tensor) -> Result<Vec<(String, Tensor)>, String> {
     Ok(out.into_iter().enumerate().map(|(i, t)| (l.outputs.get(i).cloned().unwrap_or_default(), t.into_tensor())).collect())
 }
 
-/// Obraz → tensor NCHW f32 w kolejności BGR, wartości 0..255 (bez odejmowania średniej), jak w C#.
+/// Image → an NCHW f32 tensor in BGR order, values 0..255 (no mean subtraction), as in OpenCV.
 fn to_tensor(img: &Img) -> Tensor {
     let (w, h) = (img.w, img.h);
     tract_ndarray::Array4::from_shape_fn((1, 3, h, w), |(_, c, y, x)| img.data[(y * w + x) * 3 + (2 - c)] as f32).into()
@@ -113,7 +113,7 @@ fn yunet_for(w: usize, h: usize) -> Result<std::sync::Arc<Loaded>, String> {
     Ok(m)
 }
 
-/// Wykrywa twarze (dłuższy bok skalowany do `long_side`; 640 daje LEPSZE wyniki niż 1024 — sprawdzone na 255 zdjęciach).
+/// Detects faces (the longer side scaled to `long_side`; 640 gives BETTER results than 1024 — checked on 255 photos).
 pub fn detect(img: &Img, long_side: usize, threshold: f32, nms: f32) -> Result<Vec<Face>, String> {
     if img.w < 32 || img.h < 32 {
         return Ok(Vec::new());
@@ -197,16 +197,16 @@ fn nms_filter(mut v: Vec<Face>, thr: f32, w: i32, h: i32) -> Vec<Face> {
         }
         keep.push(Face { x, y, w: fw, h: fh, ..t });
     }
-    keep.sort_by_key(|f| f.x); // od lewej do prawej — jak czyta się zdjęcie grupowe
+    keep.sort_by_key(|f| f.x); // left to right — the way a group photo is read
     keep
 }
 
 // ---------- rozpoznawanie ----------
 
-/// Punkty wzorcowe ArcFace dla kadru 112×112 (w kolejności punktów YuNet).
+/// ArcFace reference points for a 112×112 crop (in the order of YuNet points).
 const TEMPLATE: [(f64, f64); 5] = [(38.2946, 51.6963), (73.5318, 51.5014), (56.0252, 71.7366), (41.5493, 92.3655), (70.7299, 92.2041)];
 
-/// Przekształcenie podobieństwa (obrót + jednorodna skala + przesunięcie) dopasowane metodą najmniejszych kwadratów (Umeyama).
+/// A similarity transform (rotation + uniform scale + translation) fitted by least squares (Umeyama).
 fn similarity(src: &[(f64, f64); 5]) -> Option<[f64; 6]> {
     let n = 5.0;
     let (mut mx, mut my, mut tx, mut ty) = (0.0, 0.0, 0.0, 0.0);
@@ -233,14 +233,14 @@ fn similarity(src: &[(f64, f64); 5]) -> Option<[f64; 6]> {
     Some([c, -s, tx - (c * mx - s * my), s, c, ty - (s * mx + c * my)])
 }
 
-/// Wyrównany wycinek 112×112 (także podgląd dla użytkownika).
+/// The aligned 112×112 crop (also a preview for the user).
 pub fn align(img: &Img, landmarks: &[(f32, f32); 5]) -> Img {
     let pts = landmarks.map(|(x, y)| (x as f64, y as f64));
     let m = match similarity(&pts) {
         Some(m) => m,
         None => return img.resized(112, 112),
     };
-    // odwrotność przekształcenia: dst → src
+    // the inverse transform: dst → src
     let det = m[0] * m[4] - m[1] * m[3];
     if det.abs() < 1e-12 {
         return img.resized(112, 112);
@@ -285,7 +285,7 @@ fn bilinear(img: &Img, x: f64, y: f64) -> [u8; 3] {
 
 static SFACE: OnceLock<Mutex<Option<std::sync::Arc<Loaded>>>> = OnceLock::new();
 
-/// Odcisk twarzy: 128 liczb znormalizowanych do długości 1 (podobieństwo = iloczyn skalarny).
+/// A face embedding: 128 numbers normalized to length 1 (similarity = dot product).
 pub fn embed(img: &Img, landmarks: &[(f32, f32); 5]) -> Result<Vec<f32>, String> {
     let model = {
         let cell = SFACE.get_or_init(|| Mutex::new(None));
@@ -308,7 +308,7 @@ pub fn embed(img: &Img, landmarks: &[(f32, f32); 5]) -> Result<Vec<f32>, String>
     Ok(v)
 }
 
-/// Podobieństwo dwóch odcisków: 1 = identyczne.
+/// The similarity of two embeddings: 1 = identical.
 pub fn similarity_of(a: &[f32], b: &[f32]) -> f32 {
     if a.len() != b.len() {
         return 0.0;
@@ -341,7 +341,7 @@ mod tests {
 
     #[test]
     fn wyrownanie_odwzorowuje_punkty_na_wzorzec() {
-        // twarz obrócona o 15°, skala 2×, przesunięta: punkty wzorca po przekształceniu
+        // a face rotated by 15°, scale 2×, shifted: the reference points after the transform
         let (c, s) = (15f64.to_radians().cos() * 2.0, 15f64.to_radians().sin() * 2.0);
         let mut src = [(0f32, 0f32); 5];
         for (i, (tx, ty)) in TEMPLATE.iter().enumerate() {
@@ -371,17 +371,17 @@ mod tests {
         assert_eq!(out.iter().map(|f| f.x).collect::<Vec<_>>(), vec![10, 100]);
     }
 
-    /// Wymaga plików modeli (models/ w katalogu głównym); bez nich test jest pomijany.
+    /// Requires the model files (models/ in the root directory); without them the test is skipped.
     #[test]
     fn modele_wczytuja_sie_i_daja_odcisk_o_dlugosci_jeden() {
         if !(detector_available() && recognizer_available()) {
             eprintln!("pominięto: brak modeli");
             return;
         }
-        // obraz bez twarzy: wykrywanie nie rzuca błędem i nic nie znajduje
+        // an image without a face: detection does not error and finds nothing
         let img = Img::filled(320, 240, [120, 130, 140]);
         assert!(detect(&img, 640, 0.6, 0.3).unwrap().is_empty());
-        // odcisk dla sztucznych punktów: długość 1, wymiar 128
+        // an embedding for artificial points: length 1, dimension 128
         let lm = [(100.0, 100.0), (140.0, 100.0), (120.0, 125.0), (105.0, 150.0), (135.0, 150.0)];
         let big = Img::filled(256, 256, [90, 100, 110]);
         let e = embed(&big, &lm).unwrap();

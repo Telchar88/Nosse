@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Filtry: mediana, Gauss, dwustronny, morfologia (element eliptyczny jak w OpenCV), spójne obszary.
+//! Filters: median, Gaussian, bilateral, morphology (an elliptical element as in OpenCV), connected regions.
 
 use rayon::prelude::*;
 
@@ -34,7 +34,7 @@ pub fn median(src: &Gray, r: usize) -> Gray {
 
 // ---------- Gauss ----------
 
-/// Jądro Gaussa jak `getGaussianKernel`; przy `sigma <= 0` sigma wynika z rozmiaru okna.
+/// A Gaussian kernel like `getGaussianKernel`; for `sigma <= 0` sigma follows from the window size.
 pub fn gauss_kernel(ksize: usize, sigma: f64) -> Vec<f32> {
     let sigma = if sigma > 0.0 { sigma } else { 0.3 * ((ksize as f64 - 1.0) * 0.5 - 1.0) + 0.8 };
     let c = (ksize as f64 - 1.0) / 2.0;
@@ -44,12 +44,12 @@ pub fn gauss_kernel(ksize: usize, sigma: f64) -> Vec<f32> {
     k.into_iter().map(|v| v as f32).collect()
 }
 
-/// Rozmiar okna dla danej sigmy (jak OpenCV dla obrazów 8-bitowych): `round(sigma*6+1)` zaokrąglone do nieparzystej.
+/// The window size for a given sigma (as OpenCV for 8-bit images): `round(sigma*6+1)` rounded to odd.
 pub fn gauss_ksize_for_sigma(sigma: f64) -> usize {
     (((sigma * 6.0 + 1.0).round() as usize) | 1).max(1)
 }
 
-/// Rozmycie płaszczyzny zmiennoprzecinkowej (separowalne, brzeg reflect101).
+/// Blurring a floating-point plane (separable, reflect101 border).
 pub fn gauss_f32(src: &[f32], w: usize, h: usize, kernel: &[f32]) -> Vec<f32> {
     let r = kernel.len() / 2;
     let mut tmp = vec![0f32; w * h];
@@ -76,7 +76,7 @@ pub fn gauss_f32(src: &[f32], w: usize, h: usize, kernel: &[f32]) -> Vec<f32> {
     out
 }
 
-/// Rozmycie obrazu RGB; wynik jako f32 (bez zaokrąglania), trzy płaszczyzny.
+/// Blurring an RGB image; the result as f32 (no rounding), three planes.
 pub fn gauss_rgb_f32(img: &Img, kernel: &[f32]) -> [Vec<f32>; 3] {
     let planes = img.split();
     let f = |g: &Gray| gauss_f32(&g.data.iter().map(|&v| v as f32).collect::<Vec<_>>(), g.w, g.h, kernel);
@@ -92,7 +92,7 @@ pub fn gauss_gray(src: &Gray, ksize: usize, sigma: f64) -> Gray {
 
 // ---------- filtr dwustronny ----------
 
-/// `bilateralFilter(src, d, sigmaColor, sigmaSpace)` dla RGB: odległość barwy = suma |Δ| po kanałach (L1), jak w OpenCV.
+/// `bilateralFilter(src, d, sigmaColor, sigmaSpace)` for RGB: color distance = the sum of |Δ| over channels (L1), as in OpenCV.
 pub fn bilateral(src: &Img, d: usize, sigma_color: f64, sigma_space: f64) -> Img {
     let radius = (d / 2) as isize;
     let (w, h) = (src.w, src.h);
@@ -138,11 +138,11 @@ pub fn bilateral(src: &Img, d: usize, sigma_color: f64, sigma_space: f64) -> Img
 
 // ---------- morfologia ----------
 
-/// Element strukturalny: dla każdego wiersza przedział `[-dx, dx]` (jak `getStructuringElement(MORPH_ELLIPSE)`).
+/// The structuring element: for each row an interval `[-dx, dx]` (like `getStructuringElement(MORPH_ELLIPSE)`).
 #[derive(Clone, Debug)]
 pub struct Strel {
     pub r: isize,
-    /// dla dy = -r..=r: połowa szerokości wiersza
+    /// for dy = -r..=r: half the row width
     pub half: Vec<isize>,
 }
 
@@ -170,12 +170,12 @@ pub enum MorphOp {
     Dilate,
 }
 
-/// Erozja/dylatacja; piksele poza obrazem są pomijane (jak domyślna wartość brzegowa OpenCV).
+/// Erosion/dilation; pixels outside the image are skipped (like OpenCV's default border value).
 pub fn morph(src: &Gray, el: &Strel, op: MorphOp) -> Gray {
     let (w, h) = (src.w, src.h);
     let ident: u8 = if op == MorphOp::Erode { 255 } else { 0 };
     let pick = |a: u8, b: u8| if op == MorphOp::Erode { a.min(b) } else { a.max(b) };
-    // poziome min/max dla każdej różnej połowy szerokości
+    // horizontal min/max for each distinct half-width
     let mut halves: Vec<isize> = el.half.clone();
     halves.sort_unstable();
     halves.dedup();
@@ -231,7 +231,7 @@ pub fn open(src: &Gray, el: &Strel) -> Gray {
     dilate(&erode(src, el), el)
 }
 
-// ---------- spójne obszary ----------
+// ---------- connected regions ----------
 
 #[derive(Clone, Copy, Debug)]
 pub struct Blob {
@@ -244,11 +244,11 @@ impl Blob {
     pub fn long_side(&self) -> usize {
         self.width.max(self.height)
     }
-    /// Przekątna prostokąta otaczającego — dobra miara długości także dla śladów skośnych.
+    /// The diagonal of the bounding rectangle — a good length measure also for slanted traces.
     pub fn length(&self) -> f64 {
         ((self.width * self.width + self.height * self.height) as f64).sqrt()
     }
-    /// Średnia grubość śladu: pole podzielone przez długość.
+    /// The mean thickness of a trace: area divided by length.
     pub fn thickness(&self) -> f64 {
         self.area as f64 / self.length().max(1.0)
     }
@@ -262,7 +262,7 @@ fn find(parent: &mut [u32], mut x: u32) -> u32 {
     x
 }
 
-/// Etykiety spójnych obszarów (8-sąsiedztwo, niezerowe piksele) i ich statystyki. Etykieta 0 = tło.
+/// Labels of connected regions (8-neighborhood, nonzero pixels) and their statistics. Label 0 = background.
 pub fn components(mask: &Gray) -> (Vec<u32>, Vec<Blob>) {
     let (w, h) = (mask.w, mask.h);
     let mut labels = vec![0u32; w * h];
@@ -311,7 +311,7 @@ pub fn components(mask: &Gray) -> (Vec<u32>, Vec<Blob>) {
             }
         }
     }
-    // spłaszczenie i numeracja 1..n
+    // flattening and numbering 1..n
     let mut remap = vec![0u32; parent.len()];
     let mut count = 0u32;
     for i in 1..parent.len() as u32 {
@@ -352,7 +352,7 @@ pub fn components(mask: &Gray) -> (Vec<u32>, Vec<Blob>) {
     (labels, blobs)
 }
 
-/// Zostawia w masce tylko obszary spełniające warunek — całe zabezpieczenie przed „zamalowaniem” prawdziwych detali.
+/// Keeps in the mask only regions that satisfy a condition — the whole safeguard against "painting over" real detail.
 pub fn filter_blobs(mask: &Gray, keep: impl Fn(&Blob) -> bool) -> Gray {
     let (labels, blobs) = components(mask);
     let lut: Vec<u8> = blobs.iter().enumerate().map(|(i, b)| if i > 0 && keep(b) { 255 } else { 0 }).collect();
@@ -367,7 +367,7 @@ mod tests {
     fn element_eliptyczny_jak_w_opencv() {
         // 5x5: 00100 / 11111 / 11111 / 11111 / 00100
         assert_eq!(Strel::ellipse(5).half, vec![0, 2, 2, 2, 0]);
-        // 3x3: krzyż
+        // 3x3: a cross
         assert_eq!(Strel::ellipse(3).half, vec![0, 1, 0]);
         // 9x9
         assert_eq!(Strel::ellipse(9).half, vec![0, 3, 3, 4, 4, 4, 3, 3, 0]);
@@ -384,7 +384,7 @@ mod tests {
     fn spojne_obszary_osiem_sasiedztwo_i_statystyki() {
         let mut g = Gray::new(8, 8);
         for (x, y) in [(1, 1), (2, 2), (3, 3)] {
-            g.data[y * 8 + x] = 255; // przekątna = jeden obszar przy 8-sąsiedztwie
+            g.data[y * 8 + x] = 255; // a diagonal = one region under 8-neighborhood
         }
         g.data[7 * 8 + 7] = 255;
         let (_, blobs) = components(&g);
@@ -405,7 +405,7 @@ mod tests {
         }
         let el = Strel::ellipse(5);
         assert_eq!(close(&g, &el), g);
-        // otwarcie elementem eliptycznym ścina rogi kwadratu, ale niczego nie dodaje
+        // opening with an elliptical element cuts the corners of a square, but adds nothing
         let opened = open(&g, &el);
         assert!(opened.count_nonzero() < g.count_nonzero());
         assert!(opened.data.iter().zip(&g.data).all(|(o, s)| *o <= *s));

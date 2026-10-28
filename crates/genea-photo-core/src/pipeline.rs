@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Potok retuszu — jedyne miejsce z algorytmami. Kolejność kroków jest celowa (jak w wersji C#):
-//! naprawa pędzlem → balans bieli → auto-poziomy → plamki → zagięcia → odszumianie → mikrokontrast → jasność/kontrast →
-//! szarość albo nasycenie → wyostrzanie → wykończenie pędzlem (wygładź, rozjaśnij, przyciemnij).
-//! USZKODZENIA usuwamy PRZED odszumianiem (odwrotna kolejność rozmywa rysę i przestaje być wykrywalna);
-//! WYOSTRZANIE jest zawsze ostatnie (inaczej wyostrzylibyśmy szum i plamki).
+//! The retouching pipeline — the only place with algorithms. The order of steps is deliberate:
+//! brush repair → white balance → auto levels → spots → creases → denoising → microcontrast → brightness/contrast →
+//! gray or saturation → sharpening → brush finishing (smooth, lighten, darken).
+//! DAMAGE is removed BEFORE denoising (the reverse order blurs a scratch until it can no longer be detected);
+//! SHARPENING is always last (otherwise we would sharpen noise and spots).
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -19,10 +19,10 @@ use crate::inpaint;
 use crate::nlm;
 use crate::settings::{BrushMode, BrushSettings, RetouchSettings};
 
-// SIŁA SUWAKÓW (ustalona przez użytkownika po testach, 2026-08-07): skala w oknie zostaje 0..100, ale jej koniec
-// odpowiada ułamkowi dawnej mocy. Wartości są ciągłe (f64), żeby 100 pozycji suwaka nie zamieniło się w kilkadziesiąt.
+// SLIDER STRENGTH (set by the user after tests, 2026-08-07): the scale in the window stays 0..100, but its end
+// corresponds to a fraction of the former power. Values are continuous (f64), so that 100 slider positions do not collapse into a few dozen.
 const MOC_KONTRAST: f64 = 0.20; // ±100 na suwaku = dawne ±20
-const CREASE: (f64, f64) = (20.0, 60.0); // suwak 1..100 → dawne 20..60 (martwy dół: detektor nic nie znajduje poniżej ~30)
+const CREASE: (f64, f64) = (20.0, 60.0); // slider 1..100 → former 20..60 (a dead bottom: the detector finds nothing below ~30)
 const CLARITY: (f64, f64) = (0.0, 30.0);
 const DESPECKLE: (f64, f64) = (0.0, 50.0);
 
@@ -30,7 +30,7 @@ fn zakres(suwak: i32, (od, do_gory): (f64, f64)) -> f64 {
     od + suwak as f64 / 100.0 * (do_gory - od)
 }
 
-/// Maski pędzla w rozdzielczości obrazu wejściowego (niezerowe = zamalowane).
+/// Brush masks at the input image's resolution (nonzero = painted).
 pub type BrushMasks = HashMap<BrushMode, Gray>;
 
 #[derive(Debug)]
@@ -102,16 +102,16 @@ pub fn apply(
         cur = sharpen(&cur, s.sharpen, s.sharpen_radius);
     }
 
-    // wykończenie ręczne — PO wyostrzaniu, inaczej wyostrzanie cofnęłoby wygładzanie
+    // manual finishing — AFTER sharpening, otherwise sharpening would undo the smoothing
     brush_step(&mut cur, BrushMode::Smooth)?;
     brush_step(&mut cur, BrushMode::Lighten)?;
     brush_step(&mut cur, BrushMode::Darken)?;
     Ok(cur)
 }
 
-// ---------- pędzel ----------
+// ---------- brush ----------
 
-/// Jeden tryb pędzla: policz obraz „po działaniu”, wmieszaj w oryginał według ROZMYTEJ maski (miękka krawędź).
+/// One brush mode: compute the "after" image, blend it into the original according to a BLURRED mask (a soft edge).
 pub fn apply_brush(src: &Img, mask: &Gray, mode: BrushMode, softness: i32, strength: i32) -> Img {
     let k = 1 + 2 * ((softness as f64 / 100.0 * 15.0).round() as usize);
     let feather: Vec<f32> = if k > 1 {
@@ -125,7 +125,7 @@ pub fn apply_brush(src: &Img, mask: &Gray, mode: BrushMode, softness: i32, stren
     };
     let effect = match mode {
         BrushMode::Heal => {
-            // inpaint wymaga maski zero-jedynkowej — bierzemy wersję sprzed rozmycia
+            // inpaint needs a binary mask — we take the version from before the blur
             let bin = Gray { w: mask.w, h: mask.h, data: mask.data.iter().map(|&v| if v > 127 { 255 } else { 0 }).collect() };
             inpaint::telea(src, &bin, 5)
         }
@@ -140,7 +140,7 @@ pub fn apply_brush(src: &Img, mask: &Gray, mode: BrushMode, softness: i32, stren
         for c in 0..3 {
             let s = src.data[i * 3 + c] as f32;
             let e = effect.data[i * 3 + c] as f32;
-            px[c] = (s + (e - s) * a).clamp(0.0, 255.0) as u8; // jak convertTo bez zaokrąglania (obcięcie)
+            px[c] = (s + (e - s) * a).clamp(0.0, 255.0) as u8; // like convertTo without rounding (truncation)
         }
     });
     out
@@ -152,7 +152,7 @@ fn map_linear(src: &Img, a: f64, b: f64) -> Img {
 
 // ---------- tonacja ----------
 
-/// Rozciągnięcie histogramu: 0,5% najciemniejszych → czerń, 0,5% najjaśniejszych → biel.
+/// Histogram stretch: the darkest 0.5% → black, the brightest 0.5% → white.
 pub fn auto_levels(src: &Img) -> Img {
     let gray = to_gray(src);
     let mut hist = [0f64; 256];
@@ -178,14 +178,14 @@ pub fn auto_levels(src: &Img) -> Img {
         }
     }
     if hi < lo + 10 {
-        return src.clone(); // obraz już wykorzystuje pełny zakres
+        return src.clone(); // the image already uses the full range
     }
     let alpha = 255.0 / (hi - lo) as f64;
     let beta = -(lo as f64) * alpha;
     map_linear(src, alpha, beta)
 }
 
-/// Balans bieli „szary świat”: wyrównuje średnie kanałów.
+/// "Gray world" white balance: equalizes the channel means.
 pub fn white_balance(src: &Img) -> Img {
     let n = (src.w * src.h) as f64;
     let mut sum = [0f64; 3];
@@ -209,7 +209,7 @@ pub fn white_balance(src: &Img) -> Img {
     out
 }
 
-/// Mikrokontrast (CLAHE) na kanale jasności — kolory zostają nietknięte.
+/// Microcontrast (CLAHE) on the luminance channel — colors stay untouched.
 pub fn clarity(src: &Img, value: f64) -> Img {
     let [l, a, b] = to_lab(src);
     let l2 = clahe(&l, 1.0 + value / 100.0 * 3.0, 8);
@@ -219,7 +219,7 @@ pub fn clarity(src: &Img, value: f64) -> Img {
 pub fn brightness_contrast(src: &Img, brightness: i32, contrast: f64) -> Img {
     let a = 1.0 + contrast / 100.0;
     let b = brightness as f64 * 1.28;
-    // obrót wokół szarości 128, żeby kontrast nie przyciemniał całego zdjęcia
+    // rotation around gray 128, so that contrast does not darken the whole photo
     map_linear(src, a, 128.0 - 128.0 * a + b)
 }
 
@@ -238,12 +238,12 @@ pub fn denoise(src: &Img, value: i32) -> Img {
     nlm::denoise_colored(src, h, 7, 15)
 }
 
-/// Plamki, kurz, zabrudzenia: punkty odstające od otoczenia (różnica wobec mediany), odfiltrowane po WIELKOŚCI
-/// (żeby nie zamalować oczu czy guzików), potem inpaint.
+/// Spots, dust, dirt: points that stand out from their surroundings (a difference against the median), filtered by SIZE
+/// (so as not to paint over eyes or buttons), then inpaint.
 pub fn despeckle(src: &Img, value: f64) -> Img {
     let gray = to_gray(src);
     let med = filters::median(&gray, 2);
-    let thr = 45.0 - value * 0.32; // 45 (ostrożnie) .. 13 (agresywnie)
+    let thr = 45.0 - value * 0.32; // 45 (cautious) .. 13 (aggressive)
     let mask = Gray {
         w: gray.w,
         h: gray.h,
@@ -256,9 +256,9 @@ pub fn despeckle(src: &Img, value: f64) -> Img {
     inpaint::telea(src, &grown, 3)
 }
 
-/// Zagięcia, rysy, pęknięcia: długie i cienkie ślady jaśniejsze lub ciemniejsze od tła (top-hat / black-hat),
-/// odfiltrowane po WYDŁUŻENIU, potem inpaint. Wydłużenia NIE wolno liczyć z proporcji prostokąta otaczającego —
-/// dla rysy SKOŚNEJ jest on prawie kwadratowy (patrz `Blob::length`).
+/// Creases, scratches, cracks: long thin traces lighter or darker than the background (top-hat / black-hat),
+/// filtered by ELONGATION, then inpaint. Elongation must NOT be computed from the bounding rectangle's proportions —
+/// for a SLANTED scratch it is almost square (see `Blob::length`).
 pub fn remove_creases(src: &Img, value: f64) -> Img {
     let gray = to_gray(src);
     let el = Strel::ellipse(9);
@@ -276,7 +276,7 @@ pub fn remove_creases(src: &Img, value: f64) -> Img {
         h: gray.h,
         data: black.data.iter().zip(&top.data).map(|(&a, &b)| if a.max(b) as f64 > thr { 255 } else { 0 }).collect(),
     };
-    // sklejamy przerwane fragmenty rysy w jedną całość
+    // we join broken fragments of a scratch into a whole
     let mask = filters::close(&mask, &Strel::ellipse(5));
     let long_side = src.w.max(src.h) as f64;
     let min_len = (long_side * (0.10 - value * 0.0008)).max(30.0); // 10% → 2% boku
@@ -286,9 +286,9 @@ pub fn remove_creases(src: &Img, value: f64) -> Img {
     inpaint::telea(src, &grown, 5)
 }
 
-// ---------- ostrość ----------
+// ---------- sharpness ----------
 
-/// Maska wyostrzająca: oryginał + (oryginał − rozmycie).
+/// The unsharp mask: original + (original − blur).
 pub fn sharpen(src: &Img, value: i32, radius: i32) -> Img {
     let sigma = (radius as f64 / 5.0).max(0.3);
     let amount = value as f64 / 100.0 * 1.5;
@@ -298,7 +298,7 @@ pub fn sharpen(src: &Img, value: i32, radius: i32) -> Img {
     let mut out = src.clone();
     out.data.par_chunks_mut(3).enumerate().for_each(|(i, p)| {
         for c in 0..3 {
-            let b = blur[c][i].round() as f64; // OpenCV rozmywa do u8 przed ważeniem
+            let b = blur[c][i].round() as f64; // OpenCV blurs to u8 before weighting
             p[c] = sat64(p[c] as f64 * (1.0 + amount) + b * -amount);
         }
     });
@@ -310,7 +310,7 @@ mod tests {
     use super::*;
 
     fn scene() -> Img {
-        // gładki gradient + ciemna plamka + długa jasna rysa po przekątnej
+        // a smooth gradient + a dark spot + a long bright scratch along the diagonal
         let (w, h) = (200, 150);
         let mut img = Img::new(w, h);
         for y in 0..h {
@@ -338,7 +338,7 @@ mod tests {
             img.data[(y * 200 + x) * 3..(y * 200 + x) * 3 + 3].copy_from_slice(&[255, 255, 255]);
             // plamka 2x2
         }
-        // duży jasny prostokąt (np. okno) — NIE jest plamką
+        // a large bright rectangle (e.g. a window) — is NOT a spot
         for y in 90..110 {
             for x in 120..150 {
                 img.data[(y * 200 + x) * 3..(y * 200 + x) * 3 + 3].copy_from_slice(&[250, 250, 250]);
@@ -361,7 +361,7 @@ mod tests {
             }
         }
         let clean = img.clone();
-        // skośna jasna rysa przez większość kadru
+        // a slanted bright scratch across most of the frame
         for i in 0..260usize {
             let (x, y) = (20 + i, 10 + i * 170 / 260);
             for d in 0..2 {
@@ -370,7 +370,7 @@ mod tests {
                 }
             }
         }
-        // krótka cienka kreska (litera) — ma zostać
+        // a short thin stroke (a letter) — it must stay
         for y in 150..165 {
             img.data[(y * w + 40) * 3..(y * w + 40) * 3 + 3].copy_from_slice(&[10, 10, 10]);
         }

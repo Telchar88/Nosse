@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Rdzeń przetwarzania obrazu aplikacji do zdjęć Genei: czysty Rust, bez bibliotek natywnych.
-//! Port potoku retuszu z wersji C# (OpenCvSharp); kolejność kroków i skala suwaków są zachowane.
+//! The image processing core of Genea's photo application: pure Rust, no native libraries.
+//! A port of the retouching pipeline from OpenCV (OpenCvSharp); the order of steps and the scale of the sliders are preserved.
 
-// Pętle po pikselach i kanałach indeksują kilka buforów naraz (np. wiersz źródłowy i wynikowy) - wersje z iteratorami byłyby mniej czytelne
-// i trudniejsze do porównania z oryginałem (OpenCV), z którym algorytmy są sprawdzane.
+// Loops over pixels and channels index several buffers at once (e.g. a source and a result row) - iterator versions would be less readable
+// and harder to compare with the original (OpenCV) against which the algorithms are checked.
 #![allow(clippy::needless_range_loop)]
-// Dzielenie z wyraźnym warunkiem > 0 obok - checked_div nic by tu nie poprawiło.
+// A division with an explicit > 0 condition next to it - checked_div would improve nothing here.
 #![allow(clippy::manual_checked_ops)]
 
 pub mod clahe;

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Wczytywanie i zapis plików obrazu. Wszystko idzie przez bajty (`std::fs`), więc polskie znaki w ścieżkach
-//! nie sprawiają kłopotu. Wczytanie stosuje orientację EXIF (jak OpenCV), 16-bitowe TIFF-y schodzą do 8 bitów.
-//! Zapis idzie przez plik tymczasowy obok i zmianę nazwy — przerwany zapis nie zostawi uszkodzonego pliku.
+//! Loading and saving image files. Everything goes through bytes (`std::fs`), so Polish characters in paths
+//! are no trouble. Loading applies the EXIF orientation (like OpenCV); 16-bit TIFFs are reduced to 8 bits.
+//! Saving goes through a temporary file alongside and a rename — an interrupted write does not leave a corrupted file.
 
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
@@ -44,7 +44,7 @@ pub fn load(path: &Path) -> Result<Img, ImageIoError> {
     decode(&std::fs::read(path)?)
 }
 
-/// Wymiary bez dekodowania całego obrazu (nagłówek).
+/// Dimensions without decoding the whole image (the header).
 pub fn dimensions(path: &Path) -> Option<(u32, u32)> {
     ImageReader::open(path).ok()?.with_guessed_format().ok()?.into_dimensions().ok()
 }
@@ -55,12 +55,12 @@ fn temp_for(path: &Path) -> PathBuf {
     path.with_file_name(name)
 }
 
-/// Koduje do pamięci wg rozszerzenia docelowego pliku (bez metadanych).
+/// Encodes to memory according to the target file's extension (no metadata).
 pub fn encode(img: &Img, ext: &str, jpeg_quality: u8, tiff_lzw: bool) -> Result<Vec<u8>, ImageIoError> {
     encode_with_exif(img, ext, jpeg_quality, tiff_lzw, None)
 }
 
-/// Koduje i — dla JPEG i TIFF — dołącza metadane EXIF (już oczyszczone przez `Exif::sanitized`).
+/// Encodes and — for JPEG and TIFF — attaches EXIF metadata (already cleaned by `Exif::sanitized`).
 pub fn encode_with_exif(img: &Img, ext: &str, jpeg_quality: u8, tiff_lzw: bool, exif: Option<&Exif>) -> Result<Vec<u8>, ImageIoError> {
     let enc = |e: &dyn std::fmt::Display| ImageIoError::Encode(e.to_string());
     let mut out = Vec::new();
@@ -85,7 +85,7 @@ pub fn encode_with_exif(img: &Img, ext: &str, jpeg_quality: u8, tiff_lzw: bool, 
                     e = e.with_compression(tiff::encoder::Compression::Lzw);
                 }
                 let exif = exif.filter(|x| !x.is_empty());
-                // pod-katalogi Exif i GPS muszą powstać PRZED katalogiem obrazu (wskazujemy je z IFD0)
+                // the Exif and GPS sub-directories must be created BEFORE the image directory (we point to them from IFD0)
                 let sub = |e: &mut tiff::encoder::TiffEncoder<&mut Cursor<Vec<u8>>>,
                            entries: &[crate::exif::Entry]|
                  -> Result<Option<u32>, ImageIoError> {
@@ -131,9 +131,9 @@ pub fn save(img: &Img, path: &Path, jpeg_quality: u8, tiff_lzw: bool) -> Result<
     write_atomic(path, &bytes)
 }
 
-/// Jedyna droga zapisu wyniku retuszu: zapisuje obraz i PRZENOSI metadane EXIF z pliku źródłowego (bez wymiarów i orientacji).
-/// Metadane są czytane z pliku źródłowego PRZED zapisem, więc nadpisanie oryginału ich nie gubi. `edit` może dopisać
-/// własne pola (np. nazwiska osób, nazwę programu).
+/// The only way to save a retouch result: saves the image and CARRIES OVER the EXIF metadata from the source file (without dimensions and orientation).
+/// The metadata is read from the source file BEFORE the write, so overwriting the original does not lose it. `edit` may add
+/// its own fields (e.g. people's names, the program name).
 pub fn save_with_metadata(
     img: &Img,
     source: &Path,
@@ -151,7 +151,7 @@ pub fn save_with_metadata(
     }
     Ok(())
 }
-/// Zapis przez plik tymczasowy obok celu i zmianę nazwy.
+/// Writing through a temporary file next to the target and a rename.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), ImageIoError> {
     let tmp = temp_for(path);
     std::fs::write(&tmp, bytes)?;
@@ -191,9 +191,9 @@ mod tests {
         save(&img, &p, 95, true).unwrap();
         let back = load(&p).unwrap();
         assert_eq!((back.w, back.h), (40, 30));
-        // brak plików tymczasowych
+        // no temporary files
         assert!(std::fs::read_dir(dir.path()).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".retusz_tmp")));
-        // LZW mniejszy od nieskompresowanego
+        // LZW is smaller than uncompressed
         let flat = Img::filled(200, 200, [10, 20, 30]);
         assert!(encode(&flat, "tif", 90, true).unwrap().len() < encode(&flat, "tif", 90, false).unwrap().len() / 10);
     }
@@ -211,7 +211,7 @@ mod tests {
         write_atomic(&src, &encode_with_exif(&sample(), "jpg", 90, false, Some(&ex)).unwrap()).unwrap();
         let retouched = Img::filled(30, 40, [50, 60, 70]);
         let tif = dir.path().join("wynik.tif");
-        // wynik do TIFF i JPEG oraz NADPISANIE źródła
+        // the result to TIFF and JPEG and OVERWRITING the source
         save_with_metadata(&retouched, &src, &[tif.clone(), src.clone()], 90, true, |x| x.set_ascii(TAG_SOFTWARE, "Genea Foto test"))
             .unwrap();
         for p in [&tif, &src] {

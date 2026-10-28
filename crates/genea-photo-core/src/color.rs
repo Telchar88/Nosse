@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Konwersje barw w konwencji 8-bitowej OpenCV: szarość, Lab (L 0..255, a/b z przesunięciem 128), HSV (H 0..179).
+//! Color conversions in OpenCV's 8-bit convention: gray, Lab (L 0..255, a/b offset by 128), HSV (H 0..179).
 
 use rayon::prelude::*;
 
 use crate::img::{sat, sat64, Gray, Img};
 
-/// BGR2GRAY w arytmetyce stałoprzecinkowej OpenCV (tu dla kolejności R,G,B).
+/// BGR2GRAY in OpenCV's fixed-point arithmetic (here for R,G,B order).
 #[inline]
 pub fn gray_of(r: u8, g: u8, b: u8) -> u8 {
     ((r as u32 * 4899 + g as u32 * 9617 + b as u32 * 1868 + 8192) >> 14) as u8
@@ -55,7 +55,7 @@ fn lab_finv(t: f32) -> f32 {
 const XN: f32 = 0.950456;
 const ZN: f32 = 1.088754;
 
-/// RGB → Lab 8-bit; zwraca trzy płaszczyzny (L, a, b).
+/// RGB → 8-bit Lab; returns three planes (L, a, b).
 pub fn to_lab(img: &Img) -> [Gray; 3] {
     let lut: Vec<f32> = (0..256).map(|i| srgb_to_linear(i as f32 / 255.0)).collect();
     let n = img.w * img.h;
@@ -174,7 +174,7 @@ mod tests {
         let [h, s, v] = to_hsv(&img);
         let back = from_hsv(&h, &s, &v);
         let worst = img.data.iter().zip(&back.data).map(|(x, y)| (*x as i32 - *y as i32).abs()).max().unwrap();
-        assert!(worst <= 6, "HSV: największa różnica {worst}"); // H ma tylko 180 stopni
+        assert!(worst <= 6, "HSV: największa różnica {worst}"); // H has only 180 degrees
     }
 
     #[test]

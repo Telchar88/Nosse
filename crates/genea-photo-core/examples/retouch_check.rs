@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Sprawdzenie potoku na prawdziwym zdjęciu: retouch_check <plik> <katalog_wyjściowy> [maks_bok]
-//! Dla każdego presetu zapisuje zestawienie „przed | po” i wypisuje czasy. Źródło jest tylko czytane.
+//! Checks the pipeline on a real photo: retouch_check <file> <output_dir> [max_side]
+//! For each preset it writes a "before | after" comparison and prints timings. The source is only read.
 use std::path::Path;
 use std::time::Instant;
 

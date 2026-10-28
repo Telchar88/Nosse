@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Komplet ustawień retuszu (jedna „kombinacja suwaków”) i presety wbudowane. Serializowane do JSON.
+//! The full set of retouch settings (one "slider combination") and built-in presets. Serialized to JSON.
 
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RetouchSettings {
-    /// Nazwa presetu (tylko dla listy, nie wpływa na obraz).
+    /// The preset name (only for the list, does not affect the image).
     pub name: String,
-    /// Auto-poziomy: rozciągnięcie histogramu (odzyskuje kontrast wyblakłych skanów).
+    /// Auto levels: histogram stretch (restores the contrast of faded scans).
     pub auto_levels: bool,
-    /// Balans bieli „szary świat” — usuwa żółty/różowy odcień starych odbitek.
+    /// "Gray world" white balance — removes the yellow/pink cast of old prints.
     pub white_balance: bool,
     pub grayscale: bool,
     /// −100..100
@@ -24,13 +24,13 @@ pub struct RetouchSettings {
     pub saturation: i32,
     /// Odszumianie 0..100
     pub denoise: i32,
-    /// Usuwanie plamek, kurzu i zabrudzeń 0..100
+    /// Removing spots, dust and dirt 0..100
     pub despeckle: i32,
-    /// Usuwanie zagięć i rys 0..100
+    /// Removing creases and scratches 0..100
     pub crease: i32,
     /// Wyostrzanie 0..100
     pub sharpen: i32,
-    /// Promień wyostrzania 1..20
+    /// Sharpening radius 1..20
     pub sharpen_radius: i32,
 }
 
@@ -55,7 +55,7 @@ impl Default for RetouchSettings {
 }
 
 impl RetouchSettings {
-    /// Czy cokolwiek zmienia obraz (jeśli nie — pomijamy przetwarzanie).
+    /// Whether anything changes the image at all (if not — we skip processing).
     pub fn is_neutral(&self) -> bool {
         !self.auto_levels
             && !self.white_balance
@@ -70,7 +70,7 @@ impl RetouchSettings {
             && self.sharpen == 0
     }
 
-    /// Presety wbudowane (wartości przeliczone po zmianie siły suwaków w wersji C# 1.0.21).
+    /// Built-in presets (values recalculated after the slider strength change).
     pub fn built_in() -> Vec<RetouchSettings> {
         let d = RetouchSettings::default;
         vec![
@@ -122,12 +122,12 @@ impl RetouchSettings {
     }
 }
 
-/// Tryby pędzla (każdy ma własną maskę).
+/// Brush modes (each has its own mask).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum BrushMode {
-    /// Usuń plamę/rysę (inpaint)
+    /// Remove a spot/scratch (inpaint)
     Heal,
-    /// Wygładź (filtr dwustronny)
+    /// Smooth (bilateral filter)
     Smooth,
     Lighten,
     Darken,
@@ -137,9 +137,9 @@ pub enum BrushMode {
 #[serde(default)]
 pub struct BrushSettings {
     pub size: i32,
-    /// Miękkość krawędzi 0..100
+    /// Edge softness 0..100
     pub softness: i32,
-    /// Siła 0..100
+    /// Strength 0..100
     pub strength: i32,
 }
 
