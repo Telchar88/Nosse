@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Stan otwartego zdjęcia: oryginał, podgląd, obrót, maski pędzla z cofaniem, anulowanie przeliczeń.
+//! The state of the open photo: original, preview, rotation, brush masks with undo, cancelling recomputations.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -18,24 +18,24 @@ const UNDO_LIMIT: usize = 15;
 #[derive(Default)]
 pub struct Session {
     path: Option<PathBuf>,
-    /// oryginał w pełnej rozdzielczości, BEZ obrotu
+    /// the original at full resolution, WITHOUT rotation
     full: Option<Arc<Img>>,
-    /// zmniejszony podgląd BEZ obrotu
+    /// the shrunk preview WITHOUT rotation
     base: Option<Img>,
-    /// podgląd PO obrocie (to na nim rysuje użytkownik)
+    /// the preview AFTER rotation (the user draws on this one)
     rotated: Option<Img>,
     rotation: i32,
     masks: HashMap<BrushMode, Gray>,
     undo: Vec<(BrushMode, Gray)>,
     cancel: Option<Arc<AtomicBool>>,
-    /// wyprostowanie i kadr zastosowane do ŹRÓDŁA tego zdjęcia (potrzebne do odtworzenia w kolejce/wsadzie)
+    /// straightening and crop applied to this photo's SOURCE (needed to reproduce it in the queue/batch)
     pub applied_angle: f64,
     pub applied_crop: Option<RectRel>,
-    /// opis wpisany przez użytkownika (zapisywany do wyniku; źródło zostaje nietknięte)
+    /// the description typed by the user (written to the result; the source stays untouched)
     pub meta_edit: Option<PhotoMeta>,
-    /// nazwiska osób na zdjęciu (nadpisują „Tagi”; None = nie ruszamy)
+    /// the names of people in the photo (they override the "Tags"; None = leave alone)
     pub people_tags: Option<Vec<String>>,
-    /// twarze wykryte na bieżącym podglądzie (po obrocie); zerowane przy zmianie zdjęcia, obrotu i kadru
+    /// faces detected on the current preview (after rotation); reset when the photo, rotation or crop changes
     pub faces: Vec<FaceSlot>,
 }
 
@@ -56,8 +56,8 @@ impl Session {
         self.faces.clear();
     }
 
-    /// Podmienia SAM obraz źródłowy (oryginał i podgląd) — obrót, pędzel i zapis działają dalej bez zmian.
-    /// Zmiana kadru kasuje maski pędzla (wskazywałyby inne miejsca).
+    /// Replaces the source image ITSELF (original and preview) — rotation, brush and saving keep working unchanged.
+    /// Changing the crop clears the brush masks (they would point at other places).
     fn replace_source(&mut self, f: impl Fn(&Img) -> Img) {
         if let (Some(full), Some(base)) = (&self.full, &self.base) {
             let (nf, nb) = (f(full), f(base));
@@ -84,7 +84,7 @@ impl Session {
         self.rotated.as_ref().map(|p| (p.w, p.h))
     }
 
-    /// Oryginał w pełnej rozdzielczości (bez obrotu 90°) — do wykrywania prostowania.
+    /// The original at full resolution (without the 90° rotation) — for straightening detection.
     pub fn full_source(&self) -> Option<Arc<Img>> {
         self.full.clone()
     }
@@ -97,18 +97,18 @@ impl Session {
         self.rotated.as_ref()
     }
 
-    /// Oryginał po obrocie (kopia; obrót 0° też zwraca kopię, żeby wywołujący zawsze miał własny obraz).
+    /// The original after rotation (a copy; a 0° rotation also returns a copy, so the caller always has its own image).
     pub fn full_rotated(&self) -> Option<Img> {
         self.full.as_ref().map(|f| f.rotated(self.rotation))
     }
 
     pub fn rotate(&mut self, delta: i32) -> i32 {
         self.rotation = (self.rotation + delta).rem_euclid(360);
-        self.faces.clear(); // po obrocie ramki wskazywałyby inne miejsca — wykrywanie rusza od nowa
+        self.faces.clear(); // after rotation the boxes would point at other places — detection starts over
         if let Some(base) = &self.base {
             self.rotated = Some(base.rotated(self.rotation));
         }
-        // maski obracają się razem ze zdjęciem (także snapshoty cofania)
+        // the masks rotate with the photo (the undo snapshots too)
         for m in self.masks.values_mut() {
             *m = m.rotated(delta);
         }
@@ -145,7 +145,7 @@ impl Session {
         self.undo.clear();
     }
 
-    /// Maski w rozdzielczości `w×h` (kopie; przy pełnej rozdzielczości powiększane — rozmycie przy nakładaniu ukrywa schodki).
+    /// Masks at `w×h` resolution (copies; at full resolution enlarged — the blur at overlay hides the steps).
     pub fn masks_for(&self, w: usize, h: usize) -> HashMap<BrushMode, Gray> {
         self.masks
             .iter()
@@ -164,7 +164,7 @@ impl Session {
             .collect()
     }
 
-    /// Jedno pociągnięcie pędzla (snapshot maski do cofania robiony PRZED zmianą).
+    /// One brush stroke (the mask snapshot for undo is taken BEFORE the change).
     pub fn paint(&mut self, mode: BrushMode, points: &[(f32, f32)], radius: f32, erase: bool) {
         let Some(prev) = &self.rotated else { return };
         let (w, h) = (prev.w, prev.h);
@@ -219,7 +219,7 @@ fn stamp(mask: &mut Gray, cx: f32, cy: f32, r: f32, value: u8) {
     }
 }
 
-// ---------- nazwy plików wyjściowych (jedno źródło prawdy dla zapisu pojedynczego i wsadowego) ----------
+// ---------- output file names (a single source of truth for single and batch saving) ----------
 
 pub struct OutputNames {
     pub files: Vec<PathBuf>,
@@ -228,7 +228,7 @@ pub struct OutputNames {
 pub const SUFFIX: &str = "_retusz";
 
 impl OutputNames {
-    /// Zawsze format źródłowy (GIF/WebP zapisujemy jako PNG), a przy `also_jpeg` dodatkowo kopia .jpg (gdy źródło nie jest JPG).
+    /// Always the source format (GIF/WebP are saved as PNG), and with `also_jpeg` additionally a .jpg copy (when the source is not a JPG).
     pub fn build(source: &Path, dest_dir: &Path, add_suffix: bool, also_jpeg: bool) -> OutputNames {
         let stem = source.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "obraz".into());
         let ext = source.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
@@ -248,7 +248,7 @@ impl OutputNames {
     }
 }
 
-/// Porządek naturalny („strona2” przed „strona10”), bez względu na wielkość liter.
+/// Natural order ("page2" before "page10"), regardless of letter case.
 pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     fn chunks(s: &str) -> Vec<(bool, String)> {
         let mut out: Vec<(bool, String)> = Vec::new();
@@ -306,6 +306,6 @@ mod tests {
         let m = s.masks.get(&BrushMode::Heal).unwrap();
         assert_eq!((m.w, m.h), (20, 40));
         assert_eq!(m.count_nonzero(), before);
-        assert_eq!(s.masks_for(40, 80).get(&BrushMode::Heal).unwrap().w, 40); // powiększone do pełnej rozdzielczości
+        assert_eq!(s.masks_for(40, 80).get(&BrushMode::Heal).unwrap().w, 40); // enlarged to full resolution
     }
 }

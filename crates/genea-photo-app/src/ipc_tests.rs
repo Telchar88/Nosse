@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Testy poleceń Genei Foto przez PRAWDZIWY IPC Tauri (mock runtime, tymczasowe katalogi): to, co robi interfejs, bez okna.
-//! Obrazy powstają w teście; rozpoznawanie twarzy (wymaga modelu SFace) i skanowanie (sprzęt WIA) nie są tu wywoływane.
+//! Genea Foto command tests through the REAL Tauri IPC (a mock runtime, temporary directories): what the UI does, without a window.
+//! Images are created in the test; face recognition (needs the SFace model) and scanning (WIA hardware) are not invoked here.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -24,7 +24,7 @@ struct Harness {
 impl Harness {
     fn new() -> Harness {
         let dir = tempfile::tempdir().unwrap();
-        // układ jak w instalacji: katalog Genei Foto obok katalogu Genei (z bazą), stąd `genea_data_dir`
+        // the layout as in an installation: the Genea Foto directory next to the Genea directory (with the database), hence `genea_data_dir`
         let app_dir = dir.path().join("pl.genea.foto");
         std::fs::create_dir_all(&app_dir).unwrap();
         let state = AppState {
@@ -61,7 +61,7 @@ impl Harness {
         self.call(cmd, args.clone()).unwrap_or_else(|e| panic!("{cmd}({args}) zwróciło błąd: {e}"))
     }
 
-    /// Polecenia zwracające bajty (podgląd JPEG).
+    /// Commands returning bytes (a JPEG preview).
     fn bytes(&self, cmd: &str, args: Value) -> Vec<u8> {
         match self.raw(cmd, args.clone()).unwrap_or_else(|e| panic!("{cmd}({args}) zwróciło błąd: {e}")) {
             InvokeResponseBody::Raw(v) => v,
@@ -69,7 +69,7 @@ impl Harness {
         }
     }
 
-    /// Zdjęcie testowe (gradient z jasnym kwadratem) zapisane jako JPEG.
+    /// A test photo (a gradient with a bright square) saved as JPEG.
     fn make_photo(&self, name: &str) -> PathBuf {
         let mut img = image::RgbImage::new(240, 180);
         for (x, y, p) in img.enumerate_pixels_mut() {
@@ -128,7 +128,7 @@ fn informacje_ustawienia_i_presety() {
     assert!(h.ok("builtin_presets", json!({})).as_array().unwrap().len() >= 3);
     h.ok("set_settings", json!({ "value": { "lang": "pl", "last": { "denoise": 30 } } }));
     assert_eq!(h.ok("get_settings", json!({}))["lang"], json!("pl"));
-    // preset użytkownika: zapis i odczyt
+    // a user preset: write and read
     let mut p = h.ok("builtin_presets", json!({}))[0].clone();
     p["name"] = json!("Mój preset");
     h.ok("save_user_presets", json!({ "presets": [p] }));
@@ -154,19 +154,19 @@ fn otwarcie_podglad_retusz_obrot_i_pedzel() {
     let before = h.bytes("render", json!({ "settings": settings, "brush": brush, "fullRes": false }));
     assert!(is_jpeg(&before));
 
-    // obrót o 90° zamienia wymiary podglądu
+    // a 90° rotation swaps the preview's dimensions
     assert_eq!(h.ok("rotate", json!({ "delta": 90 })), json!(90));
     let after = h.bytes("render", json!({ "settings": settings, "brush": brush, "fullRes": false }));
     assert!(is_jpeg(&after) && after != before);
 
-    // pędzel: pociągnięcie, cofnięcie, wyczyszczenie
+    // the brush: a stroke, undo, clear
     assert_eq!(h.ok("brush_has_marks", json!({})), json!(false));
     h.ok("brush_stroke", json!({ "stroke": { "mode": "Heal", "points": [[20.0, 20.0], [40.0, 30.0]], "radius": 6.0, "erase": false } }));
     assert_eq!(h.ok("brush_has_marks", json!({})), json!(true));
     assert_eq!(h.ok("brush_undo", json!({})), json!(true));
     h.ok("brush_clear", json!({}));
 
-    // zły plik daje błąd, nie panikę
+    // a bad file gives an error, not a panic
     assert!(h.call("open_image", json!({ "path": h.dir.path().join("brak.jpg").to_string_lossy() })).is_err());
 }
 
@@ -195,7 +195,7 @@ fn zapis_zachowuje_metadane_i_dopisuje_opis() {
     let out = PathBuf::from(files[0].as_str().unwrap());
     assert!(out.file_name().unwrap().to_string_lossy().contains("_retusz"));
     assert!(is_jpeg(&std::fs::read(&out).unwrap()));
-    // opis trafił do pliku (polskie znaki bezpieczne), a oryginał nie został zmieniony
+    // the description landed in the file (Polish characters safe), and the original was not changed
     let meta = genea_photo_core::exif::PhotoMeta::read(&genea_photo_core::exif::Exif::from_file(&out).expect("wynik ma EXIF"));
     assert_eq!(
         (meta.title.as_str(), meta.keywords.as_str(), meta.place.as_str()),
@@ -203,7 +203,7 @@ fn zapis_zachowuje_metadane_i_dopisuje_opis() {
     );
     assert!(genea_photo_core::exif::Exif::from_file(&photo).is_none_or(|x| genea_photo_core::exif::PhotoMeta::read(&x).title.is_empty()));
 
-    // „Zapisz jako” do wskazanego pliku
+    // "Save as" to a given file
     let target = h.dir.path().join("inny.jpg");
     h.ok("save_as", json!({ "settings": settings, "brush": brush, "path": target.to_string_lossy(), "jpegQuality": 85, "tiffLzw": false }));
     assert!(is_jpeg(&std::fs::read(&target).unwrap()));
@@ -220,7 +220,7 @@ fn kolejka_dodawanie_aktualizacja_i_usuwanie() {
         it
     };
     h.ok("queue_put", json!({ "item": item("pierwszy") }));
-    h.ok("queue_put", json!({ "item": item("drugi") })); // ten sam plik = aktualizacja wpisu
+    h.ok("queue_put", json!({ "item": item("drugi") })); // the same file = an entry update
     let list = h.ok("queue_list", json!({}));
     assert_eq!(list.as_array().unwrap().len(), 1);
     assert_eq!(list[0]["settings"]["name"], json!("drugi"));
@@ -233,7 +233,7 @@ fn polaczenie_z_baza_osoby_i_drzewo_spoza_rodziny() {
     let h = Harness::new();
     let st = h.ok("link_open", json!({}));
     assert_eq!(st["ok"], json!(true), "{st}");
-    // baza została założona obok (wspólna z Geneą) i jest pusta
+    // the database was created alongside (shared with Genea) and is empty
     assert!(h.dir.path().join("pl.genea.app").join("genea.sqlite").is_file());
     assert!(st["trees"].as_array().unwrap().is_empty());
 
@@ -246,7 +246,7 @@ fn polaczenie_z_baza_osoby_i_drzewo_spoza_rodziny() {
     let persons = h.ok("link_persons", json!({ "treeId": tree_id }));
     assert_eq!(persons.as_array().unwrap().len(), 1);
     assert_eq!(persons[0]["id"], pid);
-    // folder osoby powstał w katalogu danych Genei (nazwa folderu drzewa = nazwa drzewa)
+    // the person's folder was created in Genea's data directory (the tree folder name = the tree name)
     assert!(h
         .dir
         .path()

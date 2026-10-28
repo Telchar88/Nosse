@@ -29,7 +29,7 @@ pub fn set_settings(state: tauri::State<AppState>, value: serde_json::Value) -> 
     write_json(&state.app_dir.join("ustawienia.json"), &value)
 }
 
-/// Presety wbudowane + zapisane przez użytkownika (te o tej samej nazwie zastępują wbudowane przy odczycie).
+/// Built-in presets + ones saved by the user (those with the same name replace the built-in ones on read).
 #[tauri::command]
 pub fn builtin_presets() -> Vec<RetouchSettings> {
     RetouchSettings::built_in()
@@ -47,7 +47,7 @@ pub fn get_presets(state: tauri::State<AppState>) -> Vec<RetouchSettings> {
     list
 }
 
-/// Zapisuje wyłącznie presety spoza wbudowanych (wpis o nazwie wbudowanego by przepadł).
+/// Saves only presets outside the built-in ones (an entry named like a built-in one would be lost).
 #[tauri::command]
 pub fn save_user_presets(state: tauri::State<AppState>, presets: Vec<RetouchSettings>) -> Res<()> {
     let built: Vec<String> = RetouchSettings::built_in().into_iter().map(|p| p.name.to_lowercase()).collect();

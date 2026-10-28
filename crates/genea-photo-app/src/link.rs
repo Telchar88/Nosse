@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Połączenie z bazą Genei (SQLite): drzewa, osoby, odciski twarzy, dołączanie plików do folderów osób.
-//! Genea Foto korzysta z tej samej bazy co Genea (wskaźnik `location.json` w katalogu `pl.genea.app`); gdy bazy jeszcze nie ma,
-//! zakłada ją sama w tym miejscu, a Genea użyje jej później. Ścieżki w bazie są względne względem katalogu danych.
+//! The connection to Genea's database (SQLite): trees, people, face embeddings, attaching files to people's folders.
+//! Genea Foto uses the same database as Genea (the `location.json` pointer in the `pl.genea.app` directory); when there is no database yet,
+//! it creates one in that place itself, and Genea will use it later. Paths in the database are relative to the data directory.
 
 use std::path::{Path, PathBuf};
 
@@ -18,7 +18,7 @@ const GENEA_DIR: &str = "pl.genea.app";
 pub struct Link {
     pub db: Db,
     pub data_dir: PathBuf,
-    /// Baza była otwierana nowszą wersją programu (opis do ostrzeżenia).
+    /// The database was opened by a newer version of the program (a description for the warning).
     pub newer: Option<String>,
 }
 
@@ -32,7 +32,7 @@ pub struct TreeDto {
 pub struct PersonDto {
     pub id: String,
     pub label: String,
-    /// „Imię Nazwisko” — taki sam zapis jak w tagach zdjęć w Genei
+    /// "First Last" — the same format as in photo tags in Genea
     pub tag: String,
     pub first_name: String,
     pub last_name: String,
@@ -56,7 +56,7 @@ pub struct NewPerson {
     pub notes: String,
 }
 
-/// Katalog danych Genei: wskaźnik w `<AppData>\pl.genea.app\location.json`, inaczej ten katalog.
+/// Genea's data directory: the pointer in `<AppData>\pl.genea.app\location.json`, otherwise that directory.
 pub fn genea_data_dir(foto_dir: &Path) -> PathBuf {
     let default_dir = foto_dir.parent().map(|p| p.join(GENEA_DIR)).unwrap_or_else(|| foto_dir.join(GENEA_DIR));
     std::fs::read_to_string(default_dir.join("location.json"))
@@ -101,9 +101,9 @@ impl Link {
     pub fn open(foto_dir: &Path) -> Result<Link, String> {
         let data_dir = genea_data_dir(foto_dir);
         let file = data_dir.join(DB_FILE);
-        // Baza współdzielona z Geneą. Gdy jej jeszcze nie ma, zakładamy ją tu (ten sam plik i schemat) — Genea podchwyci ją przy pierwszym starcie.
+        // The database shared with Genea. When there is none yet, we create it here (the same file and schema) — Genea will pick it up on its first start.
         std::fs::create_dir_all(&data_dir).map_err(|e| format!("Nie można utworzyć katalogu danych ({}): {e}", data_dir.display()))?;
-        // baza z nowszej wersji otwiera się mimo to (migracje są wyłącznie dokładające), ale z ostrzeżeniem
+        // a database from a newer version opens anyway (migrations are purely additive), but with a warning
         let own = env!("CARGO_PKG_VERSION");
         let (db, mut newer) = match Db::open(&file) {
             Ok(db) => (db, None),
@@ -129,7 +129,7 @@ impl Link {
         Ok(v)
     }
 
-    /// Drzewo „Osoby spoza rodziny” (sąsiedzi, koledzy, znajomi ze zdjęć) — zakładane przy pierwszym użyciu.
+    /// The "Osoby spoza rodziny" tree (neighbors, colleagues, friends from photos) — created on first use.
     pub fn outside_tree(&self) -> Result<Tree, String> {
         if let Some(t) = self.db.list_trees().map_err(|e| e.to_string())?.into_iter().find(|t| t.name == OUTSIDE_TREE) {
             return Ok(t);
@@ -137,8 +137,8 @@ impl Link {
         self.db.create_tree(OUTSIDE_TREE).map_err(|e| e.to_string())
     }
 
-    /// Zakłada osobę w drzewie: folder (Nazwisko/Nazwisko_Imię_Rok z podfolderami) powstaje PRZED wpisem, a ścieżka trafia do bazy razem
-    /// z przypisaniem do drzewa — bez tego osoba byłaby w Genei niewidoczna albo jej pliki rozjechałyby się na dwa katalogi.
+    /// Creates a person in a tree: the folder (Surname/Surname_First_Year with subfolders) is created BEFORE the entry, and the path goes to the database together
+    /// with the tree assignment — without this the person would be invisible in Genea or their files would split across two directories.
     pub fn create_person(&self, np: &NewPerson, tree_id: Uuid) -> Result<PersonDto, String> {
         if np.first_name.trim().is_empty() && np.last_name.trim().is_empty() {
             return Err("Podaj imię lub nazwisko.".into());
@@ -186,7 +186,7 @@ mod tests {
         l.db.create_tree("Rodzina").unwrap();
         drop(l);
         assert!(genea.join("genea.sqlite").is_file());
-        // drugie otwarcie widzi to samo
+        // the second opening sees the same
         assert_eq!(Link::open(&foto).unwrap().trees().unwrap().len(), 1);
     }
 

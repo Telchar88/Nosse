@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Zgodność odcisków: porównuje odciski policzone przez Genea Foto (tract) z odciskami zapisanymi w bazie przez wersję C# (OpenCV).
-//! compat_check <kopia.sqlite> [maks_wierszy]  — baza TYLKO do odczytu (kopia), pliki zdjęć tylko czytane.
+//! Embedding compatibility: compares embeddings computed by Genea Foto (tract) with embeddings stored in the database by the earlier version (OpenCV).
+//! compat_check <copy.sqlite> [max_rows]  — the database READ-ONLY (a copy), photo files only read.
 use std::path::Path;
 
 use genea_db::Db;
@@ -36,7 +36,7 @@ fn main() {
             cache.insert(r.source_file.clone(), (img, found));
         }
         let (img, found) = &cache[&r.source_file];
-        // C# zapisywał ramkę we współrzędnych podglądu (dłuższy bok ≤ 1800)
+        // the earlier version stored the box in preview coordinates (longer side ≤ 1800)
         let k = (1800.0 / img.w.max(img.h) as f64).min(1.0);
         let (ex, ey, ew, eh) = (bx[0] / k, bx[1] / k, bx[2] / k, bx[3] / k);
         let best = found
@@ -54,7 +54,7 @@ fn main() {
         }
         let e = faces::embed(img, &f.landmarks).unwrap();
         sims.push(faces::similarity_of(&e, &r.vector));
-        // odcisk Rust vs inne odciski TEJ SAMEJ osoby i INNYCH osób zapisane w bazie
+        // the Rust embedding vs. other embeddings of the SAME person and of OTHER people stored in the database
         for o in rows.iter().filter(|o| o.id != r.id) {
             let s = faces::similarity_of(&e, &o.vector);
             if o.person_id == r.person_id {

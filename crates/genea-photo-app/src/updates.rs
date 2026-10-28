@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Aktualizacje Genei Foto — ten sam przebieg co w Genei (`genea-app/src/updates.rs`): kopia bazy (wspólnej z Geneą) z dopiskiem
-//! `przed_aktualizacja_<x>` + kopia ustawień → pobranie i kontrola paczki → przygotowanie `wersje/<x>`. Jedna paczka zawiera obie
-//! aplikacje, więc aktualizacja z jednej przygotowuje też drugą.
+//! Genea Foto updates — the same flow as in Genea (`genea-app/src/updates.rs`): a backup of the database (shared with Genea) with the suffix
+//! `przed_aktualizacja_<x>` + a settings backup → downloading and checking the package → preparing `wersje/<x>`. One package contains both
+//! applications, so updating from one prepares the other too.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -42,8 +42,8 @@ fn today() -> String {
     now().format("%Y-%m-%d").to_string()
 }
 
-/// Potwierdzenie, że ta wersja wystartowała (po pokazaniu okna). Ostrzeżenie o bazie z nowszej wersji pokazuje okno
-/// po połączeniu z bazą (`LinkStatus`), bo Genea Foto otwiera bazę dopiero wtedy.
+/// Confirmation that this version started (after the window is shown). The warning about a database from a newer version is shown by the window
+/// after connecting to the database (`LinkStatus`), because Genea Foto opens the database only then.
 #[tauri::command]
 pub fn update_startup() -> StartupInfo {
     let layout = Layout::current();
@@ -110,7 +110,7 @@ pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>, without
         Layout::current().ok_or("Ten program nie został zainstalowany instalatorem — aktualizację pobierz i zainstaluj ręcznie.")?;
     let m = state.updates.manifest.lock().map_err(err)?.clone().ok_or("Najpierw sprawdź dostępność aktualizacji.")?;
     let suffix = format!("przed_aktualizacja_{}", m.wersja);
-    // kopia WSPÓLNEJ bazy: przez otwarte połączenie albo otwierając je na chwilę
+    // a backup of the SHARED database: through an open connection or by opening one for a moment
     let data_dir = link::genea_data_dir(&state.app_dir);
     let (bsettings, folder) = backup::settings_of_data_dir(&data_dir);
     let backup_res: Result<std::path::PathBuf, String> = {

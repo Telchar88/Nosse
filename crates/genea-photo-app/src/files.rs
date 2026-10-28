@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Pliki i katalogi: lista obrazów w katalogu, miniatury.
+//! Files and directories: the list of images in a directory, thumbnails.
 
 use std::path::Path;
 
@@ -17,7 +17,7 @@ pub struct FileEntry {
     size: u64,
 }
 
-/// Obrazy z katalogu (bez podkatalogów) w porządku naturalnym.
+/// Images from a directory (no subdirectories) in natural order.
 #[tauri::command]
 pub fn list_dir(dir: String) -> Res<Vec<FileEntry>> {
     let rd = std::fs::read_dir(&dir).map_err(|e| format!("Nie można odczytać katalogu: {e}"))?;
@@ -35,7 +35,7 @@ pub fn list_dir(dir: String) -> Res<Vec<FileEntry>> {
     Ok(v)
 }
 
-/// Miniatura pliku do listy (JPEG, dłuższy bok 84 px). Dekoduje cały plik, więc UI woła to leniwie i po kilka naraz.
+/// A file's thumbnail for the list (JPEG, longer side 84 px). Decodes the whole file, so the UI calls this lazily and a few at a time.
 #[tauri::command]
 pub async fn thumbnail(path: String) -> Res<Response> {
     tauri::async_runtime::spawn_blocking(move || -> Res<Response> {

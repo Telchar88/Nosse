@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Skanowanie przez WIA (Windows Image Acquisition) — mechanizm wbudowany w Windows, bez sterowników i bibliotek. Port `ScanService` z wersji C#.
-//! WIA udostępnia obiekty automatyzacji COM („WIA.DeviceManager”, „WIA.CommonDialog”), więc wołamy je przez `IDispatch`
-//! po nazwach (late binding): brak WIA daje czytelny komunikat, a nie błąd budowania.
+//! Scanning through WIA (Windows Image Acquisition) — a mechanism built into Windows, without drivers and libraries.
+//! WIA exposes COM automation objects ("WIA.DeviceManager", "WIA.CommonDialog"), so we call them through `IDispatch`
+//! by name (late binding): a missing WIA gives a readable message, not a build error.
 //!
-//! WĄTEK: COM wymaga apartamentu STA, a obiekt COM nie może przechodzić między wątkami — dlatego KAŻDE polecenie tworzy obiekty od nowa we
-//! własnym wątku roboczym (`on_sta`). Kolejność ustawień: najpierw DPI, potem obszar (obszar jest w PIKSELACH przy bieżącej rozdzielczości).
-//! Transfer zawsze do BMP (obsługują go wszystkie sterowniki); docelowy plik zapisujemy sami (jakość JPG, polskie znaki w ścieżce).
-//! UWAGA: ten kod nie był sprawdzony na prawdziwym skanerze (w tym środowisku nie ma urządzenia) — sprawdzony jest tylko dostęp do WIA.
+//! THREADS: COM needs an STA apartment, and a COM object cannot cross threads — so EVERY command creates the objects anew in its
+//! own worker thread (`on_sta`). The order of settings: first DPI, then the area (the area is in PIXELS at the current resolution).
+//! The transfer is always to BMP (all drivers support it); we write the target file ourselves (JPG quality, Polish characters in the path).
+//! NOTE: this code has not been checked on a real scanner (there is no device in this environment) — only access to WIA has been checked.
 
 use serde::{Deserialize, Serialize};
 
@@ -22,9 +22,9 @@ pub struct ScannerInfo {
 pub struct ScanOptions {
     pub device_id: String,
     pub dpi: i32,
-    /// 3 = kolor, 2 = skala szarości, 0 = czarno-biały (wartość WIA „Data Type”)
+    /// 3 = color, 2 = grayscale, 0 = black and white (the WIA "Data Type" value)
     pub color: i32,
-    /// szerokość i wysokość obszaru w cm; 0 = cała szyba
+    /// the area's width and height in cm; 0 = the whole glass
     pub width_cm: f64,
     pub height_cm: f64,
     /// "jpg" | "tif" | "png"
@@ -53,12 +53,12 @@ impl Default for ScanOptions {
     }
 }
 
-/// Domyślny prefiks serii: „skan_2026-07-28” (data ISO — nazwy układają się chronologicznie). Nie jest zapamiętywany.
+/// The default series prefix: "skan_2026-07-28" (an ISO date — names sort chronologically). Not remembered.
 pub fn default_prefix(today: &str) -> String {
     format!("skan_{today}")
 }
 
-/// Kolejna wolna nazwa `prefiks_00001.ext` — licznik szuka pierwszego WOLNEGO numeru, więc numeracja jest kontynuowana po restarcie programu.
+/// The next free name `prefix_00001.ext` — the counter looks for the first FREE number, so numbering continues after the program restarts.
 pub fn next_file_path(dir: &std::path::Path, prefix: &str, ext: &str, fallback_stamp: &str) -> std::path::PathBuf {
     let clean: String = prefix.chars().map(|c| if "\\/:*?\"<>|".contains(c) { '_' } else { c }).collect();
     for n in 1..=99999 {
@@ -101,7 +101,7 @@ mod com {
 
     const NO_WIA: &str = "W tym systemie nie ma obsługi skanowania WIA (Windows Image Acquisition). Sprawdź, czy usługa „Pozyskiwanie obrazów systemu Windows (WIA)” jest uruchomiona.";
 
-    /// Obiekt automatyzacji COM wołany po nazwach.
+    /// A COM automation object called by name.
     struct Disp(IDispatch);
 
     impl Disp {
@@ -122,7 +122,7 @@ mod com {
                 self.0
                     .GetIDsOfNames(&GUID::zeroed(), names.as_ptr(), 1, 0x0409, &mut id)
                     .map_err(|e| format!("WIA: brak „{name}”: {e}"))?;
-                // argumenty w DISPPARAMS idą w KOLEJNOŚCI ODWROTNEJ
+                // arguments in DISPPARAMS go in REVERSE ORDER
                 let mut rev: Vec<VARIANT> = args.iter().rev().cloned().collect();
                 let mut put_id = DISPID_PROPERTYPUT;
                 let mut dp = DISPPARAMS {
@@ -147,7 +147,7 @@ mod com {
             self.invoke(name, DISPATCH_PROPERTYGET, &[])
         }
         fn call(&self, name: &str, args: &[VARIANT]) -> Result<VARIANT, String> {
-            // wywołanie metody; właściwości indeksowane (np. Item) też przechodzą przez DISPATCH_METHOD|PROPERTYGET
+            // a method call; indexed properties (e.g. Item) also go through DISPATCH_METHOD|PROPERTYGET
             self.invoke(name, DISPATCH_FLAGS(DISPATCH_METHOD.0 | DISPATCH_PROPERTYGET.0), args)
         }
         fn put(&self, name: &str, value: VARIANT) -> Result<(), String> {
@@ -172,7 +172,7 @@ mod com {
         BSTR::try_from(v).map(|b| b.to_string()).unwrap_or_default()
     }
 
-    /// Wykonuje `f` w nowym wątku z apartamentem STA (COM zainicjowany i sprzątnięty na końcu).
+    /// Runs `f` in a new thread with an STA apartment (COM initialized and cleaned up at the end).
     pub fn on_sta<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
         std::thread::spawn(move || unsafe {
             let hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -228,7 +228,7 @@ mod com {
         Err("Nie znaleziono wybranego skanera. Sprawdź, czy jest włączony i podłączony, a potem odśwież listę.".into())
     }
 
-    /// Ustawia właściwość, ale nie przerywa skanowania, gdy sterownik jej nie obsługuje.
+    /// Sets a property, but does not abort scanning when the driver does not support it.
     fn try_set(props: &Disp, id: i32, value: i32) {
         for i in 1..=props.count() {
             let Ok(p) = props.item(i) else { continue };
@@ -256,7 +256,7 @@ mod com {
         Ok(sub_type_max(&item.obj("Properties")?, PROP_X_RES).unwrap_or(600))
     }
 
-    /// Skanuje do pliku BMP w `temp_bmp`.
+    /// Scans to a BMP file at `temp_bmp`.
     pub fn scan_to_bmp(o: &ScanOptions, temp_bmp: &str) -> Result<(), String> {
         let item = connect_item(&o.device_id)?;
         let props = item.obj("Properties")?;
@@ -265,7 +265,7 @@ mod com {
         try_set(&props, PROP_Y_RES, o.dpi);
         try_set(&props, PROP_X_POS, 0);
         try_set(&props, PROP_Y_POS, 0);
-        // obszar PO zmianie DPI; maksima sterownik przelicza sam — stąd odczyt SubTypeMax
+        // the area AFTER the DPI change; the driver recomputes the maxima itself — hence reading SubTypeMax
         let max_x = sub_type_max(&props, PROP_X_EXTENT).unwrap_or(0);
         let max_y = sub_type_max(&props, PROP_Y_EXTENT).unwrap_or(0);
         let want_x = if o.width_cm > 0.0 { (o.width_cm / 2.54 * o.dpi as f64).round() as i32 } else { max_x };
@@ -281,7 +281,7 @@ mod com {
         Ok(())
     }
 
-    /// Skanowanie przez standardowe okno Windows (użytkownik sam wybiera ustawienia i widzi podgląd). `None` = rezygnacja.
+    /// Scanning through the standard Windows dialog (the user picks the settings and sees a preview). `None` = cancelled.
     pub fn scan_with_windows_dialog(temp_bmp: &str) -> Result<bool, String> {
         let dialog = Disp::create("WIA.CommonDialog")?;
         let args = [
@@ -299,7 +299,7 @@ mod com {
                 image.call("SaveFile", &[VARIANT::from(BSTR::from(temp_bmp))])?;
                 Ok(true)
             }
-            Err(_) => Ok(false), // anulowanie zwraca pustą wartość
+            Err(_) => Ok(false), // cancelling returns an empty value
         }
     }
 }
@@ -344,7 +344,7 @@ mod tests {
         assert_eq!(default_prefix("2026-10-25"), "skan_2026-10-25");
     }
 
-    /// Połączenie z prawdziwym skanerem (jeśli jest): odczyt maksymalnej rozdzielczości — bez skanowania, głowica się nie rusza.
+    /// A connection to a real scanner (if present): reading the maximum resolution — without scanning, the head does not move.
     #[test]
     fn maksymalna_rozdzielczosc_pierwszego_skanera() {
         if let Ok(list) = on_sta(list_scanners) {
@@ -356,7 +356,7 @@ mod tests {
         }
     }
 
-    /// PRAWDZIWY skan próbny (tylko gdy ustawiono GENEA_SCAN_TEST=1): 75 DPI, obszar 4×4 cm — kilka sekund, głowica robi krótki ruch.
+    /// A REAL trial scan (only when GENEA_SCAN_TEST=1 is set): 75 DPI, a 4×4 cm area — a few seconds, the head makes a short movement.
     #[test]
     fn skan_probny_gdy_wlaczony() {
         if std::env::var("GENEA_SCAN_TEST").ok().as_deref() != Some("1") {
@@ -377,7 +377,7 @@ mod tests {
         assert!(img.width() >= 100 && img.height() >= 100);
     }
 
-    /// Dostęp do WIA: lista skanerów (zwykle pusta) albo czytelny błąd; nigdy panika.
+    /// Access to WIA: the list of scanners (usually empty) or a readable error; never a panic.
     #[test]
     fn lista_skanerow_nie_panikuje() {
         let r = on_sta(list_scanners);

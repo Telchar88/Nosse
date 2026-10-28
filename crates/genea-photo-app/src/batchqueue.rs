@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Kolejka zdjęć do hurtowej obróbki (ustawienia każdego zdjęcia osobno).
+//! The queue of photos for bulk processing (each photo with its own settings).
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,7 +16,7 @@ use crate::output::{write_outputs, BatchProgress, MetaEdits, SaveOptions};
 use crate::{err, facecmd, queue, AppState, Res};
 
 pub fn now_text() -> String {
-    // znacznik czasu bez dodatkowych zależności: sekundy od epoki (czytelny zapis robi interfejs)
+    // a timestamp with no extra dependencies: seconds since the epoch (the UI does the readable formatting)
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs().to_string()).unwrap_or_default()
 }
 
@@ -25,7 +25,7 @@ pub fn queue_list(state: tauri::State<AppState>) -> Vec<queue::QueueItem> {
     state.queue.load_existing()
 }
 
-/// Dodaje albo aktualizuje wpis kolejki. Zdjęcie ze śladami pędzla NIE trafia do kolejki (maski nie mieszczą się w JSON).
+/// Adds or updates a queue entry. A photo with brush strokes does NOT go into the queue (masks do not fit in JSON).
 #[tauri::command]
 pub fn queue_put(state: tauri::State<AppState>, item: queue::QueueItem) -> Res<()> {
     if state.session.lock().map_err(err)?.has_marks() {
@@ -39,7 +39,7 @@ pub fn queue_remove(state: tauri::State<AppState>, paths: Vec<String>) -> Res<us
     state.queue.remove(&paths)
 }
 
-/// Opis wpisany przez użytkownika dla bieżącego zdjęcia (None = niczego nie zmieniał).
+/// The description typed by the user for the current photo (None = they changed nothing).
 #[tauri::command]
 pub fn get_meta_edit(state: tauri::State<AppState>) -> Res<Option<PhotoMeta>> {
     Ok(state.session.lock().map_err(err)?.meta_edit.clone())
@@ -72,7 +72,7 @@ pub fn process_queue_item(state: &AppState, item: &queue::QueueItem, options: &S
     Ok(())
 }
 
-/// Przetwarza całą kolejkę w tle (każde zdjęcie własnymi ustawieniami); postęp jak przy zwykłym wsadzie.
+/// Processes the whole queue in the background (each photo with its own settings); progress as in a normal batch.
 #[tauri::command]
 pub fn queue_run<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: tauri::State<AppState>, options: SaveOptions) -> Res<usize> {
     let items = state.queue.load_existing();

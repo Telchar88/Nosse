@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Zapis wyników (pełna rozdzielczość, metadane EXIF) i obróbka całego katalogu.
+//! Saving results (full resolution, EXIF metadata) and processing a whole directory.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -33,13 +33,13 @@ pub struct Saved {
     tree: Option<facecmd::TreeSaveReport>,
 }
 
-/// `meta` = (opis wpisany przez użytkownika, nazwiska osób) dopisywane do metadanych wyniku.
+/// `meta` = (the description typed by the user, people's names) appended to the result's metadata.
 pub type MetaEdits = (Option<PhotoMeta>, Option<Vec<String>>);
 
 pub fn write_outputs(src_path: &Path, result: &Img, o: &SaveOptions, meta: &MetaEdits) -> Res<Vec<String>> {
     let names = OutputNames::build(src_path, Path::new(&o.dest_dir), o.add_suffix, o.also_jpeg);
     std::fs::create_dir_all(&o.dest_dir).map_err(|e| format!("Nie można utworzyć katalogu docelowego: {e}"))?;
-    // metadane EXIF źródła zawsze przechodzą do wyniku (także gdy nadpisujemy oryginał); wymiary i orientacja nie
+    // the source's EXIF metadata always carries over to the result (also when we overwrite the original); dimensions and orientation do not
     imageio::save_with_metadata(result, src_path, &names.files, o.jpeg_quality, o.tiff_lzw, |x| {
         if let Some(m) = &meta.0 {
             m.apply(x);
@@ -58,7 +58,7 @@ pub fn write_outputs(src_path: &Path, result: &Img, o: &SaveOptions, meta: &Meta
     Ok(names.files.iter().map(|t| t.to_string_lossy().to_string()).collect())
 }
 
-/// Zapisuje bieżące zdjęcie w pełnej rozdzielczości (obrót, pędzel i retusz).
+/// Saves the current photo at full resolution (rotation, brush and retouch).
 #[tauri::command]
 pub async fn save_current(
     state: tauri::State<'_, AppState>,
@@ -73,7 +73,7 @@ pub async fn save_current(
         let src = s.full_rotated().ok_or("Brak otwartego zdjęcia.")?;
         let masks = s.masks_for(src.w, src.h);
         let mut people: Vec<String> = s.people_tags.clone().unwrap_or_default();
-        // osoby przypisane do twarzy zawsze trafiają do tagów (bez dubli)
+        // people assigned to faces always go into the tags (no duplicates)
         for f in &s.faces {
             if let Some((_, label)) = &f.person {
                 if !people.contains(label) {
@@ -92,7 +92,7 @@ pub async fn save_current(
     })
     .await
     .map_err(err)??;
-    // kopie do folderów osób i ramki twarzy — dopiero po zapisie plików wynikowych (z tagami)
+    // copies to people's folders and face boxes — only after the output files are written (with tags)
     let tree_report = match &tree {
         Some(ts) => {
             Some(facecmd::copy_to_tree(&state, &files, ts, &tags_text, &faces_now, preview_dims.0, preview_dims.1, out_dims.0, out_dims.1)?)
@@ -102,8 +102,8 @@ pub async fn save_current(
     Ok(Saved { files, tree: tree_report })
 }
 
-/// „Zapisz jako…”: to samo co zwykły zapis (pełna rozdzielczość, obrót, pędzel, metadane), ale do wskazanego pliku. NIE kopiuje niczego do
-/// drzewa i nie oznacza zdjęcia jako zapisanego — to jednorazowy eksport obok zwykłego obiegu.
+/// "Save as…": the same as a normal save (full resolution, rotation, brush, metadata), but to a given file. Copies NOTHING to
+/// the tree and does not mark the photo as saved — it is a one-off export alongside the normal flow.
 #[tauri::command]
 pub async fn save_as(
     state: tauri::State<'_, AppState>,
@@ -151,9 +151,9 @@ pub async fn save_as(
 pub struct BatchJob {
     path: String,
     settings: RetouchSettings,
-    /// obrót (wielokrotność 90°) stosowany do tego pliku
+    /// a rotation (a multiple of 90°) applied to this file
     rotation: i32,
-    /// wyprostowanie i kadr źródła (kolejność kontraktu: najpierw kąt i kadr, POTEM obrót 90°, POTEM retusz)
+    /// straightening and the source crop (the contract order: first the angle and crop, THEN the 90° rotation, THEN the retouch)
     #[serde(default)]
     angle: f64,
     #[serde(default)]
@@ -169,7 +169,7 @@ pub struct BatchProgress {
     pub message: String,
 }
 
-/// Przetwarzanie wsadowe w tle; postęp przez zdarzenia `batch-progress`, koniec: `batch-done`.
+/// Batch processing in the background; progress through `batch-progress` events, the end: `batch-done`.
 #[tauri::command]
 pub fn batch_start<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,

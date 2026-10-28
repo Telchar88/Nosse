@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Genea Foto — aplikacja do retuszu starych zdjęć i skanów (port wersji C# „Retusz zdjęć”).
-//! Cały obraz przetwarza `genea-photo-core` (czysty Rust); okno to interfejs z plików HTML/JS w `ui/`.
+//! Genea Foto — an application for retouching old photos and scans.
+//! `genea-photo-core` (pure Rust) processes the whole image; the window is a UI of HTML/JS files in `ui/`.
 
-// Bez okna konsoli w wersji Release (w Debug zostaje — widać w niej komunikaty błędów).
+// No console window in the Release build (in Debug it stays — error messages are visible in it).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod batchqueue;
@@ -53,7 +53,7 @@ fn jpeg_bytes(img: &Img, q: u8) -> Res<Vec<u8>> {
     imageio::encode(img, "jpg", q, false).map_err(err)
 }
 
-/// Lista WSZYSTKICH poleceń udostępnianych interfejsowi - wspólna dla `main()` i testów IPC (`ipc_tests`).
+/// The list of ALL commands exposed to the UI - shared by `main()` and the IPC tests (`ipc_tests`).
 macro_rules! all_commands {
     () => {
         tauri::generate_handler![

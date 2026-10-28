@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Hurtowe rozpoznawanie twarzy: (1) „pierwsze odciski” z zdjęć już leżących w folderach osób, (2) „nieznane twarze w katalogu”
-//! (grupowanie podobnych twarzy, które człowiek przypisuje osobie jednym kliknięciem).
-//! Obie drogi tylko PROPONUJĄ: do bazy trafia wyłącznie odcisk, który człowiek potwierdził (zasada z wersji C#). Kandydaci leżą w pamięci
-//! do czasu potwierdzenia albo następnego skanu.
+//! Bulk face recognition: (1) "first embeddings" from photos already lying in people's folders, (2) "unknown faces in a directory"
+//! (grouping similar faces, which a human assigns to a person with one click).
+//! Both paths only PROPOSE: only an embedding that a human confirmed goes into the database. Candidates live in memory
+//! until confirmed or the next scan.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -65,7 +65,7 @@ pub struct SeedReport {
     pub persons: usize,
 }
 
-/// Wykryte twarze zdjęcia na podglądzie o takim samym rozmiarze jak w oknie głównym (więc ramki są spójne z resztą programu).
+/// A photo's detected faces on a preview of the same size as in the main window (so the boxes are consistent with the rest of the program).
 fn analyse(path: &Path) -> Result<Vec<(faces::Face, Vec<f32>)>, String> {
     let img = imageio::load(path).map_err(err)?.downscaled(PREVIEW_MAX_SIDE);
     let mut out = Vec::new();
@@ -76,7 +76,7 @@ fn analyse(path: &Path) -> Result<Vec<(faces::Face, Vec<f32>)>, String> {
     Ok(out)
 }
 
-/// Dołącza twarz `idx` do pierwszej grupy, której którakolwiek twarz jest dość podobna (próg „pewne”), albo zakłada nową.
+/// Adds face `idx` to the first group in which any face is similar enough (the "sure" threshold), or starts a new one.
 fn place_in_group(groups: &mut Vec<Vec<usize>>, all: &[Cand], idx: usize) {
     let home = groups.iter().position(|g| g.iter().any(|&j| faces::similarity_of(&all[j].vec, &all[idx].vec) >= faces::SURE_THRESHOLD));
     match home {
@@ -93,7 +93,7 @@ fn tags_of(description: &str) -> Vec<String> {
     description.split(';').map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty()).collect()
 }
 
-/// Czy opis zdjęcia pozwala uznać, że jedyna twarz na nim to ta osoba.
+/// Whether the photo's description lets us conclude that the only face in it is this person.
 fn description_fits(description: &str, tag: &str, last_name: &str, loose: bool) -> bool {
     let tags = tags_of(description);
     if tags.is_empty() {
@@ -110,11 +110,11 @@ struct SeedWork {
     label: String,
     tag: String,
     last_name: String,
-    files: Vec<(String, String)>, // (ścieżka bezwzględna, opis)
+    files: Vec<(String, String)>, // (absolute path, description)
 }
 
-/// Szuka w zdjęciach osób drzewa takich, na których widać dokładnie jedną twarz i opis zgadza się z osobą.
-/// Pomija osoby, które mają już co najmniej 3 odciski. Wynik to PROPOZYCJE — `seed_apply` zapisuje te zatwierdzone.
+/// Looks among the tree's people's photos for ones showing exactly one face where the description matches the person.
+/// Skips people who already have at least 3 embeddings. The result is PROPOSALS — `seed_apply` saves the approved ones.
 #[tauri::command]
 pub async fn seed_scan<R: tauri::Runtime>(app: tauri::AppHandle<R>, tree_id: Uuid, loose: bool) -> Res<SeedReport> {
     let state = app.state::<AppState>();
@@ -204,7 +204,7 @@ pub async fn seed_scan<R: tauri::Runtime>(app: tauri::AppHandle<R>, tree_id: Uui
     .map_err(err)?
 }
 
-/// Zapisuje odciski zatwierdzonych kandydatów (`ids` z `seed_scan`).
+/// Saves the embeddings of approved candidates (`ids` from `seed_scan`).
 #[tauri::command]
 pub fn seed_apply(state: tauri::State<AppState>, ids: Vec<u32>) -> Res<usize> {
     let picked: Vec<Cand> = CANDS.lock().map_err(err)?.iter().filter(|c| ids.contains(&c.id) && c.person_id.is_some()).cloned().collect();
@@ -250,8 +250,8 @@ pub struct UnknownReport {
     pub faces: usize,
 }
 
-/// Grupuje twarze z katalogu: dołącza do pierwszej grupy, której którakolwiek twarz jest dość podobna (próg „pewne” z `faces`).
-/// Grupa dostaje podpowiedź osoby, jeśli jej twarze pasują do zapamiętanych odcisków; do bazy nic nie trafia bez potwierdzenia.
+/// Groups faces from a directory: joins the first group in which any face is similar enough (the "sure" threshold from `faces`).
+/// A group gets a person hint if its faces match stored embeddings; nothing goes into the database without confirmation.
 #[tauri::command]
 pub async fn unknown_scan<R: tauri::Runtime>(app: tauri::AppHandle<R>, dir: String) -> Res<UnknownReport> {
     let state = app.state::<AppState>();
@@ -294,7 +294,7 @@ pub async fn unknown_scan<R: tauri::Runtime>(app: tauri::AppHandle<R>, dir: Stri
             for (face, e) in list {
                 let idx = all.len();
                 let id = next_id(&all);
-                // twarz, którą już zapamiętano jako znaną osobę, nie jest „nieznana” — ale zostawiamy ją w grupie z podpowiedzią
+                // a face already remembered as a known person is not "unknown" — but we leave it in the group with a hint
                 all.push(Cand {
                     id,
                     person_id: None,
@@ -308,7 +308,7 @@ pub async fn unknown_scan<R: tauri::Runtime>(app: tauri::AppHandle<R>, dir: Stri
         }
         let mut out = Vec::new();
         for g in &groups {
-            // podpowiedź: osoba, której zapamiętany odcisk jest najbliższy któremuś z członków grupy
+            // a hint: the person whose stored embedding is closest to any member of the group
             let mut best: Option<(String, f32)> = None;
             for &j in g {
                 for e in stored.iter().filter(|e| !e.is_negative) {
@@ -334,7 +334,7 @@ pub async fn unknown_scan<R: tauri::Runtime>(app: tauri::AppHandle<R>, dir: Stri
             faces_ref.truncate(40);
             out.push(Group { count: g.len(), faces: faces_ref, suggestion });
         }
-        // największe grupy pierwsze (twarze, które pojawiają się najczęściej, najbardziej opłaca się nazwać)
+        // largest groups first (faces that appear most often are the most worthwhile to name)
         out.sort_by_key(|g| std::cmp::Reverse(g.count));
         let n_faces = all.len();
         *CANDS.lock().map_err(err)? = all;
@@ -344,7 +344,7 @@ pub async fn unknown_scan<R: tauri::Runtime>(app: tauri::AppHandle<R>, dir: Stri
     .map_err(err)?
 }
 
-/// Zatwierdzenie grupy: zapisuje odciski wybranych twarzy (najwyżej 6 o najlepszej pewności, w różnych plikach) jako odciski osoby.
+/// Approving a group: saves the embeddings of the chosen faces (at most 6 of the best confidence, in different files) as the person's embeddings.
 #[tauri::command]
 pub fn unknown_apply(state: tauri::State<AppState>, ids: Vec<u32>, person_id: Uuid) -> Res<usize> {
     let mut picked: Vec<Cand> = CANDS.lock().map_err(err)?.iter().filter(|c| ids.contains(&c.id)).cloned().collect();
@@ -373,7 +373,7 @@ pub fn unknown_apply(state: tauri::State<AppState>, ids: Vec<u32>, person_id: Uu
     })
 }
 
-/// Wycinek twarzy (z marginesem) jako JPEG ~96 px — do list kandydatów. Ramka jest we współrzędnych podglądu (`PREVIEW_MAX_SIDE`).
+/// A face crop (with a margin) as a ~96 px JPEG — for candidate lists. The box is in preview coordinates (`PREVIEW_MAX_SIDE`).
 #[tauri::command]
 pub async fn face_crop(file: String, x: i32, y: i32, w: i32, h: i32) -> Res<Response> {
     tauri::async_runtime::spawn_blocking(move || -> Res<Response> {

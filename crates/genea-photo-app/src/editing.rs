@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Edycja otwartego zdjęcia: otwarcie, podgląd, retusz, obrót, prostowanie i kadr, opis w metadanych, pędzel.
+//! Editing the open photo: opening, preview, retouch, rotation, straightening and crop, a description in metadata, the brush.
 
 use std::path::PathBuf;
 
@@ -46,7 +46,7 @@ impl From<RectDto> for RectRel {
     }
 }
 
-/// Czy zdjęcie wygląda na skan do wyprostowania/przycięcia (propozycja; nic nie zmienia).
+/// Whether the photo looks like a scan to straighten/crop (a proposal; changes nothing).
 #[tauri::command]
 pub async fn detect_straighten(state: tauri::State<'_, AppState>) -> Res<Option<StraightenInfo>> {
     let full = state.session.lock().map_err(err)?.full_source().ok_or("Brak otwartego zdjęcia.")?;
@@ -60,7 +60,7 @@ pub async fn detect_straighten(state: tauri::State<'_, AppState>) -> Res<Option<
     }))
 }
 
-/// Prostuje ŹRÓDŁO (obraz pełny i podgląd). Zwraca rozmiar podglądu.
+/// Straightens the SOURCE (the full image and the preview). Returns the preview size.
 #[tauri::command]
 pub async fn apply_straighten(state: tauri::State<'_, AppState>, angle: f64) -> Res<(usize, usize)> {
     let mut s = state.session.lock().map_err(err)?;
@@ -68,7 +68,7 @@ pub async fn apply_straighten(state: tauri::State<'_, AppState>, angle: f64) -> 
     s.preview_size().ok_or_else(|| "Brak otwartego zdjęcia.".to_string())
 }
 
-/// Przycina ŹRÓDŁO do kadru względnego (współrzędne PO wyprostowaniu). Kasuje ślady pędzla.
+/// Crops the SOURCE to a relative frame (coordinates AFTER straightening). Clears brush strokes.
 #[tauri::command]
 pub async fn apply_crop(state: tauri::State<'_, AppState>, crop: RectDto) -> Res<(usize, usize)> {
     let mut s = state.session.lock().map_err(err)?;
@@ -76,14 +76,14 @@ pub async fn apply_crop(state: tauri::State<'_, AppState>, crop: RectDto) -> Res
     s.preview_size().ok_or_else(|| "Brak otwartego zdjęcia.".to_string())
 }
 
-/// Stan prostowania bieżącego zdjęcia (do kolejki i wsadu): (kąt, kadr).
+/// The straightening state of the current photo (for the queue and the batch): (angle, crop).
 #[tauri::command]
 pub fn applied_source_ops(state: tauri::State<AppState>) -> Res<(f64, Option<RectDto>)> {
     let s = state.session.lock().map_err(err)?;
     Ok((s.applied_angle, s.applied_crop.map(|r| RectDto { x: r.x, y: r.y, w: r.w, h: r.h })))
 }
 
-/// Wczytuje zdjęcie (pełna rozdzielczość + zmniejszony podgląd) i zeruje stan sesji (obrót, pędzel).
+/// Loads a photo (full resolution + a shrunk preview) and resets the session state (rotation, brush).
 #[tauri::command]
 pub async fn open_image(state: tauri::State<'_, AppState>, path: String) -> Res<Opened> {
     let p = PathBuf::from(&path);
@@ -100,7 +100,7 @@ pub async fn open_image(state: tauri::State<'_, AppState>, path: String) -> Res<
     Ok(opened)
 }
 
-/// Podgląd oryginału (po obrocie) jako JPEG.
+/// A preview of the original (after rotation) as JPEG.
 #[tauri::command]
 pub fn original_preview(state: tauri::State<AppState>) -> Res<Response> {
     let s = state.session.lock().map_err(err)?;
@@ -108,8 +108,8 @@ pub fn original_preview(state: tauri::State<AppState>) -> Res<Response> {
     Ok(Response::new(jpeg_bytes(img, 92)?))
 }
 
-/// Wynik retuszu jako JPEG. `full_res` = przetwarzanie w pełnej rozdzielczości (wolniejsze, wierne zapisowi).
-/// Wywołanie anuluje poprzednie niedokończone przeliczenie.
+/// The retouch result as JPEG. `full_res` = processing at full resolution (slower, faithful to the saved output).
+/// A call cancels the previous unfinished recomputation.
 #[tauri::command]
 pub async fn render(state: tauri::State<'_, AppState>, settings: RetouchSettings, brush: BrushSettings, full_res: bool) -> Res<Response> {
     let (src, masks, flag) = {
@@ -133,7 +133,7 @@ pub async fn render(state: tauri::State<'_, AppState>, settings: RetouchSettings
     Ok(Response::new(bytes))
 }
 
-/// Opis zdjęcia do okna edycji: z bieżących zmian użytkownika albo z metadanych pliku źródłowego.
+/// The photo's description for the edit window: from the user's current changes or from the source file's metadata.
 #[tauri::command]
 pub fn get_photo_meta(state: tauri::State<AppState>) -> Res<PhotoMeta> {
     let s = state.session.lock().map_err(err)?;
@@ -144,7 +144,7 @@ pub fn get_photo_meta(state: tauri::State<AppState>) -> Res<PhotoMeta> {
     Ok(Exif::from_file(path).map(|x| PhotoMeta::read(&x)).unwrap_or_default())
 }
 
-/// Zapamiętuje opis, który trafi do zapisywanego wyniku (plik źródłowy nie jest zmieniany).
+/// Remembers the description that will go into the saved result (the source file is not changed).
 #[tauri::command]
 pub fn set_photo_meta(state: tauri::State<AppState>, meta: PhotoMeta) -> Res<()> {
     state.session.lock().map_err(err)?.meta_edit = Some(meta);
@@ -160,7 +160,7 @@ pub fn rotate(state: tauri::State<AppState>, delta: i32) -> Res<i32> {
 #[derive(Deserialize)]
 pub struct Stroke {
     mode: BrushMode,
-    /// punkty we współrzędnych podglądu (po obrocie)
+    /// points in preview coordinates (after rotation)
     points: Vec<(f32, f32)>,
     radius: f32,
     erase: bool,
@@ -189,7 +189,7 @@ pub fn brush_has_marks(state: tauri::State<AppState>) -> Res<bool> {
     Ok(state.session.lock().map_err(err)?.has_marks())
 }
 
-/// Przezroczysta nakładka PNG (rozmiar podglądu) z kolorowymi zamalowanymi miejscami każdego trybu.
+/// A transparent PNG overlay (preview size) with the painted-over spots of each mode in color.
 #[tauri::command]
 pub fn brush_overlay(state: tauri::State<AppState>) -> Res<Response> {
     let s = state.session.lock().map_err(err)?;

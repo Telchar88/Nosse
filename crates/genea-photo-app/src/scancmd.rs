@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Polecenia skanowania (WIA): lista skanerów, skan do pliku, okno skanera.
+//! Scanning commands (WIA): the list of scanners, scan to a file, the scanner dialog.
 
 use std::path::Path;
 
@@ -51,7 +51,7 @@ pub fn temp_bmp() -> String {
 }
 
 pub fn today_text() -> String {
-    // data lokalna bez zależności: dni od epoki → rrrr-mm-dd (UTC wystarcza do nazwy serii)
+    // a local date with no dependencies: days since the epoch → yyyy-mm-dd (UTC is enough for a series name)
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     let z = secs.div_euclid(86_400) + 719_468;
     let era = z.div_euclid(146_097);
@@ -64,7 +64,7 @@ pub fn today_text() -> String {
     format!("{:04}-{:02}-{:02}", yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
-/// Skanuje (ustawienia z okna) i zapisuje plik w katalogu źródłowym; trwa kilkanaście sekund, więc w osobnym wątku.
+/// Scans (settings from the window) and writes a file in the source directory; takes a dozen or so seconds, so in a separate thread.
 #[tauri::command]
 pub async fn scan_run(options: scan::ScanOptions, meta: Option<PhotoMeta>) -> Res<ScanDone> {
     tauri::async_runtime::spawn_blocking(move || -> Res<ScanDone> {
@@ -80,7 +80,7 @@ pub async fn scan_run(options: scan::ScanOptions, meta: Option<PhotoMeta>) -> Re
     .map_err(err)?
 }
 
-/// Skanowanie przez standardowe okno Windows (własne ustawienia i podgląd); `path: null` = rezygnacja.
+/// Scanning through the standard Windows dialog (its own settings and preview); `path: null` = cancelled.
 #[tauri::command]
 pub async fn scan_dialog(options: scan::ScanOptions, meta: Option<PhotoMeta>) -> Res<ScanDone> {
     tauri::async_runtime::spawn_blocking(move || -> Res<ScanDone> {

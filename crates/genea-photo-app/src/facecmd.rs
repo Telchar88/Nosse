@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Polecenia „Drzewa”: połączenie z bazą Genei, osoby, wykrywanie i rozpoznawanie twarzy, kopiowanie zdjęcia do folderów osób.
-//! Zasady (z wersji C#): zapisujemy WYŁĄCZNIE odciski potwierdzone przez człowieka; podpowiedzi są filtrowane po latach życia
-//! (margines 2 lata); osoby spoza rodziny trafiają do osobnego drzewa i NIE zakładamy osób-zastępek dla nieznanych twarzy.
+//! "Trees" commands: the connection to Genea's database, people, face detection and recognition, copying a photo to people's folders.
+//! Rules: we save ONLY embeddings confirmed by a human; hints are filtered by lifespans
+//! (a 2-year margin); people outside the family go into a separate tree and we do NOT create placeholder people for unknown faces.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -17,12 +17,12 @@ use crate::{err, AppState, Res};
 
 pub const LIFESPAN_MARGIN: i32 = 2;
 
-/// Twarz wykryta na bieżącym podglądzie (po obrocie) wraz z przypisaną osobą.
+/// A face detected on the current preview (after rotation) together with the assigned person.
 #[derive(Clone)]
 pub struct FaceSlot {
     pub face: Face,
     pub embedding: Option<Vec<f32>>,
-    pub person: Option<(String, String)>, // (id, podpis „Imię Nazwisko”)
+    pub person: Option<(String, String)>, // (id, the label "First Last")
 }
 
 #[derive(Serialize)]
@@ -32,7 +32,7 @@ pub struct LinkStatus {
     pub data_dir: String,
     pub trees: Vec<TreeDto>,
     pub models: bool,
-    /// Baza była otwierana nowszą wersją programu.
+    /// The database was opened by a newer version of the program.
     pub db_newer: Option<String>,
 }
 
@@ -44,7 +44,7 @@ pub(crate) fn with_link<T>(state: &AppState, f: impl FnOnce(&Link) -> Res<T>) ->
     }
 }
 
-/// (Ponownie) otwiera bazę Genei i zwraca drzewa. Błąd nie wywraca programu — okno pokazuje komunikat.
+/// (Re)opens Genea's database and returns the trees. An error does not bring the program down — the window shows a message.
 #[tauri::command]
 pub fn link_open(state: tauri::State<AppState>) -> LinkStatus {
     let models = faces::detector_available() && faces::recognizer_available();
@@ -123,7 +123,7 @@ fn dto(i: usize, s: &FaceSlot) -> FaceDto {
     }
 }
 
-/// Wykrywa twarze na bieżącym podglądzie (po obrocie). Ramki i przypisania zerują się przy zmianie zdjęcia i obrocie.
+/// Detects faces on the current preview (after rotation). Boxes and assignments reset when the photo changes and on rotation.
 #[tauri::command]
 pub async fn faces_detect(state: tauri::State<'_, AppState>) -> Res<Vec<FaceDto>> {
     let img = state.session.lock().map_err(err)?.preview().cloned().ok_or("Brak otwartego zdjęcia.")?;
@@ -161,18 +161,18 @@ pub struct Suggestion {
     pub label: String,
     pub similarity: f32,
     pub verdict: &'static str,
-    /// wiek na zdjęciu (gdy znany rok zdjęcia i rok urodzenia)
+    /// the age in the photo (when the photo year and birth year are known)
     pub age: Option<i32>,
 }
 
 #[derive(Serialize)]
 pub struct Suggestions {
     pub list: Vec<Suggestion>,
-    /// ile osób pominięto, bo nie żyły w roku zdjęcia
+    /// how many people were skipped because they were not alive in the photo's year
     pub skipped: usize,
 }
 
-/// Podpowiedzi dla twarzy: najlepsze dopasowanie z odcisków każdej osoby; odciski „to nie ta osoba” (`is_negative`) odrzucają kandydata.
+/// Hints for faces: the best match from each person's embeddings; "not this person" embeddings (`is_negative`) reject a candidate.
 #[tauri::command]
 pub async fn faces_suggest(state: tauri::State<'_, AppState>, index: usize, photo_year: Option<i32>) -> Res<Suggestions> {
     let emb = ensure_embedding(&state, index)?;
@@ -197,7 +197,7 @@ pub async fn faces_suggest(state: tauri::State<'_, AppState>, index: usize, phot
         let mut ranked: Vec<(String, f32)> = best.into_iter().filter(|(_, s)| *s >= faces::SUGGEST_THRESHOLD).collect();
         ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
         for (pid, sim) in ranked {
-            // zapamiętane odrzucenie: ta twarz jest prawie identyczna z odciskiem „to NIE ta osoba”
+            // a remembered rejection: this face is almost identical to a "NOT this person" embedding
             if negative.get(&pid).is_some_and(|n| *n >= 0.80) {
                 continue;
             }
@@ -222,7 +222,7 @@ pub async fn faces_suggest(state: tauri::State<'_, AppState>, index: usize, phot
     })
 }
 
-/// Przypisanie osoby do twarzy (potwierdzenie przez człowieka): liczy odcisk i zapisuje go w bazie na stałe.
+/// Assigning a person to a face (confirmation by a human): computes the embedding and saves it to the database permanently.
 #[tauri::command]
 pub async fn faces_assign(state: tauri::State<'_, AppState>, index: usize, person_id: Uuid) -> Res<FaceDto> {
     let emb = ensure_embedding(&state, index)?;
@@ -231,7 +231,7 @@ pub async fn faces_assign(state: tauri::State<'_, AppState>, index: usize, perso
         (s.faces.get(index).cloned().ok_or("Nie ma takiej twarzy.")?, s.path().map(|p| p.to_string_lossy().to_string()).unwrap_or_default())
     };
     let person: Person = with_link(&state, |l| {
-        // nie dubluj: jeśli osoba ma już prawie identyczny odcisk z tego samego pliku, nie dopisujemy drugiego
+        // do not duplicate: if the person already has an almost identical embedding from the same file, we do not add a second one
         let dup = l.db.list_face_embeddings(Some(faces::MODEL_NAME)).map_err(err)?.into_iter().any(|e| {
             e.person_id == person_id.to_string() && !e.is_negative && e.source_file == file && faces::similarity_of(&e.vector, &emb) > 0.995
         });
@@ -259,7 +259,7 @@ pub async fn faces_assign(state: tauri::State<'_, AppState>, index: usize, perso
     Ok(dto(index, &s.faces[index]))
 }
 
-/// Zdejmuje podpis z twarzy (zapisany wcześniej odcisk zostaje — usuwa się go w oknie „Pamięć twarzy”).
+/// Removes the label from a face (the previously saved embedding stays — it is deleted in the "Face memory" window).
 #[tauri::command]
 pub fn faces_unassign(state: tauri::State<AppState>, index: usize) -> Res<FaceDto> {
     let mut s = state.session.lock().map_err(err)?;
@@ -268,7 +268,7 @@ pub fn faces_unassign(state: tauri::State<AppState>, index: usize) -> Res<FaceDt
     Ok(dto(index, &s.faces[index]))
 }
 
-/// „To NIE ta osoba”: zapisuje odcisk przeciwny — program przestaje proponować tę osobę dla tak wyglądającej twarzy.
+/// "NOT this person": saves a negative embedding — the program stops proposing this person for a face that looks like this.
 #[tauri::command]
 pub async fn faces_reject(state: tauri::State<'_, AppState>, index: usize, person_id: Uuid) -> Res<()> {
     let emb = ensure_embedding(&state, index)?;
@@ -293,20 +293,20 @@ pub async fn faces_reject(state: tauri::State<'_, AppState>, index: usize, perso
     })
 }
 
-/// Ustawia nazwiska osób na zdjęciu (zapis do tagów EXIF wyniku); `None`/pusta lista = nie ruszamy / czyścimy.
+/// Sets the names of the people in the photo (written to the result's EXIF tags); `None`/an empty list = leave alone / clear.
 #[tauri::command]
 pub fn set_people_tags(state: tauri::State<AppState>, names: Option<Vec<String>>) -> Res<()> {
     state.session.lock().map_err(err)?.people_tags = names;
     Ok(())
 }
 
-// ---------- „Pamięć twarzy”: przegląd i kasowanie zapamiętanych odcisków ----------
+// ---------- "Face memory": browsing and deleting remembered embeddings ----------
 
 #[derive(Serialize)]
 pub struct MemoryRow {
     pub id: String,
     pub person_id: String,
-    /// None = osoba już nie istnieje (śmieć po usuniętej osobie)
+    /// None = the person no longer exists (leftovers of a deleted person)
     pub person: Option<String>,
     pub source_file: String,
     pub created_by: String,
@@ -315,7 +315,7 @@ pub struct MemoryRow {
     pub model: String,
 }
 
-/// Wszystko, co zapamiętano — bez filtrowania po modelu (inaczej wpisy starym modelem „znikałyby” bez wyjaśnienia).
+/// Everything remembered — with no filtering by model (otherwise entries from an old model would "vanish" without explanation).
 #[tauri::command]
 pub fn faces_memory_list(state: tauri::State<AppState>) -> Res<Vec<MemoryRow>> {
     with_link(&state, |l| {
@@ -361,17 +361,17 @@ pub fn faces_memory_delete(state: tauri::State<AppState>, ids: Vec<String>) -> R
     })
 }
 
-// ---------- kopiowanie do folderów osób ----------
+// ---------- copying to people's folders ----------
 
 #[derive(Deserialize, Clone)]
 pub struct TreeSave {
     pub tree_id: Option<Uuid>,
     pub person_ids: Vec<Uuid>,
-    /// "jpg" = kopia JPG (gdy powstała), "source" = format źródłowy
+    /// "jpg" = the JPG copy (when one was made), "source" = the source format
     pub copy_what: String,
     /// "Photo" | "Document"
     pub kind: String,
-    /// Plik o tej samej nazwie i innej treści u osoby: "ask" (zgłoś i pomiń tę osobę), "overwrite", "keep" (dopisz „(2)”), "skip".
+    /// A file with the same name and different content at the person's: "ask" (report and skip this person), "overwrite", "keep" (append "(2)"), "skip".
     #[serde(default = "ask")]
     pub on_conflict: String,
 }
@@ -400,7 +400,7 @@ pub struct TreeSaveReport {
     pub copied: usize,
     pub already: usize,
     pub skipped: usize,
-    /// osoby, u których jest plik o tej nazwie i innej treści (tylko przy "ask"); `file` to kopiowany plik
+    /// people who have a file with this name and different content (only for "ask"); `file` is the copied file
     pub conflicts: Vec<ConflictDto>,
     pub file: String,
     pub tags: String,
@@ -412,9 +412,9 @@ pub fn hex_upper(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02X}")).collect()
 }
 
-/// Kopiuje wynik do folderów osób i zapisuje ramki twarzy przypisanych osób. Wywoływane PO zapisie plików wynikowych
-/// (z tagami EXIF) — kopia ma więc te same metadane. Błąd jednej osoby nie przerywa pozostałych.
-#[allow(clippy::too_many_arguments)] // wymiary podglądu i pliku wyjściowego potrzebne do przeliczenia ramek twarzy
+/// Copies the result to people's folders and saves the face boxes of the assigned people. Called AFTER the output files are written
+/// (with EXIF tags) — so the copy has the same metadata. An error for one person does not stop the others.
+#[allow(clippy::too_many_arguments)] // the preview and output file dimensions needed to rescale the face boxes
 pub fn copy_to_tree(
     state: &AppState,
     outputs: &[String],
@@ -474,7 +474,7 @@ pub fn copy_to_tree(
                 Err(e) => report.failed.push(format!("{pid}: {e}")),
             }
         }
-        // ramki twarzy: współrzędne podglądu przeliczone skalą na rozmiar zapisanego pliku
+        // face boxes: preview coordinates rescaled to the saved file's size
         let (kx, ky) = (out_w as f64 / preview_w.max(1) as f64, out_h as f64 / preview_h.max(1) as f64);
         for f in faces {
             if let Some((pid, _)) = &f.person {
@@ -498,7 +498,7 @@ pub fn copy_to_tree(
     Ok(report)
 }
 
-/// Rozstrzygnięcie kolizji nazw, o które zapytano po zapisie: kopiuje `file` osobom z listy wg wybranej decyzji.
+/// Resolving name collisions asked about after the save: copies `file` to the people on the list according to the chosen decision.
 #[tauri::command]
 pub fn resolve_conflicts(
     state: tauri::State<AppState>,
@@ -533,7 +533,7 @@ pub fn resolve_conflicts(
     Ok(report)
 }
 
-/// Rok z tekstu (dla roku zdjęcia z opisu).
+/// A year from text (for the photo year taken from the description).
 #[tauri::command]
 pub fn year_of_text(text: String) -> Option<i32> {
     extract_year(&text)
@@ -601,7 +601,7 @@ mod tests {
             kind: "Photo".into(),
             on_conflict: "ask".into(),
         };
-        // podgląd 100×100, zapisany plik 400×400 → ramka skalowana ×4
+        // a 100×100 preview, a saved file of 400×400 → the box scaled ×4
         let r =
             copy_to_tree(&state, &[out.to_string_lossy().to_string()], &ts, "Anna Nowak; Jan Nowak", &faces, 100, 100, 400, 400).unwrap();
         assert_eq!((r.copied, r.already, r.marks, r.failed.len()), (2, 0, 1, 0));
@@ -617,7 +617,7 @@ mod tests {
         assert_eq!(marks.len(), 1);
         assert_eq!((marks[0].fields["x"].as_deref(), marks[0].fields["w"].as_deref()), (Some("80"), Some("160")));
         drop(g);
-        // drugi zapis tego samego pliku: nic nowego nie powstaje, ramka jest aktualizowana, a nie dublowana
+        // saving the same file a second time: nothing new is created, the box is updated rather than duplicated
         let r2 = copy_to_tree(&state, &[out.to_string_lossy().to_string()], &ts, "x", &faces, 100, 100, 400, 400).unwrap();
         assert_eq!((r2.copied, r2.already), (0, 2));
         let g = state.link.lock().unwrap();
