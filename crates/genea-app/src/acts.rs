@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Propozycje uzupełnienia danych osób z odczytanego aktu.
+//! Proposals for completing people's data from a transcribed record.
 
 use genea_core::{extract_year, Person};
 use uuid::Uuid;
@@ -23,8 +23,8 @@ pub struct MarriageChange {
     source_id: Option<Uuid>,
 }
 
-/// Zapisuje zatwierdzone przez człowieka zmiany z aktu. Data urodzenia ustawia też rok urodzenia; folderów NIE przemianowujemy
-/// (po pkt 53 wersji Windows rozjazd nazwy to tylko kosmetyka, a przemianowanie przy okazji zapisu aktu byłoby niespodzianką).
+/// Saves the changes from a record approved by a human. The birth date also sets the birth year; folders are NOT renamed
+/// (a folder name drifting out of date is only cosmetic, and renaming while saving a record would be a surprise).
 #[tauri::command]
 pub fn apply_act_changes(state: tauri::State<AppState>, changes: Vec<FieldChange>, marriages: Vec<MarriageChange>) -> Res<usize> {
     let db = state.db.lock().map_err(err)?;

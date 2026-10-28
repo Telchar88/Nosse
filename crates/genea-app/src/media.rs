@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Pliki osoby (zdjęcia, dokumenty), podgląd i rejestracja nowych plików z dysku.
+//! A person's files (photos, documents), previews and registering new files from disk.
 
 use std::path::PathBuf;
 
@@ -24,7 +24,7 @@ pub struct SuggestedFile {
     kind: String,
 }
 
-/// Podpowiada nazwę i rodzaj pliku wybranego z dysku.
+/// Suggests the name and kind of a file picked from disk.
 #[tauri::command]
 pub fn suggest_file(path: String) -> SuggestedFile {
     let file_name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -32,8 +32,8 @@ pub fn suggest_file(path: String) -> SuggestedFile {
     SuggestedFile { file_name, kind }
 }
 
-/// Dodaje plik osobie: kopiuje go do jej folderu w KAŻDYM drzewie, do którego należy,
-/// i rejestruje w bazie. Ten sam plik (po skrócie SHA-256) nie zostanie dodany dwa razy.
+/// Adds a file to a person: copies it to their folder in EVERY tree they belong to,
+/// and registers it in the database. The same file (by SHA-256 hash) will not be added twice.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)] // argumenty polecenia Tauri = pola formularza
 pub async fn add_media(
@@ -106,7 +106,7 @@ pub fn update_media(
     state.db.lock().map_err(err)?.update_media_meta(id, &kind, &description, &date, &certificate_type).map_err(err)
 }
 
-/// Usuwa wpis z bazy; plik na dysku zostaje.
+/// Removes the database entry; the file on disk stays.
 #[tauri::command]
 pub fn delete_media(state: tauri::State<AppState>, id: Uuid) -> Res<()> {
     state.db.lock().map_err(err)?.delete_media(id).map_err(err)
@@ -114,12 +114,12 @@ pub fn delete_media(state: tauri::State<AppState>, id: Uuid) -> Res<()> {
 
 pub fn media_abs_path(state: &AppState, id: Uuid) -> Res<PathBuf> {
     let m = state.db.lock().map_err(err)?.get_media(id).map_err(err)?.ok_or("Nie ma takiego pliku.")?;
-    // ścieżki w bazie są względne; odrzucamy wszystko, co wychodzi poza katalog danych (także „C:/…”)
+    // paths in the database are relative; we reject everything that escapes the data directory (also "C:/…")
     files::safe_join(&state.data_dir, &m.file_path).ok_or_else(|| "Niebezpieczna ścieżka pliku.".to_string())
 }
 
-/// Podgląd obrazu, PDF lub TIFF jako adres `data:`; `None` dla formatów i rozmiarów, których okno nie wyświetla.
-/// TIFF (przeglądarka go nie pokazuje) jest zamieniany na JPEG, pierwsza strona. Praca idzie w tle, żeby nie blokować okna.
+/// A preview of an image, PDF or TIFF as a `data:` address; `None` for formats and sizes the window does not display.
+/// A TIFF (the browser does not show it) is turned into a JPEG, the first page. The work goes on in the background so as not to block the window.
 #[tauri::command]
 pub async fn media_preview(state: tauri::State<'_, AppState>, id: Uuid) -> Res<Option<String>> {
     let path = media_abs_path(&state, id)?;
@@ -136,7 +136,7 @@ pub async fn media_preview(state: tauri::State<'_, AppState>, id: Uuid) -> Res<O
             _ => return Ok(None),
         };
         let size = std::fs::metadata(&path).map_err(err)?.len();
-        // Skany PDF i TIFF bywają większe od zdjęć; za duże pliki otwiera się w programie systemowym.
+        // PDF and TIFF scans can be larger than photos; files that are too big are opened in the system program.
         let limit = match mime {
             "application/pdf" => 40,
             "image/tiff" => 80,
@@ -155,7 +155,7 @@ pub async fn media_preview(state: tauri::State<'_, AppState>, id: Uuid) -> Res<O
     .await
     .map_err(err)?
 }
-/// Otwiera plik w domyślnym programie systemu.
+/// Opens a file in the system's default program.
 #[tauri::command]
 pub fn open_media<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: tauri::State<AppState>, id: Uuid) -> Res<()> {
     let path = media_abs_path(&state, id)?;
@@ -168,11 +168,11 @@ pub fn open_media<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: tauri::Sta
 #[derive(Serialize)]
 pub struct NewFilesInfo {
     count: usize,
-    /// (osoba, liczba plików) — najwięcej pierwsze
+    /// (person, file count) — most first
     by_person: Vec<(String, usize)>,
 }
 
-/// Pliki w folderach osób drzewa, które nie mają jeszcze rekordu w bazie (np. skopiowane przez Genea Foto albo wrzucone ręcznie).
+/// Files in the tree's person folders that have no database record yet (e.g. copied by Genea Foto or dropped in by hand).
 #[tauri::command]
 pub async fn scan_new_files(state: tauri::State<'_, AppState>, tree_id: Uuid) -> Res<NewFilesInfo> {
     let db = state.db.lock().map_err(err)?;
@@ -193,7 +193,7 @@ pub struct RegisterReport {
     with_description: usize,
 }
 
-/// Rejestruje znalezione pliki; opis bierze z tagów EXIF („Tagi” systemu Windows), jak przy ręcznym dodawaniu zdjęć.
+/// Registers the files found; the description comes from EXIF tags (the Windows "Tags"), as when adding photos by hand.
 #[tauri::command]
 pub async fn register_new_files(state: tauri::State<'_, AppState>, tree_id: Uuid) -> Res<RegisterReport> {
     let db = state.db.lock().map_err(err)?;

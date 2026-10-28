@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Drzewa: lista, tworzenie, usuwanie, drzewo domyślne, foldery w katalogu danych.
+//! Trees: list, create, delete, the default tree, folders in the data directory.
 
 use genea_core::Tree;
 use serde::Serialize;
@@ -55,13 +55,13 @@ pub fn create_tree(state: tauri::State<AppState>, name: String, folder: Option<S
 #[derive(Serialize)]
 pub struct DataFolder {
     name: String,
-    /// drzewo, które już używa tego folderu
+    /// a tree that already uses this folder
     used_by: Option<String>,
-    /// ile folderów nazwisk jest w środku (podpowiedź, że to folder drzewa)
+    /// how many surname folders are inside (a hint that it is a tree folder)
     surnames: usize,
 }
 
-/// Foldery w katalogu danych — do wyboru folderu nowego drzewa (np. drzewa skopiowanego z wersji 1). Pomija techniczne.
+/// Folders in the data directory — for choosing a new tree's folder (e.g. a tree copied from version 1). Skips technical ones.
 #[tauri::command]
 pub fn data_folders(state: tauri::State<AppState>) -> Res<Vec<DataFolder>> {
     let trees = state.db.lock().map_err(err)?.list_trees().map_err(err)?;
@@ -82,14 +82,14 @@ pub fn data_folders(state: tauri::State<AppState>) -> Res<Vec<DataFolder>> {
     Ok(out)
 }
 
-/// Usuwa drzewo z bazy. Foldery na dysku zostają nietknięte (to dane użytkownika).
+/// Removes a tree from the database. Folders on disk stay untouched (they are the user's data).
 #[tauri::command]
 pub fn delete_tree(state: tauri::State<AppState>, tree_id: Uuid) -> Res<TreeDeleteResult> {
     let (removed, detached) = state.db.lock().map_err(err)?.delete_tree(tree_id).map_err(err)?;
     Ok(TreeDeleteResult { removed, detached })
 }
 
-/// Drzewo otwierane przy starcie (ustawienie w settings.json); None, gdy nie wybrano.
+/// The tree opened at startup (a setting in settings.json); None when none was chosen.
 #[tauri::command]
 pub fn get_default_tree(state: tauri::State<AppState>) -> Option<Uuid> {
     read_settings(&state)["default_tree_id"].as_str().and_then(|s| Uuid::parse_str(s).ok())

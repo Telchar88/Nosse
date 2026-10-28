@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-// Bez okna konsoli w wersji Release (w Debug zostaje — widać w niej komunikaty błędów).
+// No console window in the Release build (in Debug it stays — error messages are visible in it).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod acts;
@@ -33,12 +33,12 @@ use tauri::Manager;
 struct AppState {
     db: Mutex<Db>,
     data_dir: PathBuf,
-    /// Stały katalog aplikacji (tu leży location.json); data_dir może wskazywać gdzie indziej.
+    /// The fixed application directory (location.json lies here); data_dir may point elsewhere.
     default_dir: PathBuf,
     startup_warning: Option<String>,
-    /// Baza była otwierana nowszą wersją programu — okno pyta, czy pracować dalej.
+    /// The database was opened by a newer version of the program — the window asks whether to keep working.
     db_newer: Option<String>,
-    /// Ten start nastąpił po powrocie do poprzedniej wersji (`--wycofano=X` od programu startowego).
+    /// This start followed a rollback to the previous version (`--wycofano=X` from the launcher).
     rolled_back: Option<String>,
     updates: updates::Updates,
 }
@@ -49,9 +49,9 @@ fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
 }
 
-/// Otwiera bazę. Baza otwierana wcześniej NOWSZĄ wersją (nowszy schemat albo zapisana nowsza wersja programu) otwiera się
-/// mimo to — migracje są wyłącznie dokładające — ale okno ostrzega i pyta, czy pracować dalej (`db_newer`).
-/// Po świadomym powrocie do poprzedniej wersji (`rolled_back`) bez ostrzeżenia, a zapisana wersja jest obniżana.
+/// Opens the database. A database previously opened by a NEWER version (a newer schema or a stored newer program version) opens
+/// anyway — migrations are purely additive — but the window warns and asks whether to keep working (`db_newer`).
+/// After a deliberate rollback to the previous version (`rolled_back`) there is no warning, and the stored version is lowered.
 fn open_database(file: &std::path::Path, rolled_back: bool) -> Result<(Db, Option<String>), genea_db::DbError> {
     let own = env!("CARGO_PKG_VERSION");
     let (db, mut newer) = match Db::open(file) {
@@ -67,7 +67,7 @@ fn open_database(file: &std::path::Path, rolled_back: bool) -> Result<(Db, Optio
     Ok((db, if rolled_back { None } else { newer }))
 }
 
-/// Lista WSZYSTKICH poleceń udostępnianych interfejsowi. Jako makro, żeby użyć jej zarówno w main(), jak i w testach IPC (ipc_tests).
+/// The list of ALL commands exposed to the UI. A macro, so it can be used both in main() and in the IPC tests (ipc_tests).
 macro_rules! all_commands {
     () => {
         tauri::generate_handler![

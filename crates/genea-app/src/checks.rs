@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Kontrole i raporty: spójność danych, pliki i foldery, pokrycie przodków, inspekcja przez Excel.
+//! Checks and reports: data consistency, files and folders, ancestor coverage, inspection through Excel.
 
 use std::path::PathBuf;
 
@@ -23,7 +23,7 @@ pub fn place_index(state: tauri::State<AppState>, group: bool) -> Res<Vec<genea_
     state.db.lock().map_err(err)?.place_index(group).map_err(err)
 }
 
-/// Naprawia JEDNĄ pozycję kontroli plików (przeniesienie pliku, utworzenie folderu, zmiana nazwy folderu).
+/// Repairs ONE item of the file check (moving a file, creating a folder, renaming a folder).
 #[tauri::command]
 pub async fn file_repair(
     state: tauri::State<'_, AppState>,
@@ -40,7 +40,7 @@ pub async fn file_check(state: tauri::State<'_, AppState>, tree_id: Uuid) -> Res
     state.db.lock().map_err(err)?.file_check(tree_id, &state.data_dir).map_err(err)
 }
 
-/// Mapa pokrycia przodków osoby (Ahnentafel) do `generations` pokoleń; tylko odczyt.
+/// The ancestor coverage map of a person (Ahnentafel) up to `generations` generations; read-only.
 #[tauri::command]
 pub async fn ancestor_coverage(state: tauri::State<'_, AppState>, person_id: Uuid, generations: u32) -> Res<Vec<genea_db::AncestorRow>> {
     use chrono::Datelike;
@@ -48,7 +48,7 @@ pub async fn ancestor_coverage(state: tauri::State<'_, AppState>, person_id: Uui
     state.db.lock().map_err(err)?.ancestor_coverage(person_id, generations.clamp(1, 12), &state.data_dir, year).map_err(err)
 }
 
-/// Powiązania drzewa (oba końce w drzewie) do rysowania drzewa graficznego.
+/// The tree's links (both ends in the tree) for drawing the graphical tree.
 #[tauri::command]
 pub fn tree_relationships(state: tauri::State<AppState>, tree_id: Uuid) -> Res<Vec<genea_db::RelRow>> {
     state.db.lock().map_err(err)?.tree_relationships(tree_id).map_err(err)
@@ -66,7 +66,7 @@ pub struct InspectionInfo {
     missing: usize,
 }
 
-/// Tworzy (nadpisuje) arkusz braków w katalogu drzewa i otwiera go w Excelu.
+/// Creates (overwrites) the gaps sheet in the tree directory and opens it in Excel.
 #[tauri::command]
 pub async fn inspection_create<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
@@ -81,7 +81,7 @@ pub async fn inspection_create<R: tauri::Runtime>(
     Ok(InspectionInfo { path: path.to_string_lossy().into(), persons: r.persons, missing: r.missing })
 }
 
-/// Wczytuje poprawki z arkusza. Przed zmianą powstaje ręczna kopia bazy; bez niej nic się nie zmienia.
+/// Reads corrections from the sheet. A manual database backup is made before the change; without it nothing changes.
 #[tauri::command]
 pub async fn inspection_apply(state: tauri::State<'_, AppState>, tree_id: Uuid) -> Res<genea_import::InspectionApplyReport> {
     let settings = backup_settings_of(&state);

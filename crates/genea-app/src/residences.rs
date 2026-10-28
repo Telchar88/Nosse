@@ -24,7 +24,7 @@ pub fn save_residence(state: tauri::State<AppState>, mut residence: Residence) -
     {
         return Err("Współrzędne poza zakresem (szerokość −90…90, długość −180…180).".into());
     }
-    // Lata do sortowania/mapy wyliczamy z dat, gdy mają rok; inaczej zostaje to, co było (np. z migracji).
+    // Years for sorting/the map are derived from the dates when they have a year; otherwise what was there stays (e.g. from the migration).
     if let Some(y) = extract_year(&residence.date_from) {
         residence.year_from = Some(y);
     }
@@ -39,14 +39,14 @@ pub fn delete_residence(state: tauri::State<AppState>, id: Uuid) -> Res<()> {
     state.db.lock().map_err(err)?.delete_residence(id).map_err(err)
 }
 
-/// Szuka współrzędnych adresu w Nominatim (OpenStreetMap).
+/// Looks up an address's coordinates in Nominatim (OpenStreetMap).
 #[tauri::command]
 pub async fn geocode_address(street: String, house_number: String, city: String, region: String, country: String) -> Res<Vec<GeoHit>> {
     let q = genea_geo::build_query(&street, &house_number, &city, &region, &country);
     genea_geo::geocode(&q).map_err(err)
 }
 
-/// Kafelek mapy jako adres `data:` (pobierany przez program, z pamięcią podręczną na dysku).
+/// A map tile as a `data:` address (fetched by the program, with a cache on disk).
 #[tauri::command]
 pub async fn map_tile(state: tauri::State<'_, AppState>, z: u32, x: u32, y: u32) -> Res<String> {
     let bytes = genea_geo::tile_cached(&state.data_dir.join("cache").join("tiles"), z, x, y).map_err(err)?;

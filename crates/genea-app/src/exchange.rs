@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Folder wymiany paczek między komputerami i porównywanie/scalanie z paczką.
+//! The package exchange folder between computers and comparing/merging with a package.
 
 use std::path::PathBuf;
 
@@ -21,7 +21,7 @@ pub fn get_exchange_dir(state: tauri::State<AppState>) -> Option<String> {
     exchange_dir_of(&state).map(|p| p.display().to_string())
 }
 
-/// Ustawia folder wymiany (musi istnieć); pusty tekst wyłącza wymianę.
+/// Sets the exchange folder (must exist); an empty text disables the exchange.
 #[tauri::command]
 pub fn set_exchange_dir(state: tauri::State<AppState>, path: String) -> Res<()> {
     let mut s = read_settings(&state);
@@ -43,12 +43,12 @@ pub struct ExchangePack {
     platform: String,
     created_at: String,
     megabytes: f64,
-    /// Paczka z tej samej bazy co otwarta (własny eksport).
+    /// A package from the same database as the open one (our own export).
     mine: bool,
 }
 
-/// Zapisuje paczkę do folderu wymiany jako `genea_<system>_<baza>_<data>.genpak`
-/// i usuwa poprzednie paczki z tej samej bazy.
+/// Writes a package to the exchange folder as `genea_<system>_<database>_<date>.genpak`
+/// and removes earlier packages from the same database.
 #[tauri::command]
 pub async fn exchange_publish(state: tauri::State<'_, AppState>) -> Res<ExportInfo> {
     let dir = exchange_dir_of(&state).ok_or("Najpierw wskaż folder wymiany.")?;
@@ -60,7 +60,7 @@ pub async fn exchange_publish(state: tauri::State<'_, AppState>) -> Res<ExportIn
     let prefix = format!("genea_{}_{short}_", std::env::consts::OS);
     let out = dir.join(format!("{prefix}{}.genpak", chrono::Utc::now().format("%Y%m%d-%H%M%S")));
     let r = genea_sync::export_genpak(&db, &state.data_dir, &out).map_err(err)?;
-    // stare paczki tej bazy zastępujemy nową (dopiero po udanym zapisie)
+    // we replace this database's old packages with the new one (only after a successful write)
     if let Ok(entries) = std::fs::read_dir(&dir) {
         for e in entries.flatten() {
             let name = e.file_name().to_string_lossy().into_owned();
@@ -72,7 +72,7 @@ pub async fn exchange_publish(state: tauri::State<'_, AppState>) -> Res<ExportIn
     Ok(ExportInfo { files: r.files, megabytes: r.bytes as f64 / 1_048_576.0, missing: r.missing, hash_mismatch: r.hash_mismatch })
 }
 
-/// Paczki leżące w folderze wymiany, najnowsze pierwsze.
+/// Packages lying in the exchange folder, newest first.
 #[tauri::command]
 pub async fn exchange_list(state: tauri::State<'_, AppState>) -> Res<Vec<ExchangePack>> {
     let dir = exchange_dir_of(&state).ok_or("Najpierw wskaż folder wymiany.")?;
@@ -83,7 +83,7 @@ pub async fn exchange_list(state: tauri::State<'_, AppState>) -> Res<Vec<Exchang
         if path.extension().is_none_or(|x| x != "genpak") {
             continue;
         }
-        let Ok(m) = genea_sync::read_manifest(&path) else { continue }; // uszkodzone lub nowsze pomijamy
+        let Ok(m) = genea_sync::read_manifest(&path) else { continue }; // corrupted or newer ones are skipped
         out.push(ExchangePack {
             file_name: e.file_name().to_string_lossy().into_owned(),
             path: path.display().to_string(),
@@ -97,7 +97,7 @@ pub async fn exchange_list(state: tauri::State<'_, AppState>) -> Res<Vec<Exchang
     Ok(out)
 }
 
-/// Porównuje bazę z paczką `.genpak` (bez zmian w bazie) i zwraca plan: liczby i różnice rekord po rekordzie.
+/// Compares the database with a `.genpak` package (no database changes) and returns the plan: counts and record-by-record differences.
 #[tauri::command]
 pub async fn sync_plan(state: tauri::State<'_, AppState>, path: String) -> Res<genea_sync::SyncPlan> {
     let db = state.db.lock().map_err(err)?;
@@ -114,8 +114,8 @@ pub struct SyncOutcome {
     warnings: Vec<String>,
 }
 
-/// Scala zmiany z paczki wg decyzji użytkownika (pominięte rekordy, wybory w konfliktach). Najpierw kopia bazy
-/// z dopiskiem „przed_synchronizacja” (rotacja jej nie rusza); bez udanej kopii nic się nie zmienia — jak przy scalaniu osób.
+/// Merges changes from the package according to the user's decisions (skipped records, choices in conflicts). First a database backup
+/// with the suffix "przed_synchronizacja" (rotation does not touch it); without a successful backup nothing changes — as with merging people.
 #[tauri::command]
 pub async fn sync_apply(state: tauri::State<'_, AppState>, path: String, decisions: genea_sync::Decisions) -> Res<SyncOutcome> {
     let settings = backup_settings_of(&state);
@@ -135,7 +135,7 @@ pub async fn sync_apply(state: tauri::State<'_, AppState>, path: String, decisio
     })
 }
 
-/// Zapisuje tekst do pliku (raport z porównania).
+/// Writes text to a file (the comparison report).
 #[tauri::command]
 pub fn save_text_file(path: String, text: String) -> Res<()> {
     std::fs::write(path, text).map_err(err)

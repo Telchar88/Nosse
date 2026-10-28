@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Położenie danych (baza + foldery osób): wskaźnik w stałym katalogu aplikacji i kopiowanie do nowego miejsca.
+//! The data location (database + person folders): a pointer in a fixed application directory and copying to a new place.
 //!
-//! Plik `location.json` leży ZAWSZE w katalogu domyślnym (`%APPDATA%\pl.genea.app`), bo tylko tam program wie,
-//! gdzie szukać. Reszta ustawień (`settings.json`), baza i foldery osób leżą w katalogu danych.
-//! Ścieżki w bazie są względne, więc przeniesienie katalogu danych niczego w bazie nie zmienia.
+//! The `location.json` file ALWAYS lies in the default directory (`%APPDATA%\pl.genea.app`), because only there does the program know
+//! where to look. The rest of the settings (`settings.json`), the database and the person folders lie in the data directory.
+//! Paths in the database are relative, so moving the data directory changes nothing in the database.
 
 use std::path::{Path, PathBuf};
 
 pub const POINTER_FILE: &str = "location.json";
 pub const DB_FILE: &str = "genea.sqlite";
 
-/// Pozycje katalogu danych, których NIE kopiujemy do nowego miejsca (baza kopiowana osobno spójnym zapisem).
+/// Entries of the data directory that we do NOT copy to the new place (the database is copied separately with a consistent write).
 fn skipped(name: &str) -> bool {
     let n = name.to_lowercase();
     n == "cache" || n == "location.json" || n.starts_with(DB_FILE) || n == "settings.json.tmp"
 }
 
-/// Wybiera katalog danych: wskazany w `location.json`, a gdy się nie da go użyć — domyślny z ostrzeżeniem.
+/// Chooses the data directory: the one given in `location.json`, and when it cannot be used — the default one with a warning.
 pub fn resolve_data_dir(default_dir: &Path) -> (PathBuf, Option<String>) {
     let custom = std::fs::read_to_string(default_dir.join(POINTER_FILE))
         .ok()
@@ -40,7 +40,7 @@ pub fn resolve_data_dir(default_dir: &Path) -> (PathBuf, Option<String>) {
     }
 }
 
-/// Zapisuje wskaźnik na nowe położenie; pusty tekst usuwa wskaźnik (powrót do katalogu domyślnego).
+/// Saves the pointer to the new location; an empty text removes the pointer (back to the default directory).
 pub fn write_pointer(default_dir: &Path, data_dir: Option<&Path>) -> std::io::Result<()> {
     let file = default_dir.join(POINTER_FILE);
     match data_dir {
@@ -52,13 +52,13 @@ pub fn write_pointer(default_dir: &Path, data_dir: Option<&Path>) -> std::io::Re
     }
 }
 
-/// Czy `inner` leży wewnątrz `outer` (po kanonizacji, jeśli się da).
+/// Whether `inner` lies inside `outer` (after canonicalization, if possible).
 fn is_inside(inner: &Path, outer: &Path) -> bool {
     canon(inner).starts_with(canon(outer))
 }
 
-/// Kanonizacja także dla ścieżki, której jeszcze nie ma: kanonizujemy najbliższy istniejący katalog nadrzędny
-/// i dokładamy resztę (bez tego, na Windows, `\\?\C:\x` i `C:\x\nowy` nie dałyby się porównać).
+/// Canonicalization also for a path that does not exist yet: we canonicalize the nearest existing parent directory
+/// and append the rest (without this, on Windows, `\\?\C:\x` and `C:\x\nowy` could not be compared).
 fn canon(p: &Path) -> PathBuf {
     let mut rest = Vec::new();
     let mut cur = p;
@@ -82,8 +82,8 @@ pub struct CopyReport {
     pub bytes: u64,
 }
 
-/// Kopiuje zawartość katalogu danych (bez bazy, `cache` i wskaźnika) do `dst` i sprawdza rozmiary skopiowanych plików.
-/// Bazę kopiuje wołający (spójna kopia przez `VACUUM INTO`). Niczego nie kasuje w źródle.
+/// Copies the contents of the data directory (without the database, `cache` and the pointer) to `dst` and checks the sizes of the copied files.
+/// The caller copies the database (a consistent copy via `VACUUM INTO`). Deletes nothing in the source.
 pub fn copy_data_tree(src: &Path, dst: &Path) -> Result<CopyReport, String> {
     if is_inside(dst, src) {
         return Err("Nowy folder nie może leżeć wewnątrz obecnego katalogu danych.".into());
@@ -137,7 +137,7 @@ mod tests {
         assert_eq!((dir.as_path(), warn), (target.as_path(), None));
         assert!(target.is_dir());
         write_pointer(d.path(), None).unwrap();
-        write_pointer(d.path(), None).unwrap(); // powtórka bez błędu
+        write_pointer(d.path(), None).unwrap(); // a repeat without an error
         assert_eq!(resolve_data_dir(d.path()).0, d.path());
     }
 
@@ -146,7 +146,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let blocker = d.path().join("plik");
         std::fs::write(&blocker, b"x").unwrap();
-        write_pointer(d.path(), Some(&blocker.join("podfolder"))).unwrap(); // „folder” w środku zwykłego pliku
+        write_pointer(d.path(), Some(&blocker.join("podfolder"))).unwrap(); // a "folder" inside a regular file
         let (dir, warn) = resolve_data_dir(d.path());
         assert_eq!(dir, d.path());
         assert!(warn.unwrap().contains("Nie można użyć"));
@@ -170,7 +170,7 @@ mod tests {
         assert!(dst.join("Drzewo/Kowalski/Kowalski_Jan_1890/dokumenty/akt.jpg").is_file());
         assert!(dst.join("settings.json").is_file());
         assert!(!dst.join(DB_FILE).exists() && !dst.join("cache").exists() && !dst.join(POINTER_FILE).exists());
-        assert!(src.join(DB_FILE).is_file() && src.join("Drzewo").is_dir()); // źródło nietknięte
+        assert!(src.join(DB_FILE).is_file() && src.join("Drzewo").is_dir()); // the source untouched
     }
 
     #[test]

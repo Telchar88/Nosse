@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Moduł badawczy: tropy, pytania, dziennik poszukiwań, lista do przejrzenia, komentarze.
+//! The research module: leads, questions, the search log, the review list, comments.
 
 use uuid::Uuid;
 
@@ -60,7 +60,7 @@ pub fn save_review(state: tauri::State<AppState>, item: ReviewRecord) -> Res<()>
 pub fn delete_review(state: tauri::State<AppState>, id: Uuid) -> Res<()> {
     state.db.lock().map_err(err)?.delete_review(id).map_err(err)
 }
-/// Zasila listę do przejrzenia z kontroli danych (tylko nowe pozycje). Zwraca liczbę dodanych.
+/// Feeds the review list from the data check (only new items). Returns the number added.
 #[tauri::command]
 pub fn seed_review(state: tauri::State<AppState>, tree_id: Uuid) -> Res<usize> {
     state.db.lock().map_err(err)?.seed_review_from_check(tree_id).map_err(err)

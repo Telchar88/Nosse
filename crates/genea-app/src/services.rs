@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Serwisy internetowe do wyszukiwania osób i ich edycja.
+//! Online services for searching for people, and editing them.
 
 use serde::Serialize;
 use tauri_plugin_opener::OpenerExt;
@@ -72,8 +72,8 @@ pub struct SearchLink {
     url: String,
 }
 
-/// Adresy do otwarcia: włączone serwisy danej kategorii ("search" albo "grave") z wstawionymi danymi osoby.
-/// Kod Geneteki wynika z województwa; bez znanego województwa pole `{wg}` dostaje domyślne (małopolskie).
+/// Addresses to open: the enabled services of the given category ("search" or "grave") with the person's data filled in.
+/// The Geneteka code follows from the voivodeship; with no known voivodeship the `{wg}` field gets the default (Lesser Poland).
 #[tauri::command]
 pub fn search_links(state: tauri::State<AppState>, category: String, query: SearchInput) -> Res<Vec<SearchLink>> {
     let list = get_services(state)?;
@@ -92,7 +92,7 @@ pub fn search_links(state: tauri::State<AppState>, category: String, query: Sear
         .collect())
 }
 
-/// Otwiera adres w domyślnej przeglądarce. Tylko http/https (nigdy pliki ani inne schematy).
+/// Opens an address in the default browser. Only http/https (never files or other schemes).
 #[tauri::command]
 pub fn open_url<R: tauri::Runtime>(app: tauri::AppHandle<R>, url: String) -> Res<()> {
     let u = url.trim();

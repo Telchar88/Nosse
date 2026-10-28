@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Czytnik aktów: księgi, skany, zakładki, kopiowanie skanu do osoby.
+//! The record reader: books, scans, bookmarks, copying a scan to a person.
 
 use std::path::PathBuf;
 
@@ -19,7 +19,7 @@ pub struct OpenedBook {
     current: String,
 }
 
-/// Otwiera księgę (katalog) dla wskazanego skanu: zakłada/odświeża wpis księgi i listę plików.
+/// Opens a book (directory) for the given scan: creates/refreshes the book entry and the file list.
 #[tauri::command]
 pub async fn scan_open_book(state: tauri::State<'_, AppState>, path: String) -> Res<OpenedBook> {
     let p = PathBuf::from(&path);
@@ -35,7 +35,7 @@ pub async fn scan_open_book(state: tauri::State<'_, AppState>, path: String) -> 
     Ok(OpenedBook { book, current })
 }
 
-/// Skan jako obraz do wyświetlenia (JPG/PNG/… bez zmian; TIFF jako JPEG, pierwsza strona).
+/// A scan as an image to display (JPG/PNG/… unchanged; TIFF as JPEG, the first page).
 #[tauri::command]
 pub async fn scan_image(path: String) -> Res<String> {
     tauri::async_runtime::spawn_blocking(move || -> Res<String> {
@@ -85,14 +85,14 @@ pub fn save_bookmark(state: tauri::State<AppState>, bookmark: genea_db::Bookmark
 pub fn delete_bookmark(state: tauri::State<AppState>, id: Uuid) -> Res<()> {
     state.db.lock().map_err(err)?.delete_bookmark(id).map_err(err)
 }
-/// Nazwiska z bazy (bieżące i panieńskie) z liczbą wystąpień — podpowiedź przy odczycie nieczytelnego pisma.
+/// Surnames from the database (current and maiden) with occurrence counts — a hint when reading illegible handwriting.
 #[tauri::command]
 pub fn known_surnames(state: tauri::State<AppState>) -> Res<Vec<(String, usize)>> {
     state.db.lock().map_err(err)?.known_surnames(500).map_err(err)
 }
 
-/// Kopiuje stronę skanu do folderu „dokumenty” osoby (we wszystkich jej drzewach) z oznaczeniem aktu.
-/// Gdy osoba ma już ten plik (ta sama zawartość), nic nie kopiuje, a brakujące oznaczenie aktu tylko uzupełnia.
+/// Copies a scan page to the person's "dokumenty" folder (in all their trees) with a record marking.
+/// When the person already has this file (the same content), it copies nothing and only fills in the missing record marking.
 #[tauri::command]
 pub async fn attach_scan(
     state: tauri::State<'_, AppState>,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Osoby: lista, zapis, usuwanie, scalanie duplikatów.
+//! People: list, save, delete, merging duplicates.
 
 use std::path::PathBuf;
 
@@ -15,7 +15,7 @@ use genea_db::backup;
 #[derive(Serialize)]
 pub struct SaveResult {
     person: Person,
-    /// Ostrzeżenia do pokazania użytkownikowi (np. nieudane przeniesienie folderu).
+    /// Warnings to show the user (e.g. a failed folder move).
     warnings: Vec<String>,
 }
 
@@ -29,14 +29,14 @@ pub fn possible_duplicates(state: tauri::State<AppState>, tree_id: Uuid) -> Res<
     state.db.lock().map_err(err)?.possible_duplicates(tree_id).map_err(err)
 }
 
-/// Dokładny podgląd scalenia (cała operacja jest wykonywana i wycofywana): nic nie zmienia w bazie.
+/// An exact merge preview (the whole operation is run and rolled back): changes nothing in the database.
 #[tauri::command]
 pub fn merge_preview(state: tauri::State<AppState>, keep: Uuid, remove: Uuid) -> Res<genea_db::MergeReport> {
     state.db.lock().map_err(err)?.merge_persons(keep, remove, true).map_err(err)
 }
 
-/// Scala rekordy `removes` w `keep` (NIEODWRACALNE dla użytkownika). Najpierw powstaje ręczna kopia bazy z dopiskiem
-/// „przed_scalaniem” (rotacja jej nie rusza); bez udanej kopii scalenie się NIE odbywa.
+/// Merges the `removes` records into `keep` (IRREVERSIBLE for the user). First a manual database backup is made with the suffix
+/// "przed_scalaniem" (rotation does not touch it); without a successful backup the merge does NOT happen.
 #[tauri::command]
 pub async fn merge_persons(state: tauri::State<'_, AppState>, keep: Uuid, removes: Vec<Uuid>) -> Res<Vec<genea_db::MergeReport>> {
     let settings = backup_settings_of(&state);
@@ -61,8 +61,8 @@ pub fn get_person(state: tauri::State<AppState>, id: Uuid) -> Res<Option<Person>
     state.db.lock().map_err(err)?.get_person(id).map_err(err)
 }
 
-/// Zapisuje osobę. Nowa osoba dostaje folder w drzewie `tree_id`; przy zmianie
-/// nazwiska/imienia/roku foldery osoby są przenoszone we wszystkich jej drzewach.
+/// Saves a person. A new person gets a folder in the tree `tree_id`; when the
+/// surname/first name/year changes, the person's folders are moved in all their trees.
 #[tauri::command]
 pub fn save_person(state: tauri::State<AppState>, tree_id: Uuid, mut person: Person, is_new: bool) -> Res<SaveResult> {
     if person.first_name.trim().is_empty() && person.last_name.trim().is_empty() {
@@ -97,7 +97,7 @@ pub fn save_person(state: tauri::State<AppState>, tree_id: Uuid, mut person: Per
                 continue;
             }
             let (from, to) = (state.data_dir.join(&old_rel), state.data_dir.join(&new_rel));
-            // sama zmiana wielkości liter (Windows: „ten sam” folder) — przenosimy przez nazwę tymczasową
+            // a mere change of letter case (Windows: the "same" folder) — we move through a temporary name
             let case_only = new_db.to_lowercase() == old_rel.to_lowercase();
             if case_only && from.exists() {
                 let tmp = from.with_file_name(format!(
@@ -136,7 +136,7 @@ pub fn save_person(state: tauri::State<AppState>, tree_id: Uuid, mut person: Per
             match moved {
                 Ok(()) => {
                     db.set_folder_path(tree.id, person.id, &new_db).map_err(err)?;
-                    // ścieżki plików osoby w tym folderze muszą pójść za folderem
+                    // the paths of the person's files in this folder must follow the folder
                     db.rename_media_prefix(person.id, &old_rel, &new_db).map_err(err)?;
                 }
                 Err(e) => warnings.push(format!("Nie udało się przenieść folderu w drzewie „{}”: {e}", tree.name)),
@@ -146,8 +146,8 @@ pub fn save_person(state: tauri::State<AppState>, tree_id: Uuid, mut person: Per
     Ok(SaveResult { person, warnings })
 }
 
-/// Usuwa osobę z drzewa (pełne usunięcie tylko, gdy nie ma jej w innych drzewach).
-/// Zwraca `true`, gdy osoba została usunięta, `false`, gdy tylko odpięta.
+/// Removes a person from a tree (a full removal only when they are in no other tree).
+/// Returns `true` when the person was deleted, `false` when only detached.
 #[tauri::command]
 pub fn remove_person(state: tauri::State<AppState>, tree_id: Uuid, person_id: Uuid) -> Res<bool> {
     state.db.lock().map_err(err)?.remove_person_from_tree(tree_id, person_id).map_err(err)

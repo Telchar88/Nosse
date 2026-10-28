@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Baza danych i położenie plików: informacje, kontrola integralności, zmiana katalogu danych.
+//! The database and file location: information, integrity check, changing the data directory.
 
 use std::path::PathBuf;
 
@@ -33,7 +33,7 @@ pub fn get_location(state: tauri::State<AppState>) -> Res<LocationInfo> {
     })
 }
 
-/// Pusta lista = baza w porządku.
+/// An empty list = the database is fine.
 #[tauri::command]
 pub async fn check_integrity(state: tauri::State<'_, AppState>) -> Res<Vec<String>> {
     state.db.lock().map_err(err)?.integrity_problems().map_err(err)
@@ -45,8 +45,8 @@ pub struct LocationChange {
     megabytes: f64,
 }
 
-/// Zapisuje nowe położenie danych (działa po restarcie). Pusty `path` = powrót do katalogu domyślnego.
-/// Z `copy_data` kopiuje bazę (spójnie) i wszystkie foldery osób do nowego miejsca; stare dane ZOSTAJĄ.
+/// Saves the new data location (takes effect after a restart). An empty `path` = back to the default directory.
+/// With `copy_data` it copies the database (consistently) and all person folders to the new place; the old data STAYS.
 #[tauri::command]
 pub async fn set_location(state: tauri::State<'_, AppState>, path: String, copy_data: bool) -> Res<LocationChange> {
     let path = path.trim();

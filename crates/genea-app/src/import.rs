@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Import osób z GEDCOM i Excela (podgląd, zapis, szablon).
+//! Importing people from GEDCOM and Excel (preview, save, template).
 
 use std::path::PathBuf;
 
@@ -19,7 +19,7 @@ pub struct PreviewRow {
     gender: String,
     occupation: String,
     places: usize,
-    /// GEDCOM: osoba o tym identyfikatorze jest już w drzewie; Excel: ta sama osoba (nazwisko, imię, rok ur.).
+    /// GEDCOM: a person with this identifier is already in the tree; Excel: the same person (surname, first name, birth year).
     exists: bool,
 }
 
@@ -53,7 +53,7 @@ pub fn load_source(path: &str, kind: &str) -> Res<(genea_import::ImportSource, S
     }
 }
 
-/// Czyta plik i zwraca podgląd (bez zapisu do bazy).
+/// Reads the file and returns a preview (no database write).
 #[tauri::command]
 pub async fn import_preview(state: tauri::State<'_, AppState>, path: String, kind: String, tree_id: Option<Uuid>) -> Res<ImportPreview> {
     let (src, encoding) = load_source(&path, &kind)?;
@@ -90,7 +90,7 @@ pub async fn import_preview(state: tauri::State<'_, AppState>, path: String, kin
     Ok(ImportPreview { rows, families: src.families.len(), warnings: src.warnings, encoding })
 }
 
-/// Zapisuje wybrane osoby do istniejącego drzewa albo do nowego (`new_tree_name`), w jednej transakcji.
+/// Saves the selected people to an existing tree or a new one (`new_tree_name`), in a single transaction.
 #[tauri::command]
 pub async fn import_commit(
     state: tauri::State<'_, AppState>,
@@ -129,7 +129,7 @@ pub async fn import_commit(
     Ok(out)
 }
 
-/// Zapisuje pusty szablon Excela do wypełnienia.
+/// Writes an empty Excel template to fill in.
 #[tauri::command]
 pub fn write_excel_template(path: String) -> Res<()> {
     let mut p = PathBuf::from(path);

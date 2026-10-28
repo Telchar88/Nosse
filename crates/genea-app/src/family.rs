@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Rodzina: powiązania rodzic–dziecko, małżeństwa.
+//! Family: parent–child links, marriages.
 
 use genea_core::{FamilyMember, Relation};
 use uuid::Uuid;
@@ -12,8 +12,8 @@ pub fn get_family(state: tauri::State<AppState>, person_id: Uuid) -> Res<Vec<Fam
     state.db.lock().map_err(err)?.family_of(person_id).map_err(err)
 }
 
-/// Łączy dwie istniejące osoby: `relative` jest dla `person_id` ojcem, matką, mężem, żoną,
-/// synem albo córką. Dla dziecka można podać drugiego rodzica.
+/// Links two existing people: `relative` is the father, mother, husband, wife,
+/// son or daughter of `person_id`. For a child the other parent can be given.
 #[tauri::command]
 pub fn link_relative(
     state: tauri::State<AppState>,
@@ -25,7 +25,7 @@ pub fn link_relative(
     state.db.lock().map_err(err)?.link_relative(person_id, relative_id, relation, other_parent_id).map(|_| ()).map_err(err)
 }
 
-/// Usuwa powiązanie rodzinne (same osoby zostają).
+/// Removes a family link (the people themselves stay).
 #[tauri::command]
 pub fn unlink_relative(state: tauri::State<AppState>, relationship_id: Uuid) -> Res<()> {
     state.db.lock().map_err(err)?.remove_relationship(relationship_id).map_err(err)

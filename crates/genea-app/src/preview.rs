@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Podgląd formatów, których okno (WebView) nie wyświetla samo: TIFF → JPEG. Pierwsza strona; duże skany zmniejszane
-//! do `MAX_SIDE` px dłuższego boku (podgląd nie musi być pełną rozdzielczością, a mniej danych idzie przez IPC).
+//! A preview of formats the window (WebView) does not display itself: TIFF → JPEG. The first page; large scans are shrunk
+//! to `MAX_SIDE` px on the longer side (a preview need not be full resolution, and less data goes through IPC).
 
 use std::io::Cursor;
 use std::path::Path;
@@ -23,7 +23,7 @@ pub fn tiff_data_url(path: &Path) -> Result<String, String> {
 
 fn encode(img: DynamicImage) -> Result<String, String> {
     let img = if img.width().max(img.height()) > MAX_SIDE { img.resize(MAX_SIDE, MAX_SIDE, FilterType::Triangle) } else { img };
-    // JPEG nie ma kanału alfa ani 16 bitów: sprowadzamy do RGB8.
+    // JPEG has no alpha channel or 16 bits: we reduce to RGB8.
     let rgb = DynamicImage::ImageRgb8(img.to_rgb8());
     let mut out = Cursor::new(Vec::new());
     rgb.write_to(&mut out, ImageFormat::Jpeg).map_err(|e| format!("Nie udało się przygotować podglądu: {e}"))?;

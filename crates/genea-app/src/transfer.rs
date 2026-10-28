@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Eksport i import całych danych: GEDCOM, kopia drzewa ZIP, paczka `.genpak`.
+//! Exporting and importing whole datasets: GEDCOM, a tree ZIP backup, a `.genpak` package.
 
 use std::path::PathBuf;
 
@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::backups::local_now;
 use crate::{err, AppState, Res};
 
-/// Eksport drzewa do GEDCOM 5.5.1 (UTF-8 z BOM, CRLF). Zwraca liczbę zapisanych osób.
+/// Exports a tree to GEDCOM 5.5.1 (UTF-8 with BOM, CRLF). Returns the number of people written.
 #[tauri::command]
 pub async fn export_gedcom(state: tauri::State<'_, AppState>, tree_id: Uuid, path: String) -> Res<usize> {
     let db = state.db.lock().map_err(err)?;
@@ -30,7 +30,7 @@ pub struct TreeZipInfo {
     missing: Vec<String>,
 }
 
-/// Kopia jednego drzewa do pliku ZIP (dane + pliki osób).
+/// A backup of one tree to a ZIP file (data + the people's files).
 #[tauri::command]
 pub async fn export_tree_zip(state: tauri::State<'_, AppState>, tree_id: Uuid, path: String) -> Res<TreeZipInfo> {
     let db = state.db.lock().map_err(err)?;
@@ -48,13 +48,13 @@ pub async fn export_tree_zip(state: tauri::State<'_, AppState>, tree_id: Uuid, p
     })
 }
 
-/// Nazwa drzewa zapisana w kopii (sprawdza też, że to kopia drzewa).
+/// The tree name stored in the backup (also checks that it is a tree backup).
 #[tauri::command]
 pub async fn tree_zip_name(path: String) -> Res<String> {
     genea_sync::read_tree_name(std::path::Path::new(&path)).map_err(err)
 }
 
-/// Odtwarza kopię jako NOWE drzewo; zwraca (id, nazwa, osoby, pliki).
+/// Restores the backup as a NEW tree; returns (id, name, people, files).
 #[tauri::command]
 pub async fn import_tree_zip(state: tauri::State<'_, AppState>, path: String) -> Res<genea_sync::TreeImportReport> {
     let db = state.db.lock().map_err(err)?;
@@ -69,7 +69,7 @@ pub struct ExportInfo {
     pub hash_mismatch: Vec<String>,
 }
 
-/// Zapisuje całą bazę z plikami do paczki `.genpak`.
+/// Writes the whole database with its files to a `.genpak` package.
 #[tauri::command]
 pub async fn export_genpak(state: tauri::State<'_, AppState>, path: String) -> Res<ExportInfo> {
     let db = state.db.lock().map_err(err)?;
@@ -81,8 +81,8 @@ pub async fn export_genpak(state: tauri::State<'_, AppState>, path: String) -> R
     Ok(ExportInfo { files: r.files, megabytes: r.bytes as f64 / 1_048_576.0, missing: r.missing, hash_mismatch: r.hash_mismatch })
 }
 
-/// Pełny import paczki. Działa tylko, gdy w bazie nie ma żadnych drzew; dotychczasowy plik bazy zostaje zachowany jako
-/// `genea.sqlite.przed_importem_<czas>` (każdy import osobno — wcześniejsza kopia nie jest nadpisywana).
+/// A full package import. Works only when the database has no trees; the existing database file is kept as
+/// `genea.sqlite.przed_importem_<time>` (each import separately — an earlier backup is not overwritten).
 #[tauri::command]
 pub async fn import_genpak(state: tauri::State<'_, AppState>, path: String) -> Res<u64> {
     let mut guard = state.db.lock().map_err(err)?;
@@ -94,9 +94,9 @@ pub async fn import_genpak(state: tauri::State<'_, AppState>, path: String) -> R
 
     let db_file = state.data_dir.join("genea.sqlite");
     let backup = state.data_dir.join(format!("genea.sqlite.przed_importem_{}", local_now().format("%Y%m%d_%H%M%S")));
-    *guard = Db::open_in_memory().map_err(err)?; // zwalnia plik bazy
+    *guard = Db::open_in_memory().map_err(err)?; // releases the database file
     if let Err(e) = std::fs::rename(&db_file, &backup) {
-        // NIE wolno zostać na bazie w pamięci — wszystko wpisane potem przepadłoby po zamknięciu programu
+        // we must NOT stay on an in-memory database — anything written afterwards would be lost when the program closes
         *guard = Db::open(&db_file).map_err(err)?;
         return Err(format!("Nie można odłożyć obecnej bazy (czy Genea Foto jest otwarta?): {e}"));
     }

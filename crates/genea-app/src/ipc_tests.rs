@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Testy poleceń przez PRAWDZIWY IPC Tauri (mock runtime, tymczasowa baza): to, co robi interfejs, bez okna.
-//! Sprawdzają to, czego nie łapią testy jednostkowe: nazwy argumentów (JS `treeId` ↔ Rust `tree_id`), serializację JSON
-//! i działanie całych przepływów (drzewo → osoba → rodzina → pliki → kopie).
+//! Command tests through the REAL Tauri IPC (a mock runtime, a temporary database): what the UI does, without a window.
+//! They check what unit tests do not catch: argument names (JS `treeId` ↔ Rust `tree_id`), JSON serialization
+//! and whole flows (tree → person → family → files → backups).
 
 use std::path::Path;
 
@@ -41,7 +41,7 @@ impl Harness {
         Harness { _app: app, webview, dir }
     }
 
-    /// Wywołanie polecenia tak, jak robi to interfejs: nazwa + obiekt JSON z argumentami w camelCase.
+    /// Calling a command the way the UI does: a name + a JSON object with camelCase arguments.
     fn call(&self, cmd: &str, args: Value) -> Result<Value, Value> {
         let request = InvokeRequest {
             cmd: cmd.into(),
@@ -94,7 +94,7 @@ fn interfejs_wywoluje_wylacznie_istniejace_polecenia() {
     assert!(missing.is_empty(), "interfejs wywołuje polecenia, których nie ma w programie: {missing:?}");
 }
 
-/// Wyciąga nazwy z `invoke("nazwa"` / `call("nazwa"` bez zależności od biblioteki regex.
+/// Extracts names from `invoke("name"` / `call("name"` without depending on a regex library.
 fn regex_lite_calls() -> impl Fn(&str) -> Vec<String> {
     |text: &str| {
         let mut out = Vec::new();
@@ -117,7 +117,7 @@ fn regex_lite_calls() -> impl Fn(&str) -> Vec<String> {
 fn nieznane_polecenie_i_zle_argumenty_daja_blad() {
     let h = Harness::new();
     assert!(h.call("nie_ma_takiego", json!({})).is_err());
-    // argumenty w snake_case zamiast camelCase NIE są przyjmowane — tak samo jak z interfejsu
+    // snake_case arguments instead of camelCase are NOT accepted — just like from the UI
     let tree = h.ok("create_tree", json!({ "name": "Rodzina" }));
     assert!(h.call("list_persons", json!({ "tree_id": tree["id"] })).is_err());
     assert!(h.call("list_persons", json!({ "treeId": tree["id"] })).is_ok());
@@ -137,16 +137,16 @@ fn drzewo_osoby_rodzina_i_usuwanie() {
     }
     let persons = h.ok("list_persons", json!({ "treeId": tree_id }));
     assert_eq!(persons.as_array().unwrap().len(), 3);
-    // folder osoby powstał na dysku
+    // the person folder was created on disk
     assert!(h.data_dir().join("Rodzina Testowa").join("Nowak").join("Nowak_Jan").join("zdjecia").is_dir());
 
-    // małżeństwo i dziecko (z drugim rodzicem)
+    // a marriage and a child (with the other parent)
     h.ok("link_relative", json!({ "personId": ids[0], "relativeId": ids[1], "relation": "wife", "otherParentId": null }));
     h.ok("link_relative", json!({ "personId": ids[0], "relativeId": ids[2], "relation": "son", "otherParentId": ids[1] }));
     let family = h.ok("get_family", json!({ "personId": ids[2] }));
     assert_eq!(family.as_array().unwrap().len(), 2, "syn ma dwoje rodziców: {family}");
 
-    // usunięcie osoby z jedynego drzewa = usunięcie całkowite
+    // removing a person from their only tree = a full removal
     assert_eq!(h.ok("remove_person", json!({ "treeId": tree_id, "personId": ids[2] })), json!(true));
     assert_eq!(h.ok("list_persons", json!({ "treeId": tree_id })).as_array().unwrap().len(), 2);
 }
@@ -164,7 +164,7 @@ fn import_gedcom_podglad_i_zapis() {
     assert_eq!(out["added"].as_u64().unwrap() as usize, rows);
     let persons = h.ok("list_persons", json!({ "treeId": out["tree_id"] }));
     assert_eq!(persons.as_array().unwrap().len(), rows);
-    // ponowny import do tego samego drzewa niczego nie dubluje
+    // importing again into the same tree duplicates nothing
     let again = h.ok(
         "import_commit",
         json!({ "path": path, "kind": "gedcom", "treeId": out["tree_id"], "selected": (0..rows).collect::<Vec<_>>() }),
@@ -188,14 +188,14 @@ fn pliki_osoby_kopie_i_eksport_drzewa() {
     assert!(media["file_path"].as_str().unwrap().ends_with("/dokumenty/akt.jpg"), "{media}");
     assert!(h.data_dir().join(media["file_path"].as_str().unwrap()).is_file());
     assert_eq!(h.ok("list_media", json!({ "personId": pid })).as_array().unwrap().len(), 1);
-    // ten sam plik drugi raz — odmowa
+    // the same file a second time — refused
     assert!(h.call("add_media", json!({ "treeId": tree["id"], "personId": pid, "srcPath": src.to_string_lossy(), "kind": "Document", "description": "", "date": "", "certificateType": "None" })).is_err());
 
-    // kopia ręczna bazy z dopiskiem
+    // a manual database backup with a suffix
     let backup = h.ok("backup_now", json!({ "suffix": "test_ipc" }));
     assert_eq!(backup["manual"], json!(true));
 
-    // kopia drzewa do ZIP i odtworzenie jako nowe drzewo
+    // a tree backup to ZIP and restoring it as a new tree
     let zip = h.dir.path().join("kopia.zip");
     let info = h.ok("export_tree_zip", json!({ "treeId": tree["id"], "path": zip.to_string_lossy() }));
     assert_eq!(info["persons"], json!(1));
@@ -214,7 +214,7 @@ fn ustawienia_serwisy_i_polozenie_danych() {
     let loc = h.ok("get_location", json!({}));
     assert_eq!(loc["data_dir"], json!(h.data_dir().display().to_string()));
     assert!(h.ok("check_integrity", json!({})).as_array().unwrap().is_empty(), "baza powinna być spójna");
-    // domyślne drzewo: zapis i odczyt
+    // the default tree: write and read
     let tree = h.ok("create_tree", json!({ "name": "Domyślne" }));
     h.ok("set_default_tree", json!({ "treeId": tree["id"] }));
     assert_eq!(h.ok("get_default_tree", json!({})), tree["id"]);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Fakty z życia, uczestnicy faktów i źródła.
+//! Life facts, fact participants and sources.
 
 use uuid::Uuid;
 
@@ -8,8 +8,8 @@ use crate::{err, AppState, Res};
 
 use genea_core::facts::{EventRecord, FactsView, ParticipantRecord, SourceListItem, SourceRecord};
 
-/// Zdarzenia i małżeństwa osoby + znaczniki przy datach. „Poświadczona” = osoba ma plik-akt danego rodzaju
-/// i ten plik naprawdę leży na dysku (jak w wersji Windows); sam wpis w bazie nie wystarcza.
+/// A person's events and marriages + markers next to dates. "Certified" = the person has a record file of the given kind
+/// and that file really lies on disk; an entry in the database alone is not enough.
 #[tauri::command]
 pub fn list_facts(state: tauri::State<AppState>, person_id: Uuid) -> Res<FactsView> {
     let db = state.db.lock().map_err(err)?;

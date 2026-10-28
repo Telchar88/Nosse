@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Aktualizacje Genei (logika w `genea-update`; tu: polecenia dla okna, kopia bazy przed instalacją, potwierdzenie startu).
-//! Kolejność przy instalacji (priorytet: dane): kopia bazy z dopiskiem `przed_aktualizacja_<x>` (rotacja jej nie usunie)
-//! oraz kopia ustawień → pobranie i kontrola paczki → przygotowanie `wersje/<x>`. Bez udanej kopii bazy instalacja STAJE,
-//! chyba że użytkownik dwa razy potwierdzi pracę bez kopii (okno pyta, domyślnie „Nie”).
+//! Genea updates (the logic is in `genea-update`; here: commands for the window, the database backup before installing, start confirmation).
+//! The order when installing (priority: data): a database backup with the suffix `przed_aktualizacja_<x>` (rotation will not delete it)
+//! and a settings backup → downloading and checking the package → preparing `wersje/<x>`. Without a successful database backup the install STOPS,
+//! unless the user confirms working without a backup twice (the window asks, the default is "No").
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -26,9 +26,9 @@ pub struct Updates {
 
 #[derive(Serialize)]
 pub struct StartupInfo {
-    /// Baza była otwierana nowszą wersją programu (opis do pokazania).
+    /// The database was opened by a newer version of the program (a description to show).
     pub db_newer: Option<String>,
-    /// Program wrócił do poprzedniej wersji po nieudanym starcie nowszej.
+    /// The program went back to the previous version after a failed start of a newer one.
     pub rolled_back: Option<String>,
     pub installed: bool,
 }
@@ -43,7 +43,7 @@ fn today() -> String {
     local_now().format("%Y-%m-%d").to_string()
 }
 
-/// Wołane przez okno PO wyświetleniu głównego widoku: ta wersja działa (program startowy przestaje liczyć nieudane próby).
+/// Called by the window AFTER the main view is displayed: this version works (the launcher stops counting failed attempts).
 #[tauri::command]
 pub fn update_startup(state: tauri::State<AppState>) -> StartupInfo {
     let layout = Layout::current();
@@ -72,7 +72,7 @@ pub fn update_skip(state: tauri::State<AppState>, version: String) -> Res<()> {
     s.save(&state.default_dir)
 }
 
-/// `force` = z menu (błędy są pokazywane). Bez `force` (przy starcie): najwyżej raz na dobę, błędy po cichu → None.
+/// `force` = from the menu (errors are shown). Without `force` (at startup): at most once a day, errors silently → None.
 #[tauri::command]
 pub async fn update_check(state: tauri::State<'_, AppState>, force: bool) -> Res<Option<CheckResult>> {
     let mut s = UpdateSettings::load(&state.default_dir);
@@ -100,8 +100,8 @@ pub struct InstallReport {
     pub settings_copied: usize,
 }
 
-/// Kopia bazy i ustawień, potem pobranie i przygotowanie nowej wersji (postęp: zdarzenie `update-progress`).
-/// Błąd kopii zaczyna się od „KOPIA:” — okno pyta wtedy dwa razy, czy instalować bez kopii (`without_backup`).
+/// The database and settings backup, then downloading and preparing the new version (progress: the `update-progress` event).
+/// A backup error starts with "KOPIA:" — the window then asks twice whether to install without a backup (`without_backup`).
 #[tauri::command]
 pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>, without_backup: bool) -> Res<InstallReport> {
     let state = app.state::<AppState>();
@@ -128,7 +128,7 @@ pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>, without
     tauri::async_runtime::spawn_blocking(move || {
         let mut last = 0u64;
         service::prepare(&layout, &m, &cancel, |done, total| {
-            // co ~1 MB, żeby nie zasypać okna zdarzeniami
+            // about every 1 MB, so as not to flood the window with events
             if done - last >= 1 << 20 || done == total {
                 last = done;
                 let _ = app2.emit("update-progress", Progress { done, total });
@@ -145,13 +145,13 @@ pub fn update_cancel(state: tauri::State<AppState>) {
     state.updates.cancel.store(true, Ordering::Relaxed);
 }
 
-/// Zamknięcie programu (np. po odmowie pracy na bazie z nowszej wersji).
+/// Closing the program (e.g. after refusing to work on a database from a newer version).
 #[tauri::command]
 pub fn quit_app<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
     app.exit(0);
 }
 
-/// Zamyka program i uruchamia program startowy, który włączy nową wersję.
+/// Closes the program and starts the launcher, which activates the new version.
 #[tauri::command]
 pub fn update_restart<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Res<()> {
     let layout = Layout::current().ok_or("Brak instalacji.")?;

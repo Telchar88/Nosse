@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Kopie zapasowe bazy (ustawienia, kopia ręczna i automatyczna przy starcie).
+//! Database backups (settings, a manual backup and an automatic one at startup).
 
 use std::path::PathBuf;
 
@@ -62,7 +62,7 @@ pub fn save_backup_settings(state: tauri::State<AppState>, settings: BackupSetti
     write_settings(&state, &s)
 }
 
-/// Kopia teraz; `suffix` (np. „przed testem”) robi z niej kopię ręczną, której rotacja nie rusza. Służy też do sprawdzenia folderu.
+/// A backup now; a `suffix` (e.g. "before a test") makes it a manual backup that rotation does not touch. Also serves to check the folder.
 #[tauri::command]
 pub async fn backup_now(state: tauri::State<'_, AppState>, suffix: Option<String>) -> Res<BackupFile> {
     let settings = backup_settings_of(&state);
@@ -73,7 +73,7 @@ pub async fn backup_now(state: tauri::State<'_, AppState>, suffix: Option<String
     backup::list(&folder).into_iter().find(|f| f.name == name).ok_or_else(|| "Kopia nie została zapisana.".to_string())
 }
 
-/// Kopia automatyczna przy starcie (jeśli włączona). Błąd nie blokuje startu.
+/// The automatic backup at startup (if enabled). An error does not block the start.
 pub fn auto_backup(db: &Db, data_dir: &std::path::Path) -> Option<String> {
     let s: BackupSettings = serde_json::from_value(read_settings_at(data_dir)["backup"].clone()).unwrap_or_default();
     if !s.enabled {
