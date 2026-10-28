@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Aktualizacje Genei (logika w `genea-update`; tu: polecenia dla okna, kopia bazy przed instalacją, potwierdzenie startu).
 //! Kolejność przy instalacji (priorytet: dane): kopia bazy z dopiskiem `przed_aktualizacja_<x>` (rotacja jej nie usunie)
 //! oraz kopia ustawień → pobranie i kontrola paczki → przygotowanie `wersje/<x>`. Bez udanej kopii bazy instalacja STAJE,

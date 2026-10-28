@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
 // Szukanie osoby (i jej grobu) w serwisach internetowych z Opcje → Serwisy internetowe. Zależy od base.js (i kolejnych plików podstawowych) i i18n.js.
 // Dane bierzemy z FORMULARZA (także niezapisane): nazwisko panieńskie ma pierwszeństwo przy szukaniu osoby, bo akty urodzenia

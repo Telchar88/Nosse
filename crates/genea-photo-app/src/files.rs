@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Pliki i katalogi: lista obrazów w katalogu, miniatury.
 
 use std::path::Path;

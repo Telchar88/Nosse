@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Eksport i import całych danych: GEDCOM, kopia drzewa ZIP, paczka `.genpak`.
 
 use std::path::PathBuf;

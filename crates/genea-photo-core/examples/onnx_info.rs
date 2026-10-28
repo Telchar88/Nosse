@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 use tract_onnx::prelude::*;
 fn main() {
     let p = std::env::args().nth(1).unwrap();

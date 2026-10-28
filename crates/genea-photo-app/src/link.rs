@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Połączenie z bazą Genei (SQLite): drzewa, osoby, odciski twarzy, dołączanie plików do folderów osób.
 //! Genea Foto korzysta z tej samej bazy co Genea (wskaźnik `location.json` w katalogu `pl.genea.app`); gdy bazy jeszcze nie ma,
 //! zakłada ją sama w tym miejscu, a Genea użyje jej później. Ścieżki w bazie są względne względem katalogu danych.

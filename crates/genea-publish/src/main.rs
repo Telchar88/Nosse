@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Narzędzie właściciela do wydań Genei 2 (odpowiednik `tools\Publikator` z wersji C#, te same klucze).
 //! Całość publikacji jest TUTAJ, a nie w skrypcie PowerShell — skrypt robiący to samo (hasło, pobieranie, `gh`) Bitdefender
 //! uznał za groźny i usunął (2026-10-26).

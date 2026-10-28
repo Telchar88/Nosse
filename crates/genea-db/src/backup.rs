@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Kopie zapasowe bazy (port zasad z `DbBackupService.cs`, pkt 38 i 61 opisu wersji C#).
 //!
 //! Kopia to spójny plik SQLite (`VACUUM INTO`), nazwany `Genea_rrrrMMdd_ggmmss.sqlite`. Rotacja dotyczy WYŁĄCZNIE

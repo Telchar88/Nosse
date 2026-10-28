@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Baza danych i położenie plików: informacje, kontrola integralności, zmiana katalogu danych.
 
 use std::path::PathBuf;

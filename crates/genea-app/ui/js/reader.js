@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
 // Czytnik aktów (port pkt 58 wersji Windows): skan księgi na płótnie (powiększanie, przesuwanie, zaznaczanie fragmentu),
 // odczyt przez DOWOLNY czat AI (polecenie + obraz do schowka, odpowiedź wklejana z powrotem), zapis zdarzenia osobom

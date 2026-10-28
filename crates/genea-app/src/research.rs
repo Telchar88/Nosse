@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Moduł badawczy: tropy, pytania, dziennik poszukiwań, lista do przejrzenia, komentarze.
 
 use uuid::Uuid;

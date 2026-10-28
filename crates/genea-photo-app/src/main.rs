@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Genea Foto — aplikacja do retuszu starych zdjęć i skanów (port wersji C# „Retusz zdjęć”).
 //! Cały obraz przetwarza `genea-photo-core` (czysty Rust); okno to interfejs z plików HTML/JS w `ui/`.
 

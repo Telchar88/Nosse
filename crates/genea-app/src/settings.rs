@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Odczyt i zapis `settings.json` w katalogu danych.
 
 use std::path::PathBuf;

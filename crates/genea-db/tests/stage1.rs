@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 // Testy budują dane krok po kroku (Default + przypisania) - czytelniej niż długi literał ze struct update.
 #![allow(clippy::field_reassign_with_default)]
 

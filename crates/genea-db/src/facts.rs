@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Fakty z życia osoby: zdarzenia, uczestnicy (chrzestni, świadkowie) i źródła.
 //! Zapis przez `raw_upsert` (te same kolumny i skrót co w synchronizacji `.genpak`); usuwanie miękkie (`deleted_at`).
 

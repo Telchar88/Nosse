@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Edycja otwartego zdjęcia: otwarcie, podgląd, retusz, obrót, prostowanie i kadr, opis w metadanych, pędzel.
 
 use std::path::PathBuf;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Prostowanie i kadr skanu (port `AutoStraighten`/`AutoCrop` z wersji C#).
 //! ZASADA OSTROŻNOŚCI: przy jakiejkolwiek wątpliwości NIE proponujemy nic — lepiej nie podpowiedzieć, niż podpowiedzieć obcięcie
 //! zdjęcia. Najpierw bramka: przy brzegu musi być JEDNOLITE tło skanera (inaczej detekcja odpalała się na zdjęciach już przyciętych —

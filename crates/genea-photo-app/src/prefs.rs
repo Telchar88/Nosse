@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Ustawienia programu, presety retuszu i informacje o programie.
 
 use std::path::Path;

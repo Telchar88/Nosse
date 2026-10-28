@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Dołączanie pliku do osoby: kopia do jej folderów (po jednym w każdym drzewie) i rekord `media_files`. Wspólne dla programów
 //! Genea Foto i (docelowo) Genea. Zasady z wersji Windows (pkt 53): folder osoby bierzemy z ZAPISANEJ ścieżki (`tree_persons.folder_path`),
 //! a wyliczamy go dopiero, gdy go brak — i wtedy od razu zapisujemy w bazie; ta sama treść (SHA-256) u osoby nie jest kopiowana drugi raz.

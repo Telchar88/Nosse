@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Scalanie dwóch rekordów tej samej osoby (NIEODWRACALNE dla użytkownika; w bazie usunięcie jest miękkie).
 //! Zasady z wersji Windows (pkt 50 jej opisu): relacje trzeba PRZEPIĄĆ, zanim osoba zniknie; po przepięciu usuwane są
 //! relacje „do samego siebie” i duplikaty (dla małżeństwa klucz niezależny od kolejności mąż/żona); przenoszone są wszystkie

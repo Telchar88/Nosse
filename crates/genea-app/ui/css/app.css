@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
   /* Skórki: Jasna (domyślna), Sepia, Ciemna, Zielona. Wybór: <html data-theme="...">. */
   :root, :root[data-theme="light"] {
     --bg: #f8f7f3; --panel: #ffffff; --line: #d9d6cd; --text: #26231d; --muted: #7a7466;

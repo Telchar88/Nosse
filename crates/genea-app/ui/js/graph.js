@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
 // Drzewo graficzne (tylko do odczytu): POTOMKOWIE (osoba + małżonkowie w osobnych ramkach, dzieci pod parą) albo PRZODKOWIE
 // (rodowód: ojciec i matka nad dzieckiem). Układ liczony tutaj (pomiar szerokości poddrzew, potem rozmieszczenie), rysunek to SVG,

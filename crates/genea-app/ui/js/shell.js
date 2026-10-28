@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
 // Powłoka aplikacji: boczny pasek z menu, skórki, język, kafelki, okno „O aplikacji".
 // Zależy od base.js (i kolejnych plików podstawowych) (openDialog, state, invoke, $, renderPersons, renderTrees) i i18n.js.

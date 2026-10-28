@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Moduł badawczy: tropy do sprawdzenia, pytania badawcze, dziennik poszukiwań, lista do przejrzenia i komentarze do osób
 //! (port odpowiednich tabel wersji Windows: pkt 28, 49, 57, 69 jej opisu).
 

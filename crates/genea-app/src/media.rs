@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Pliki osoby (zdjęcia, dokumenty), podgląd i rejestracja nowych plików z dysku.
 
 use std::path::PathBuf;

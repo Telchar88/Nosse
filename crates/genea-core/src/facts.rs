@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Fakty z życia osoby: zdarzenia (chrzest, zgon…), uczestnicy (rodzice chrzestni, świadkowie ślubu) i źródła.
 //! Odpowiada zakładce „Fakty z życia” i oknom źródeł wersji Windows (pkt 23 i 63 jej opisu).
 

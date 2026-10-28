@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Kontrole i raporty: spójność danych, pliki i foldery, pokrycie przodków, inspekcja przez Excel.
 
 use std::path::PathBuf;

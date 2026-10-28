@@ -23,6 +23,16 @@ Zależności sprawdza cargo deny check (licencje zgodne z GPL, znane luki, źró
 
 Przed pull requestem wszystkie trzy polecenia muszą przejść bez uwag (to samo sprawdza CI). Model SFace pobierz według `models/README.md`.
 
+## Nagłówki licencji
+
+Każdy nowy plik .rs, .js, .css lub .ps1 zaczyna się od dwóch linii:
+
+```text
+SPDX-License-Identifier: GPL-3.0-or-later
+SPDX-FileCopyrightText: 2026 The authors of this project
+``` 
+(w komentarzu odpowiednim dla języka: // , #  albo /* */ w CSS). Test crates/genea-core/tests/naglowki_licencji.rs pilnuje tego w CI.
+
 ## Styl
 
 - Rust: `rustfmt` (konfiguracja w repozytorium), bez ostrzeżeń `clippy`. Wyjątki (`#[allow(...)]`) zawsze z krótkim uzasadnieniem w komentarzu.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Kolejka do hurtowej obróbki (port `QueueStore`/`QueueItem` z wersji C#): zdjęcie odkładane jest WRAZ ZE SWOIMI
 //! ustawieniami (suwaki, obrót, wyprostowanie, kadr, osoby, opis), a przetwarzane razem na końcu. Wpis to zapamiętane ustawienia,
 //! a nie zamknięcie tematu: powrót do zdjęcia przywraca je, a poprawki aktualizują wpis (kluczem jest ścieżka pliku, bez rozróżniania

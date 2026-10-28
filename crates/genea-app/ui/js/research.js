@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
 // Moduł badawczy w oknie osoby (zakładka „Badania”: pytania, dziennik poszukiwań, tropy; zakładka „Komentarze”) oraz okna
 // „Tropy do sprawdzenia (całe drzewo)” i „Lista do przejrzenia i naprawy”. Zależy od base.js (i kolejnych plików podstawowych), facts.js (sourceField) i i18n.js.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Przegląd katalogu: ile zdjęć dostaje propozycję prostowania/kadru. straighten_scan <katalog>
 use genea_photo_core::{imageio, straighten};
 

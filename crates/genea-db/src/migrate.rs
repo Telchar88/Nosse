@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 use rusqlite::Connection;
 
 /// Migracje w kolejności. Dodając zmianę schematu, dopisz NOWY plik na końcu;

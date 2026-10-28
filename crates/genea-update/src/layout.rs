@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Układ katalogu instalacji i decyzje programu startowego (czyste funkcje — testowalne bez uruchamiania czegokolwiek).
 
 use std::path::{Path, PathBuf};

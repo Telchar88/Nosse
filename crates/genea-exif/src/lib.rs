@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Metadane EXIF — NIE WOLNO ich zgubić przy retuszu (wymaganie użytkownika). Własny, mały czytnik i zapis struktury TIFF/EXIF:
 //! odczyt z JPEG (segment APP1) i z TIFF, przeniesienie do pliku wynikowego bez pól, które po obrocie/kadrze/zmianie kodowania
 //! byłyby fałszywe (wymiary, orientacja, struktura pasków, miniatura), oraz ustawianie opisu, tytułu, tagów i autora

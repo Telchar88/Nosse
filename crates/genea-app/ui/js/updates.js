@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
 // Aktualizacje: okno „Sprawdź aktualizacje”, sprawdzanie przy starcie (najwyżej raz na dobę), ostrzeżenie o bazie z nowszej wersji.
 // TEN SAM plik jest w Genei Foto (crates/genea-photo-app/ui/js/updates.js) — zmieniaj oba. Potrzebuje: invoke, t, esc, toast.

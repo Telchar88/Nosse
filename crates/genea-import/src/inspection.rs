@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Inspekcja drzewa przez Excel (port pkt 26 wersji Windows): arkusz `Inspekcja_drzewa.xlsx` z osobami drzewa, w którym
 //! BRAKI są podświetlone na żółto, oraz wczytanie poprawek wpisanych w arkusz. Osoby identyfikuje UUID w kolumnie 1.
 //! Kolumny: ID | Imię | Nazwisko | Imię ojca (info) | Imię matki (info) | Data ur. | Data ślubu | Data zgonu | Adres.

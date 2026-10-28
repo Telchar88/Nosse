@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Odciski twarzy i ramki twarzy na zdjęciach — tabele `face_embeddings` i `photo_face_marks`, WSPÓLNE z aplikacją do zdjęć
 //! („Genea Foto”). Wektor = float32 little-endian w base64. Odciski z RÓŻNYCH modeli są nieporównywalne, dlatego każdy ma `model_name`.
 //! Zapisujemy wyłącznie odciski POTWIERDZONE przez człowieka; odrzucenie podpowiedzi to odcisk `is_negative`.

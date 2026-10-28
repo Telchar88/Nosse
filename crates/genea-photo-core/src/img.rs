@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Podstawowe typy obrazu: RGB 8-bit (przeplot) i jeden kanał 8-bit. Zero zależności poza standardową biblioteką.
 
 use rayon::prelude::*;

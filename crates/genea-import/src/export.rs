@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Eksport drzewa do GEDCOM 5.5.1 (UTF-8 z BOM, CRLF). Odtwarza rekordy FAM z par małżeńskich i relacji rodzic–dziecko.
 //! Zakres: osoby drzewa + powiązania, których OBA końce są w drzewie. Daty zapisywane jako nasz tekst (mogą być niepełne)
 //! bez konwersji do formatu GEDCOM — to świadome uproszczenie z wersji Windows. Nazwiska kobiet z nazwiskiem panieńskim:

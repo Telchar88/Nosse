@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Dane pomocnicze do list w głównym oknie.
 
 use std::collections::HashMap;

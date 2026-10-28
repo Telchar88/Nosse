@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Zgodność odcisków: porównuje odciski policzone przez Genea Foto (tract) z odciskami zapisanymi w bazie przez wersję C# (OpenCV).
 //! compat_check <kopia.sqlite> [maks_wierszy]  — baza TYLKO do odczytu (kopia), pliki zdjęć tylko czytane.
 use std::path::Path;

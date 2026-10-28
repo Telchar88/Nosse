@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
 // Okna z menu Opcje: kopie zapasowe bazy, serwisy internetowe, baza danych i położenie plików.
 // Zależy od base.js (i kolejnych plików podstawowych) (openDialog, askConfirm, call, toast, invoke, $, esc) i i18n.js (t).

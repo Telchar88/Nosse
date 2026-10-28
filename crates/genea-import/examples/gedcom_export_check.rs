@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Sprawdza obieg eksport → import na KOPII bazy: cargo run -p genea-import --example gedcom_export_check -- <kopia.sqlite> <wynik.ged>
 //! UWAGA: otwarcie bazy uruchamia migracje, więc używaj kopii pliku.
 

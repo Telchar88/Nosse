@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Naprawy pojedynczych pozycji „Kontroli plików i folderów” (port naprawy z wersji Windows, pkt 55).
 //! Każda naprawa działa na JEDNEJ pozycji, na nowo sprawdza stan (lista mogła się zdezaktualizować) i niczego nie kasuje
 //! bez potrzeby: plik współdzielony z inną osobą jest kopiowany, nie przenoszony; folder zajęty przez inną osobę

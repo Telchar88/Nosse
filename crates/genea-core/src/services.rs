@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Serwisy internetowe do wyszukiwania osoby: edytowalne szablony URL (port `GenealogySearchProviders.cs`).
 //!
 //! Szablon zawiera pola w klamrach, podmieniane przez `build_url`. Lista domyślna jest wersjonowana

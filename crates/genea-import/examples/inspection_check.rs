@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Sprawdzenie inspekcji na KOPII bazy: inspection_check <kopia.sqlite> <fragment_nazwy_drzewa> <wynik.xlsx>
 //! Tworzy arkusz, wczytuje go bez zmian (nic nie powinno się zmienić) i wypisuje liczby.
 use std::path::Path;

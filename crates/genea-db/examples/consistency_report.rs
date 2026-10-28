@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Raport kontroli danych dla wszystkich drzew bazy: cargo run -p genea-db --example consistency_report -- <plik.sqlite>
 //! UWAGA: otwarcie bazy uruchamia migracje, więc używaj KOPII pliku, nie żywej bazy.
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Sprawdzenie kopii drzewa na KOPII bazy: tree_zip_check <kopia.sqlite> <katalog_plików_oryginalnych> <nazwa_drzewa> <wynik.zip> <pusty_katalog_docelowy>
 //! Pliki oryginalne są tylko czytane; zapis idzie wyłącznie do wskazanego pliku ZIP i pustego katalogu docelowego.
 use std::path::Path;

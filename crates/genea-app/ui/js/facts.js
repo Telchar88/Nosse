@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
 // Fakty z życia: lista zdarzeń i ślubów osoby, okno faktu (uczestnicy, źródło), wybór i edycja źródeł, znaczniki przy datach.
 // Zależy od base.js (i kolejnych plików podstawowych) (openDialog, askConfirm, call, toast, state, pickPerson, markRow, esc, $), dateentry.js i i18n.js.

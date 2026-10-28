@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Kontrola plików i folderów drzewa (tylko ODCZYT; nic nie naprawia ani nie przenosi). Port zasad „Kontroli plików
 //! i folderów” wersji Windows (pkt 55): rozjazd `folder_path` ↔ miejsce zapisu plików był błędem CICHYM, a ta kontrola
 //! zamienia tę klasę problemów w listę. Sprawdza: brak pliku na dysku, plik poza folderem swojej osoby, brak folderu osoby,

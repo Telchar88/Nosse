@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Wykrywanie (YuNet) i rozpoznawanie (SFace) twarzy modelami ONNX uruchamianymi przez `tract` (czysty Rust).
 //! Port `FaceDetector`/`FaceRecognizer` z wersji C#: ten sam dekoder 12 wyjść YuNet, ta sama normalizacja odcisku.
 //! Model wykrywania daje ramkę i 5 punktów (oczy, nos, kąciki ust); odcisk = 128 liczb z wyrównanego wycinka 112×112.

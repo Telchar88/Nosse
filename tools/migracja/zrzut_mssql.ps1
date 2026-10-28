@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 The authors of this project
 # Zrzut danych z bazy MSSQL aplikacji Windows (C#) do plikow JSON. TYLKO ODCZYT.
 #
 # Skrypt wykonuje wylacznie polecenia SELECT (jedno na tabele) i NICZEGO nie zapisuje w bazie.

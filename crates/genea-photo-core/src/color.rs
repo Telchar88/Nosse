@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Konwersje barw w konwencji 8-bitowej OpenCV: szarość, Lab (L 0..255, a/b z przesunięciem 128), HSV (H 0..179).
 
 use rayon::prelude::*;

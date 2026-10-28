@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Indeks miejscowości: miejsca z urodzeń, zgonów, ślubów, zdarzeń i zamieszkania całej bazy (tylko ODCZYT).
 //! Liczby to RÓŻNE osoby. Przy grupowaniu klucz = pierwszy człon zapisu (do „,”, „/”, „;”), bez nawiasów i bez „dom 43”,
 //! bez polskich znaków i wielkości liter — „Barwald Gorny” i „Barwałd Górny, Domus 83” to jedna wieś; wyświetlany jest

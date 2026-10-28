@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Skanowanie przez WIA (Windows Image Acquisition) — mechanizm wbudowany w Windows, bez sterowników i bibliotek. Port `ScanService` z wersji C#.
 //! WIA udostępnia obiekty automatyzacji COM („WIA.DeviceManager”, „WIA.CommonDialog”), więc wołamy je przez `IDispatch`
 //! po nazwach (late binding): brak WIA daje czytelny komunikat, a nie błąd budowania.

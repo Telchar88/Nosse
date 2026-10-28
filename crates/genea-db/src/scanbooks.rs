@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Księgi (katalogi ze skanami) i zakładki czytnika aktów (port pkt 58j wersji Windows).
 //! Księga = katalog; przy każdym jawnym otwarciu pliku z katalogu lista plików jest odświeżana (nowe dopisywane, zniknięte
 //! oznaczane `missing`, nie kasowane — OneDrive bywa chwilowo niedostępny, a wpis może mieć zakładkę). Zakładka `Stop`

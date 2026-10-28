@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
 // Okna kontroli bieżącego drzewa (tylko do odczytu): „Kontrola danych (sprzeczności)” i „Kontrola plików i folderów”.
 // Wspólna lista problemów: waga, osoba, opis (tłumaczony po kodzie: <prefix>.<kod>); dwuklik otwiera osobę, a po jej

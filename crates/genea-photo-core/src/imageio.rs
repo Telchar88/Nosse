@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Wczytywanie i zapis plików obrazu. Wszystko idzie przez bajty (`std::fs`), więc polskie znaki w ścieżkach
 //! nie sprawiają kłopotu. Wczytanie stosuje orientację EXIF (jak OpenCV), 16-bitowe TIFF-y schodzą do 8 bitów.
 //! Zapis idzie przez plik tymczasowy obok i zmianę nazwy — przerwany zapis nie zostawi uszkodzonego pliku.

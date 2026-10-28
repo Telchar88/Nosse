@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Bezpieczne aktualizacje Genei i Genei Foto (port zasad z wersji C#).
 //!
 //! PRIORYTET: dane. Przebieg: (1) opis wydania `genea.json` + podpis `genea.json.sig` (ECDSA P-256, SHA-256, IEEE P1363),

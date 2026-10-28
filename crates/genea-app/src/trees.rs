@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Drzewa: lista, tworzenie, usuwanie, drzewo domyślne, foldery w katalogu danych.
 
 use genea_core::Tree;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Obsługa aktualizacji wspólna dla Genei i Genei Foto (bez zależności od Tauri): ustawienia, sprawdzanie (najwyżej raz na dobę
 //! przy starcie), pobranie i przygotowanie nowej wersji. KOPIĘ BAZY robi aplikacja PRZED `prepare` — ta biblioteka bazy nie zna.
 

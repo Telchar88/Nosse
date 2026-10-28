@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Hurtowe rozpoznawanie twarzy: (1) „pierwsze odciski” z zdjęć już leżących w folderach osób, (2) „nieznane twarze w katalogu”
 //! (grupowanie podobnych twarzy, które człowiek przypisuje osobie jednym kliknięciem).
 //! Obie drogi tylko PROPONUJĄ: do bazy trafia wyłącznie odcisk, który człowiek potwierdził (zasada z wersji C#). Kandydaci leżą w pamięci

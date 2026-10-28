@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Odszumianie non-local means (odpowiednik `fastNlMeansDenoisingColored`): obraz → Lab, osobno jasność (h) i barwa (h),
 //! okno szablonu 7×7, okno wyszukiwania 15×15. Waga = exp(-d²/h²), gdzie d² to średnia kwadratów różnic w szablonie
 //! (dla barwy: średnia z obu kanałów). Dla przesunięcia (dx, dy) różnice liczone są raz na całym obrazie i sumowane

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Potok retuszu — jedyne miejsce z algorytmami. Kolejność kroków jest celowa (jak w wersji C#):
 //! naprawa pędzlem → balans bieli → auto-poziomy → plamki → zagięcia → odszumianie → mikrokontrast → jasność/kontrast →
 //! szarość albo nasycenie → wyostrzanie → wykończenie pędzlem (wygładź, rozjaśnij, przyciemnij).

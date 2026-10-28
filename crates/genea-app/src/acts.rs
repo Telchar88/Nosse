@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Propozycje uzupełnienia danych osób z odczytanego aktu.
 
 use genea_core::{extract_year, Person};

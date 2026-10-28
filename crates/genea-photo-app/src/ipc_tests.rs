@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Testy poleceń Genei Foto przez PRAWDZIWY IPC Tauri (mock runtime, tymczasowe katalogi): to, co robi interfejs, bez okna.
 //! Obrazy powstają w teście; rozpoznawanie twarzy (wymaga modelu SFace) i skanowanie (sprzęt WIA) nie są tu wywoływane.
 

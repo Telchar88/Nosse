@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Folder wymiany paczek między komputerami i porównywanie/scalanie z paczką.
 
 use std::path::PathBuf;

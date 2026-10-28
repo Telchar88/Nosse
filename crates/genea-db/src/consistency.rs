@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Kontrola danych drzewa: szuka SPRZECZNOŚCI (błędów), a nie braków. Nic nie zapisuje.
 //! Port zasad „Kontroli danych” z wersji Windows (pkt 48a jej opisu). Daty są tekstem, więc porównujemy TYLKO te,
 //! z których udało się odczytać ROK; „ok. 1918” nie powoduje fałszywych alarmów, po prostu bywa pomijane.

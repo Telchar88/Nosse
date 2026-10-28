@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! `stan.txt` w katalogu instalacji — ten sam format klucz=wartość co w wersji C# (`InstallState` / program startowy):
 //! current / previous / pending / confirmed / attempts / rejected. Zmiana formatu = popraw program startowy i instalator.
 

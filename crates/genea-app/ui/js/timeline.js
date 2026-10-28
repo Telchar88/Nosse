@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
 // Kalendarium osoby: jedna chronologiczna lista życia złożona z danych rozrzuconych po zakładkach
 // (urodzenie, zgon, cmentarz z „Danych podstawowych”, fakty z życia, miejsca zamieszkania, małżeństwa, narodziny dzieci).

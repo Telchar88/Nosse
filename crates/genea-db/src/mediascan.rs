@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Skan folderów osób drzewa: pliki w `zdjecia`/`dokumenty`/`inne`, które nie mają rekordu w `media_files` (port `MediaScanService` z wersji
 //! Windows). Powód: program do zdjęć kopiuje plik do folderu osoby bez rejestracji, a pliki bywają wrzucane ręcznie. Rodzaj pliku
 //! rozpoznajemy po nazwie PODKATALOGU (te same nazwy tworzy Genea Foto). Znane ścieżki liczymy dla CAŁEJ bazy, nie tylko drzewa.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Podpis opisu wydania: ECDSA P-256 + SHA-256, podpis w formacie IEEE P1363 (64 bajty r‖s), zapisany base64.
 //! Ten sam format i te same klucze, co w wersji C# (narzędzie `tools\Publikator`), więc klucze właściciela służą obu wersjom.
 

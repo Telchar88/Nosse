@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
 // Strukturalne wpisywanie daty (port DateEntry.cs): [kwalifikator] [dzień] [miesiąc z listy] [rok].
 // Składa czytelny zapis ("22 lutego 1968", "ok. 1918", "1809") i trzyma go jako zwykły tekst (daty niepełne są dozwolone).

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
 // Okno „Możliwe duplikaty osób”: wyniki Db::possible_duplicates bieżącego drzewa (tylko do odczytu).
 // Scalanie (nieodwracalne) jest osobnym krokiem; tu pokazujemy kandydatów i pozwalamy otworzyć każdą osobę.

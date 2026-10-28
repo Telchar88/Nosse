@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Domalowywanie (inpainting) metodą Telei (Fast Marching) — odpowiednik `Cv2.Inpaint(..., Telea)`.
 //! Maska: niezerowe piksele = do zamalowania. Pracuje na RGB, każdy kanał z tymi samymi wagami.
 //!

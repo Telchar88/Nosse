@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Podgląd formatów, których okno (WebView) nie wyświetla samo: TIFF → JPEG. Pierwsza strona; duże skany zmniejszane
 //! do `MAX_SIDE` px dłuższego boku (podgląd nie musi być pełną rozdzielczością, a mniej danych idzie przez IPC).
 

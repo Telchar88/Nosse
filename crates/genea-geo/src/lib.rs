@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Geokodowanie (Nominatim) i kafelki mapy OpenStreetMap z pamięcią podręczną na dysku.
 //!
 //! Oba serwisy wymagają identyfikowalnego `User-Agent` i rozsądnego tempa zapytań

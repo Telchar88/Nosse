@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Zapis wyników (pełna rozdzielczość, metadane EXIF) i obróbka całego katalogu.
 
 use std::path::{Path, PathBuf};

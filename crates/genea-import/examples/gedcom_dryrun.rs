@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Próbny import GEDCOM do bazy w pamięci (nic nie zapisuje na dysku poza folderami w katalogu tymczasowym).
 //! Użycie: cargo run -p genea-import --example gedcom_dryrun -- sciezka/do/pliku.ged
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Jednorazowa migracja danych z aplikacji Windows (C#, MSSQL) do bazy SQLite Genei.
 //!
 //! Wejście: zrzut tabel MSSQL w plikach JSON (`tools/migracja/zrzut_mssql.ps1`, tylko odczyt) oraz foldery drzew

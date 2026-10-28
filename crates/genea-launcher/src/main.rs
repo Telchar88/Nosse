@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Program startowy Genei (port `tools\Uruchamiacz` z wersji C#). Leży w katalogu instalacji pod DWIEMA nazwami:
 //! `Genea.exe` uruchamia Geneę, `GeneaFoto.exe` — Geneę Foto (rozpoznaje to po własnej nazwie pliku). Kolejno:
 //!  1. czeka, aż poprzednia kopia programu się zamknie (`--czekaj=PID`, po „Uruchom ponownie” w oknie aktualizacji);

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Podgląd scalania dla wszystkich grup duplikatów drzew: cargo run -p genea-db --example merge_preview -- <KOPIA.sqlite>
 //! Każde scalenie jest wykonywane na próbę i WYCOFYWANE (dry-run). Używaj KOPII pliku (otwarcie bazy uruchamia migracje).
 

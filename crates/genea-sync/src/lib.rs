@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Paczki wymiany `.genpak` (ZIP): `manifest.json`, `dane.sqlite`, `pliki/...`.
 //! Format opisany w `docs/genpak.md` (wspólny dla wersji Linux i Windows).
 

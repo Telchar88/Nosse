@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Położenie danych (baza + foldery osób): wskaźnik w stałym katalogu aplikacji i kopiowanie do nowego miejsca.
 //!
 //! Plik `location.json` leży ZAWSZE w katalogu domyślnym (`%APPDATA%\pl.genea.app`), bo tylko tam program wie,

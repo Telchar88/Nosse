@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Mapa pokrycia przodków (tylko ODCZYT). Przodkowie osoby w numeracji Ahnentafel (osoba 1; ojciec 2n, matka 2n+1)
 //! do wskazanej liczby pokoleń WSTECZ (0 = sama osoba, 1 = rodzice, 2 = dziadkowie…). Przy urodzeniu, ślubie rodziców (z drugim rodzicem) i zgonie podaje poziom
 //! udokumentowania: akt w plikach (plik istnieje na dysku) > źródło przy fakcie > sama data > brak.

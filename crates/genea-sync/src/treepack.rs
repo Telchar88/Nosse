@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Kopia JEDNEGO drzewa do pliku ZIP (`dane.json` + `pliki/...`) i odtwarzanie jej jako NOWEGO drzewa.
 //! Zasady z wersji Windows (pkt 24, 59): zakres = osoby drzewa + relacje, których oba końce są w drzewie, + ich
 //! zdarzenia, miejsca, pliki, źródła i dane badawcze; odtwarzanie przemapowuje wszystkie identyfikatory

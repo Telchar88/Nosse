@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Testy poleceń przez PRAWDZIWY IPC Tauri (mock runtime, tymczasowa baza): to, co robi interfejs, bez okna.
 //! Sprawdzają to, czego nie łapią testy jednostkowe: nazwy argumentów (JS `treeId` ↔ Rust `tree_id`), serializację JSON
 //! i działanie całych przepływów (drzewo → osoba → rodzina → pliki → kopie).

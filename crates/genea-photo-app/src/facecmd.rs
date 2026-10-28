@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Polecenia „Drzewa”: połączenie z bazą Genei, osoby, wykrywanie i rozpoznawanie twarzy, kopiowanie zdjęcia do folderów osób.
 //! Zasady (z wersji C#): zapisujemy WYŁĄCZNIE odciski potwierdzone przez człowieka; podpowiedzi są filtrowane po latach życia
 //! (margines 2 lata); osoby spoza rodziny trafiają do osobnego drzewa i NIE zakładamy osób-zastępek dla nieznanych twarzy.

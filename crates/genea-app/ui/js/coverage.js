@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
 // Mapa pokrycia przodków (tylko do odczytu): przodkowie zaznaczonej osoby w numeracji Ahnentafel i poziom udokumentowania
 // urodzenia, ślubu rodziców i zgonu: akt w plikach > źródło przy fakcie > sama data > brak. Luki (nieznani przodkowie) szare.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Wyszukiwanie możliwych duplikatów osób w drzewie (tylko ODCZYT). Zasady z wersji Windows (pkt 50 jej opisu):
 //! samo imię + nazwisko daje prawie wyłącznie fałszywe trafienia (np. pięciu różnych „Jan Kowalski”), więc rozstrzyga
 //! DATA URODZENIA. Pewność jest stopniowana: `high` = identyczna data urodzenia, `medium` = ten sam rok przy innym zapisie

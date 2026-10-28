@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Sprawdza, czy podgląd TIFF działa na prawdziwych plikach: cargo run -p genea-app --example tiff_check -- <plik.tif>...
 #[path = "../src/preview.rs"]
 mod preview;

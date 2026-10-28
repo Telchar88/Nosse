@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
 // Wielojęzyczność: słowniki w i18n/<kod>.js dopisują się do window.I18N.dict[<kod>].
 // Dodanie języka = nowy plik słownika + wpis w LANGS + <script> w index.html.

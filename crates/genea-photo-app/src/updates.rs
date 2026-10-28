@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Aktualizacje Genei Foto — ten sam przebieg co w Genei (`genea-app/src/updates.rs`): kopia bazy (wspólnej z Geneą) z dopiskiem
 //! `przed_aktualizacja_<x>` + kopia ustawień → pobranie i kontrola paczki → przygotowanie `wersje/<x>`. Jedna paczka zawiera obie
 //! aplikacje, więc aktualizacja z jednej przygotowuje też drugą.

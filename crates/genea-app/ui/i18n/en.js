@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 I18N.dict.en = {
   "side.trees": "Trees", "side.people": "People", "side.acts": "Records", "side.options": "Options", "side.help": "Help",
   "soon": "coming soon",

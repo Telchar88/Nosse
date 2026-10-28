@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Pełny przebieg aktualizacji na lokalnym serwerze HTTP (127.0.0.1) z kluczem TESTOWYM wygenerowanym przez narzędzie
 //! z wersji C# (`Publikator klucze`, hasło jawne w teście): odczyt klucza .NET → podpis → pobranie opisu i paczki →
 //! przygotowanie wersji. Podrobiony podpis i podmieniona paczka muszą zostać odrzucone, zanim cokolwiek trafi na dysk.

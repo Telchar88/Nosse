@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Komplet ustawień retuszu (jedna „kombinacja suwaków”) i presety wbudowane. Serializowane do JSON.
 
 use serde::{Deserialize, Serialize};

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! CLAHE (adaptacyjne wyrównanie histogramu z ograniczeniem kontrastu) — odpowiednik `createCLAHE(clip, 8×8)` OpenCV.
 
 use rayon::prelude::*;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Nazwy folderów osób: `drzewo/Nazwisko/Nazwisko_Imię_Rok/{zdjecia,dokumenty,inne}`.
 
 use std::io;

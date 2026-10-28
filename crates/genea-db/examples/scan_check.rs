@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Sprawdzenie skanu nowych plików na KOPII bazy (bez zapisu): scan_check <kopia.sqlite> <katalog_danych> <fragment_nazwy_drzewa>
 use genea_db::Db;
 use std::path::Path;

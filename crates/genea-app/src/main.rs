@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 // Bez okna konsoli w wersji Release (w Debug zostaje — widać w niej komunikaty błędów).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 

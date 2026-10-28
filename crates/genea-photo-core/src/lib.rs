@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Rdzeń przetwarzania obrazu aplikacji do zdjęć Genei: czysty Rust, bez bibliotek natywnych.
 //! Port potoku retuszu z wersji C# (OpenCvSharp); kolejność kroków i skala suwaków są zachowane.
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Baza SQLite Genei: migracje i operacje na drzewach, osobach i relacjach.
 
 mod attach;

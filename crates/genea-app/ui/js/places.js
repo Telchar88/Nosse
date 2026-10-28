@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 "use strict";
 // Okno „Indeks miejscowości” (cała baza, tylko do odczytu): liczby RÓŻNYCH osób per miejscowość z urodzeń, zgonów, ślubów,
 // zdarzeń i zamieszkania. Grupowanie wariantów zapisu (domyślnie włączone) łączy np. „Barwald Gorny” i „Barwałd Górny, Domus 83”.

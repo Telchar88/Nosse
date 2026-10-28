@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Surowy dostęp do rekordów (wszystkie tabele z UUID) na potrzeby porównywania i scalania baz.
 //! Treść rekordu to jego pola (bez id, znaczników czasu i `hash`); skrót liczymy z pól sami,
 //! więc strona Windows nie musi odtwarzać skrótów zapisanych w kolumnie `hash`.

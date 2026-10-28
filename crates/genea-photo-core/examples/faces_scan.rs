@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Przegląd katalogu: ile zdjęć ma twarze (YuNet). faces_scan <katalog> [rysuj_nazwa_pliku.jpg wyjscie.jpg]
 use genea_photo_core::{faces, imageio, Img};
 use std::path::Path;

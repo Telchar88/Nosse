@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The authors of this project
 //! Sprawdzenie potoku na prawdziwym zdjęciu: retouch_check <plik> <katalog_wyjściowy> [maks_bok]
 //! Dla każdego presetu zapisuje zestawienie „przed | po” i wypisuje czasy. Źródło jest tylko czytane.
 use std::path::Path;
