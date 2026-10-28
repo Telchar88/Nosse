@@ -36,6 +36,25 @@ pub fn get_location(state: tauri::State<AppState>) -> Res<LocationInfo> {
     })
 }
 
+#[derive(Serialize)]
+pub struct Welcome {
+    data_dir: String,
+    db_dir: String,
+    restricted: bool,
+    db_fallback: bool,
+}
+
+/// Present only on the very first start of a fresh installation: where the data was put.
+#[tauri::command]
+pub fn welcome_info(state: tauri::State<AppState>) -> Option<Welcome> {
+    state.first_run.as_ref().map(|f| Welcome {
+        data_dir: f.data_dir.display().to_string(),
+        db_dir: f.db_dir.display().to_string(),
+        restricted: f.restricted,
+        db_fallback: f.db_fallback,
+    })
+}
+
 /// An empty list = the database is fine.
 #[tauri::command]
 pub async fn check_integrity(state: tauri::State<'_, AppState>) -> Res<Vec<String>> {

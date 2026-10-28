@@ -44,6 +44,8 @@ struct AppState {
     /// This start followed a rollback to the previous version (`--wycofano=X` from the launcher).
     rolled_back: Option<String>,
     updates: updates::Updates,
+    /// Set when this start chose the default places on a fresh installation (the window shows a welcome).
+    first_run: Option<genea_db::firstrun::FirstRun>,
 }
 
 type Res<T> = Result<T, String>;
@@ -126,6 +128,7 @@ macro_rules! all_commands {
             $crate::services::open_url,
             $crate::services::default_services,
             $crate::storage::get_location,
+            $crate::storage::welcome_info,
             $crate::storage::check_integrity,
             $crate::storage::set_location,
             $crate::storage::restart_app,
@@ -202,6 +205,8 @@ fn main() {
         .setup(|app| {
             let default_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&default_dir)?;
+            let documents = app.path().document_dir().unwrap_or_else(|_| default_dir.clone());
+            let first_run = genea_db::firstrun::apply_defaults(&default_dir, &documents);
             let (data_dir, db_dir, mut startup_warning) = location::resolve_dirs(&default_dir);
             let rolled_back = std::env::args().find_map(|a| a.strip_prefix("--wycofano=").map(String::from));
             let (db, db_newer) = open_database(&db_dir.join(location::DB_FILE), rolled_back.is_some())?;
@@ -217,6 +222,7 @@ fn main() {
                 db_newer,
                 rolled_back,
                 updates: updates::Updates::default(),
+                first_run,
             });
             Ok(())
         })

@@ -10,6 +10,7 @@ mod duplicates;
 mod facestore;
 mod facts;
 mod filecheck;
+pub mod firstrun;
 mod listing;
 mod mediascan;
 mod merge_person;

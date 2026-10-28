@@ -60,8 +60,12 @@ pub struct NewPerson {
 /// Genea's directories `(data_dir, db_dir)`: the pointer in `<AppData>\pl.genea.app\location.json`, otherwise that directory.
 /// `data_dir` holds the person folders, `db_dir` the database, settings and backups (the same unless set separately).
 pub fn genea_dirs(foto_dir: &Path) -> (PathBuf, PathBuf) {
-    let default_dir = foto_dir.parent().map(|p| p.join(GENEA_DIR)).unwrap_or_else(|| foto_dir.join(GENEA_DIR));
-    genea_db::pointer::dirs(&default_dir)
+    genea_db::pointer::dirs(&genea_default_dir(foto_dir))
+}
+
+/// Genea's fixed application directory (it holds `location.json`), next to Genea Foto's own.
+pub fn genea_default_dir(foto_dir: &Path) -> PathBuf {
+    foto_dir.parent().map(|p| p.join(GENEA_DIR)).unwrap_or_else(|| foto_dir.join(GENEA_DIR))
 }
 
 pub fn person_dto(p: &Person) -> PersonDto {

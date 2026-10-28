@@ -36,6 +36,7 @@ impl Harness {
             db_newer: None,
             rolled_back: None,
             updates: updates::Updates::default(),
+            first_run: None,
         };
         let app = mock_builder().invoke_handler(all_commands!()).manage(state).build(mock_context(noop_assets())).unwrap();
         let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default()).build().unwrap();

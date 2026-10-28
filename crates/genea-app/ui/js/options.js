@@ -162,3 +162,21 @@ async function databaseDialog() {
     },
   });
 }
+
+// ---------- the welcome window (the first start on an account) ----------
+// Shown once, right after the program chose the default places for the data; "Change…" opens the location window.
+async function welcomeDialog(w) {
+  const lines = [
+    `<p>${esc(t("welcome.intro"))}</p>`,
+    `<p><b>${esc(t("welcome.files"))}</b><br>${esc(w.data_dir)}<br><span class="hint">${esc(t("welcome.filesHint"))}</span></p>`,
+    `<p><b>${esc(t("welcome.db"))}</b><br>${esc(w.db_dir)}<br><span class="hint">${esc(t("welcome.dbHint"))}</span></p>`,
+  ];
+  if (w.db_fallback) lines.push(`<p class="hint"><b>${esc(t("welcome.fallback"))}</b></p>`);
+  else if (!w.restricted) lines.push(`<p class="hint"><b>${esc(t("welcome.notRestricted"))}</b></p>`);
+  lines.push(`<p class="hint">${esc(t("welcome.security"))}</p>`);
+  const pick = await openDialog({
+    title: t("welcome.title"), wide: true, bodyHtml: lines.join(""),
+    buttons: [{ id: "change", label: t("welcome.change") }, { id: "ok", label: t("welcome.ok"), cls: "primary" }],
+  });
+  if (pick === "change") await databaseDialog();
+}

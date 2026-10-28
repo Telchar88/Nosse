@@ -137,6 +137,9 @@ fn main() {
         .setup(|app| {
             let app_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&app_dir)?;
+            // whichever program starts first on a fresh account chooses the default places; Genea shows the welcome
+            let documents = app.path().document_dir().unwrap_or_else(|_| app_dir.clone());
+            genea_db::firstrun::apply_defaults(&link::genea_default_dir(&app_dir), &documents);
             app.manage(AppState {
                 session: Mutex::new(Session::default()),
                 link: Mutex::new(None),
