@@ -1,6 +1,6 @@
 "use strict";
 // Moduł badawczy w oknie osoby (zakładka „Badania”: pytania, dziennik poszukiwań, tropy; zakładka „Komentarze”) oraz okna
-// „Tropy do sprawdzenia (całe drzewo)” i „Lista do przejrzenia i naprawy”. Zależy od app.js, facts.js (sourceField) i i18n.js.
+// „Tropy do sprawdzenia (całe drzewo)” i „Lista do przejrzenia i naprawy”. Zależy od base.js (i kolejnych plików podstawowych), facts.js (sourceField) i i18n.js.
 
 const todayStr = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const Q_STATUSES = ["Open", "Answered", "Abandoned"];

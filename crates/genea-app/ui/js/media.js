@@ -1,0 +1,170 @@
+"use strict";
+// Genea - interfejs. Skrypty ładowane po kolei w jednym zakresie globalnym (patrz index.html); kolejność ma znaczenie.
+// Mapa migracji i pliki osoby (zdjęcia, dokumenty).
+
+// ---------- mapa migracji ----------
+function migrationMap(residences) {
+  const pts = residences.filter(hasCoords)
+    .map((r, i) => ({ r, i, y: parseInt(yearOf(r.date_from), 10) || Infinity }))
+    .sort((a, b) => a.y - b.y || a.i - b.i).map((x) => x.r);
+  if (!pts.length) { toast("Żadne miejsce nie ma współrzędnych. W oknie miejsca użyj „Znajdź współrzędne”.", true); return; }
+  const skipped = residences.length - pts.length;
+  openDialog({
+    title: "Mapa migracji", wide: true,
+    bodyHtml: `<div id="map" class="map"></div><div class="hint">Numery pokazują kolejność wg daty „Od”. © autorzy OpenStreetMap${skipped ? `. Pominięto miejsc bez współrzędnych: ${skipped}.` : ""}</div>`,
+    buttons: [{ id: "ok", label: "Zamknij", cls: "primary" }],
+    onOpen: (ov) => setTimeout(() => {
+      const map = L.map(ov.querySelector("#map"), { worldCopyJump: false, minZoom: 2 });
+      const Tiles = L.TileLayer.extend({
+        createTile(c, done) {
+          const img = document.createElement("img");
+          const max = 2 ** c.z;
+          if (c.y < 0 || c.y >= max) { done(null, img); return img; }
+          invoke("map_tile", { z: c.z, x: ((c.x % max) + max) % max, y: c.y }).then((u) => { img.src = u; done(null, img); }, (e) => done(e, img));
+          return img;
+        },
+      });
+      new Tiles("", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(map);
+      const ll = pts.map((r) => [r.latitude, r.longitude]);
+      pts.forEach((r, i) => {
+        L.marker(ll[i], { icon: L.divIcon({ className: "", html: `<div class="pin">${i + 1}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
+          .bindPopup(`<b>${esc(r.city || formatAddress(r))}</b><br>${esc([r.date_from, r.date_to].filter(Boolean).join(" – "))}<br>${esc(REASONS[r.reason] ?? "")}`).addTo(map);
+      });
+      if (ll.length > 1) L.polyline(ll, { color: "#2f6b45", weight: 3, opacity: 0.8, dashArray: "6 6" }).addTo(map);
+      map.fitBounds(L.latLngBounds(ll).pad(0.3), { maxZoom: 12 });
+    }, 50),
+  });
+}
+
+// ---------- pliki osoby ----------
+const CERTS = { None: "", BirthCertificate: "Akt urodzenia", MarriageCertificate: "Akt małżeństwa", DeathCertificate: "Akt zgonu" };
+const KINDS = { Photo: "Zdjęcie", Document: "Dokument", Other: "Inne" };
+const fmtSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+
+function tagDialog(title, init) {
+  return openDialog({
+    title, bodyHtml: `<div class="grid">
+      <div class="full"><label>Plik</label><div><b>${esc(init.file_name)}</b></div></div>
+      <div><label>Rodzaj</label><select data-k="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
+      <div><label>Data (wolny tekst)</label><input data-k="date" placeholder="np. 1932"></div>
+      <div class="full"><label>Opis</label><input data-k="description" placeholder="np. Akt chrztu Józefa"></div>
+      <div class="full" id="certRow"><label>Akt (potwierdza datę urodzenia, ślubu lub zgonu)</label><select data-k="certificate_type">${Object.entries(CERTS).map(([k, v]) => `<option value="${k}">${v || "to nie jest akt"}</option>`).join("")}</select></div></div>`,
+    onOpen: (ov) => {
+      for (const el of ov.querySelectorAll("[data-k]")) el.value = init[el.dataset.k] ?? "";
+      const sync = () => { ov.querySelector("#certRow").style.display = ov.querySelector("[data-k=kind]").value === "Document" ? "block" : "none"; };
+      ov.querySelector("[data-k=kind]").onchange = sync; sync();
+    },
+    buttons: [{ id: "no", label: "Anuluj" }, { id: "ok", label: "OK", cls: "primary",
+      collect: (ov) => {
+        const r = {};
+        for (const el of ov.querySelectorAll("[data-k]")) r[el.dataset.k] = el.value.trim();
+        if (r.kind !== "Document") r.certificate_type = "None";
+        return r;
+      } }],
+  });
+}
+
+function mediaPane(ov, personId) {
+  const pane = ov.querySelector('[data-pane="files"]');
+  pane.innerHTML = `<div class="media"><div><div class="minitable fixedrows"><table><colgroup><col style="width:13%"><col style="width:33%"><col style="width:14%"><col style="width:16%"><col style="width:24%"></colgroup><thead><tr><th>Rodzaj</th><th>Opis</th><th>Data</th><th>Akt</th><th>Plik</th></tr></thead><tbody></tbody></table>
+    <div class="empty" style="display:none;padding:18px">Brak plików.</div></div>
+    <div class="btnrow"><button data-a="add" class="primary">Dodaj plik…</button><button data-a="view">${esc(t("view.button"))}</button><button data-a="edit">Opis…</button><button data-a="open">Otwórz</button><button data-a="del" class="danger">Usuń z listy</button></div>
+    <div class="hint" style="margin-top:6px">Plik jest kopiowany do folderu osoby w każdym drzewie, do którego należy. „Usuń z listy” nie kasuje pliku z dysku.</div></div>
+    <div class="preview" id="prev">Zaznacz plik, aby zobaczyć podgląd.</div></div>`;
+  const body = pane.querySelector("tbody"), empty = pane.querySelector(".empty"), prev = pane.querySelector("#prev");
+  let list = [], sel = null, prevBlob = null;
+  const fileName = (m) => m.file_path.split("/").pop();
+  const draw = () => {
+    body.innerHTML = list.map((m) => `<tr data-id="${m.id}" class="${m.id === sel ? "sel" : ""}"><td>${KINDS[m.kind] ?? m.kind}</td><td title="${esc(m.description)}">${esc(m.description)}</td><td title="${esc(m.date)}">${esc(m.date)}</td>
+      <td>${esc(CERTS[m.certificate_type] ?? "")}</td><td title="${esc(m.file_path)}">${esc(fileName(m))} <span class="hint">${fmtSize(m.size)}</span></td></tr>`).join("");
+    empty.style.display = list.length ? "none" : "block";
+    btns();
+  };
+  const btns = () => { for (const a of ["edit", "open", "del"]) pane.querySelector(`[data-a=${a}]`).disabled = !sel; pane.querySelector("[data-a=view]").disabled = !sel || !previewable(current()); };
+  const current = () => list.find((m) => m.id === sel);
+  const showPreview = async () => {
+    const m = current();
+    if (!m) { prev.textContent = "Zaznacz plik, aby zobaczyć podgląd."; return; }
+    prev.textContent = "Wczytuję…";
+    try {
+      const url = await invoke("media_preview", { id: m.id });
+      if (current()?.id !== m.id) return;
+      if (prevBlob) { URL.revokeObjectURL(prevBlob); prevBlob = null; }
+      prev.classList.toggle("clickable", !!url && !url.startsWith("data:application/pdf"));
+      if (url && url.startsWith("data:application/pdf")) {
+        // PDF od razu w polu podglądu (wbudowana przeglądarka PDF); adres blob: działa tam, gdzie data: bywa blokowane.
+        prevBlob = URL.createObjectURL(await (await fetch(url)).blob());
+        if (current()?.id !== m.id) { URL.revokeObjectURL(prevBlob); prevBlob = null; return; }
+        prev.innerHTML = `<iframe src="${prevBlob}#toolbar=0&navpanes=0"></iframe>`;
+      }
+      else if (url) { prev.innerHTML = `<img alt="">`; prev.querySelector("img").src = url; }
+      else prev.textContent = "Brak podglądu tego rodzaju pliku. Kliknij „Otwórz”.";
+    } catch (e) { prev.textContent = String(e); }
+  };
+  const load = async () => { list = await call("list_media", { personId }); if (!list.some((m) => m.id === sel)) sel = null; draw(); showPreview(); };
+  const openSel = async () => { if (sel) await call("open_media", { id: sel }); };
+  const viewSel = async () => { const m = current(); if (m) await viewMedia(m.id, fileName(m)); };
+  pane.querySelector("[data-a=view]").onclick = viewSel;
+  prev.addEventListener("click", () => { if (prev.classList.contains("clickable")) viewSel(); });
+  body.addEventListener("click", (e) => { const tr = e.target.closest("tr"); if (tr) { sel = tr.dataset.id; markRow(body, sel); btns(); showPreview(); } });
+  body.addEventListener("dblclick", (e) => { if (e.target.closest("tr")) openSel(); });
+  // Prawy klik: szybkie oznaczenie rodzaju aktu (akt poświadcza datę), usunięcie oznaczenia, otwarcie pliku.
+  body.addEventListener("contextmenu", (e) => {
+    const tr = e.target.closest("tr"); if (!tr) return;
+    e.preventDefault();
+    sel = tr.dataset.id; markRow(body, sel); btns(); showPreview();
+    const items = [["BirthCertificate", "m.certBirth"], ["MarriageCertificate", "m.certMarriage"], ["DeathCertificate", "m.certDeath"], ["None", "m.certClear"], null, ["open", "m.openFile"]];
+    const menu = document.createElement("div");
+    menu.className = "ctx"; menu.style.display = "block";
+    menu.innerHTML = items.map((i) => (i ? `<button data-c="${i[0]}">${esc(t(i[1]))}</button>` : "<hr>")).join("");
+    document.body.appendChild(menu);
+    menu.style.left = Math.min(e.clientX, window.innerWidth - menu.offsetWidth - 6) + "px";
+    menu.style.top = Math.min(e.clientY, window.innerHeight - menu.offsetHeight - 6) + "px";
+    const off = () => { menu.remove(); document.removeEventListener("click", off, true); };
+    menu.addEventListener("click", async (ev) => {
+      const b = ev.target.closest("button"); if (!b) return;
+      const m = current(); if (!m) return;
+      if (b.dataset.c === "open") { await openSel(); return; }
+      await call("update_media", { id: m.id, kind: m.kind, description: m.description, date: m.date, certificateType: b.dataset.c });
+      await load(); refreshBadges(ov, personId);
+    });
+    setTimeout(() => document.addEventListener("click", off, true), 0);
+  });
+  pane.querySelector("[data-a=open]").onclick = openSel;
+  pane.querySelector("[data-a=add]").onclick = async () => {
+    const path = await window.__TAURI__.dialog.open({ title: "Wybierz plik", multiple: false });
+    if (!path) return;
+    const sug = await call("suggest_file", { path });
+    const t = await tagDialog("Dodaj plik", { file_name: sug.file_name, kind: sug.kind, description: "", date: "", certificate_type: "None" });
+    if (!t || t === "no") return;
+    const m = await call("add_media", { treeId: state.treeId, personId, srcPath: path, kind: t.kind, description: t.description, date: t.date, certificateType: t.certificate_type });
+    sel = m.id; toast("Dodano plik."); await load();
+  };
+  pane.querySelector("[data-a=edit]").onclick = async () => {
+    const m = current(); if (!m) return;
+    const t = await tagDialog("Opis pliku", { file_name: fileName(m), kind: m.kind, description: m.description, date: m.date, certificate_type: m.certificate_type });
+    if (!t || t === "no") return;
+    await call("update_media", { id: m.id, kind: t.kind, description: t.description, date: t.date, certificateType: t.certificate_type }); load(); refreshBadges(ov, personId);
+  };
+  pane.querySelector("[data-a=del]").onclick = async () => {
+    const m = current(); if (!m) return;
+    if (!(await askConfirm("Usuń z listy", `Usunąć <b>${esc(fileName(m))}</b> z listy plików osoby? Sam plik zostaje na dysku.`, "Usuń", true))) return;
+    await call("delete_media", { id: m.id }); load();
+  };
+  return load();
+}
+
+// Podgląd pliku w dużym oknie: PDF w wbudowanej przeglądarce okna (WebView2/Edge), obraz do przewijania.
+const previewable = (m) => !!m && /\.(pdf|jpe?g|png|gif|bmp|webp)$/i.test(m.file_path);
+async function viewMedia(id, name) {
+  const url = await call("media_preview", { id });
+  if (!url) { toast(t("view.tooBig"), true); return; }
+  let href = null;
+  let body;
+  if (url.startsWith("data:application/pdf")) {
+    href = URL.createObjectURL(await (await fetch(url)).blob()); // blob: działa w iframe tam, gdzie data: bywa blokowane
+    body = `<iframe class="viewer" src="${href}"></iframe>`;
+  } else body = `<div class="viewer-img"><img alt="" src="${url}"></div>`;
+  await openDialog({ title: name, xl: true, bodyHtml: body, buttons: [{ id: "no", label: t("close") }, { id: "open", label: t("view.external"), action: () => call("open_media", { id }) }] });
+  if (href) URL.revokeObjectURL(href);
+}

@@ -1,6 +1,6 @@
 "use strict";
 // Okna z menu Opcje: kopie zapasowe bazy, serwisy internetowe, baza danych i położenie plików.
-// Zależy od app.js (openDialog, askConfirm, call, toast, invoke, $, esc) i i18n.js (t).
+// Zależy od base.js (i kolejnych plików podstawowych) (openDialog, askConfirm, call, toast, invoke, $, esc) i i18n.js (t).
 
 const fmtMb = (bytes) => (bytes / 1048576).toFixed(bytes < 1048576 ? 2 : 1) + " MB";
 const pickFolder = (title) => window.__TAURI__.dialog.open({ title, directory: true, multiple: false });

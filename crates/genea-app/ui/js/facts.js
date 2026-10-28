@@ -1,6 +1,6 @@
 "use strict";
 // Fakty z życia: lista zdarzeń i ślubów osoby, okno faktu (uczestnicy, źródło), wybór i edycja źródeł, znaczniki przy datach.
-// Zależy od app.js (openDialog, askConfirm, call, toast, state, pickPerson, markRow, esc, $), dateentry.js i i18n.js.
+// Zależy od base.js (i kolejnych plików podstawowych) (openDialog, askConfirm, call, toast, state, pickPerson, markRow, esc, $), dateentry.js i i18n.js.
 
 const EVENT_KINDS = ["Baptism", "Birth", "Death", "Burial", "Marriage", "School", "Other"];
 const SOURCE_KINDS = ["Document", "Website", "OralRelation", "Other"];

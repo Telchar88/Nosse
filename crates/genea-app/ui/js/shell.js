@@ -1,6 +1,6 @@
 "use strict";
 // Powłoka aplikacji: boczny pasek z menu, skórki, język, kafelki, okno „O aplikacji".
-// Zależy od app.js (openDialog, state, invoke, $, renderPersons, renderTrees) i i18n.js.
+// Zależy od base.js (i kolejnych plików podstawowych) (openDialog, state, invoke, $, renderPersons, renderTrees) i i18n.js.
 
 const THEMES = ["light", "sepia", "dark", "green"];
 let appInfo = { version: "", data_dir: "", schema_version: 0 };
@@ -219,7 +219,7 @@ function showAbout() {
 // ---------- start ----------
 (async function shellInit() {
   applyI18n();
-  try { appInfo = await invoke("info"); } catch { /* błąd pokaże init() z app.js */ }
+  try { appInfo = await invoke("info"); } catch { /* błąd pokaże init() z start.js */ }
   if (appInfo.startup_warning) toast(appInfo.startup_warning, true);
   updateFooter();
   updateTiles();

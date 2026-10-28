@@ -1,5 +1,5 @@
 "use strict";
-// Szukanie osoby (i jej grobu) w serwisach internetowych z Opcje → Serwisy internetowe. Zależy od app.js i i18n.js.
+// Szukanie osoby (i jej grobu) w serwisach internetowych z Opcje → Serwisy internetowe. Zależy od base.js (i kolejnych plików podstawowych) i i18n.js.
 // Dane bierzemy z FORMULARZA (także niezapisane): nazwisko panieńskie ma pierwszeństwo przy szukaniu osoby, bo akty urodzenia
 // są indeksowane pod nim; przy szukaniu grobu liczy się nazwisko bieżące i miejsce zgonu (a gdy go brak — urodzenia).
 
