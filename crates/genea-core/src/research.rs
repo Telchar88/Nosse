@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Moduł badawczy: tropy do sprawdzenia, pytania badawcze, dziennik poszukiwań, lista do przejrzenia i komentarze do osób
-//! (port odpowiednich tabel wersji Windows: pkt 28, 49, 57, 69 jej opisu).
+//! The research module: leads to check, research questions, the search log, the review list and comments on people
+//! (the corresponding tables of the earlier Windows version).
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -28,7 +28,7 @@ pub struct LeadView {
     pub person_name: String,
 }
 
-/// Pytanie badawcze. „Rozstrzygnięte” wymaga wpisanego ustalenia (`answer`), inaczej za rok nie wiadomo, co ustalono.
+/// A research question. "Answered" requires a recorded finding (`answer`), otherwise a year later nobody knows what was established.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QuestionRecord {
     pub id: Uuid,
@@ -44,7 +44,7 @@ pub struct QuestionRecord {
     pub closed_on: String,
 }
 
-/// Wpis dziennika poszukiwań: GDZIE (i w jakim zakresie) szukano i z jakim wynikiem; także wyniki negatywne.
+/// A search log entry: WHERE (and in what scope) we looked and with what result; negative results too.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogRecord {
     pub id: Uuid,
@@ -67,7 +67,7 @@ pub struct LogRecord {
 pub struct ReviewRecord {
     pub id: Uuid,
     pub person_id: Uuid,
-    /// "check" (z kontroli danych; `description` = `kod|arg|arg…` tłumaczony w interfejsie) albo własny rodzaj/tekst.
+    /// "check" (from the data check; `description` = `code|arg|arg…` translated in the UI) or a custom kind/text.
     #[serde(default)]
     pub kind: String,
     #[serde(default)]
@@ -103,7 +103,7 @@ pub struct CommentRecord {
     pub created_on: String,
     #[serde(default)]
     pub updated_on: String,
-    /// Pusty = komentarz wpisany ręcznie; inaczej nazwa programu, z którego pochodzi (np. wydawca strony).
+    /// Empty = a comment typed by hand; otherwise the name of the program it comes from (e.g. a website publisher).
     #[serde(default)]
     pub origin: String,
     #[serde(default)]

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Opis wydania (`genea.json`) i jego pobieranie. Opis jest używany WYŁĄCZNIE po sprawdzeniu podpisu.
+//! The release manifest (`genea.json`) and fetching it. The manifest is used ONLY after its signature is verified.
 
 use serde::{Deserialize, Serialize};
 
@@ -12,7 +12,7 @@ pub const FORMAT: u32 = 2;
 const MAX_MANIFEST: u64 = 256 * 1024;
 #[cfg(feature = "net")]
 const MAX_SIG: u64 = 4 * 1024;
-/// Górna granica paczki — ochrona przed „nieskończonym” pobieraniem.
+/// An upper bound on the package size — protection against an "endless" download.
 pub const MAX_PACKAGE: u64 = 2 * 1024 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -20,10 +20,10 @@ pub struct Manifest {
     pub format: u32,
     pub program: String,
     pub wersja: String,
-    /// Pełny adres https paczki ZIP.
+    /// The full https address of the ZIP package.
     pub paczka: String,
     pub rozmiar: u64,
-    /// SHA-256 paczki, szesnastkowo (wielkość liter bez znaczenia).
+    /// The package's SHA-256, hexadecimal (case-insensitive).
     pub sha256: String,
     #[serde(default)]
     pub zmiany: String,
@@ -31,7 +31,7 @@ pub struct Manifest {
     pub data: String,
 }
 
-/// Dozwolone adresy: https, a http tylko na tym komputerze (testy z lokalnym serwerem).
+/// Allowed addresses: https, and http only on this computer (tests with a local server).
 pub fn url_allowed(url: &str) -> bool {
     let u = url.trim().to_ascii_lowercase();
     u.starts_with("https://")
@@ -42,7 +42,7 @@ pub fn url_allowed(url: &str) -> bool {
 }
 
 impl Manifest {
-    /// Kontrola podpisu i treści. Zwraca opis i identyfikator klucza, który go podpisał.
+    /// Checks the signature and contents. Returns the manifest and the identifier of the key that signed it.
     pub fn parse_verified(json: &[u8], sig_text: &str, keys: &[PublicKey]) -> Result<(Manifest, String), String> {
         let key = sig::verify(json, sig_text, keys).ok_or("Podpis opisu wydania jest nieprawidłowy — aktualizacja odrzucona.")?;
         let m: Manifest = serde_json::from_slice(json).map_err(|e| format!("Opis wydania jest uszkodzony: {e}"))?;
@@ -74,7 +74,7 @@ impl Manifest {
 }
 
 #[cfg(feature = "net")]
-/// Pobiera tekst/bajty z limitem rozmiaru; adres (także po przekierowaniu) musi być dozwolony.
+/// Fetches text/bytes with a size limit; the address (also after a redirect) must be allowed.
 pub fn get_limited(url: &str, limit: u64) -> Result<Vec<u8>, String> {
     if !url_allowed(url) {
         return Err(format!("Niedozwolony adres: {url}"));
@@ -139,7 +139,7 @@ mod tests {
     fn opis_wersji_1_nie_jest_przyjmowany_jako_opis_genei() {
         let data = include_bytes!("../tests/fixtures/v1_aktualizacja.json");
         let sig = include_str!("../tests/fixtures/v1_aktualizacja.json.sig");
-        // podpis prawidłowy, ale to inny format i inny program
+        // the signature is valid, but it is a different format and a different program
         assert!(Manifest::parse_verified(data, sig, &crate::sig::embedded_keys()).is_err());
     }
 }

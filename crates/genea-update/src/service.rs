@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Obsługa aktualizacji wspólna dla Genei i Genei Foto (bez zależności od Tauri): ustawienia, sprawdzanie (najwyżej raz na dobę
-//! przy starcie), pobranie i przygotowanie nowej wersji. KOPIĘ BAZY robi aplikacja PRZED `prepare` — ta biblioteka bazy nie zna.
+//! Update handling shared by Genea and Genea Foto (no Tauri dependency): settings, checking (at most once a day
+//! at startup), downloading and preparing the new version. The DATABASE BACKUP is made by the application BEFORE `prepare` — this library does not know the database.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -16,13 +16,13 @@ use crate::{cmp_versions, Layout, DEFAULT_MANIFEST_URL};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UpdateSettings {
-    /// Sprawdzać przy starcie (najwyżej raz na dobę).
+    /// Check at startup (at most once a day).
     pub auto_check: bool,
     /// Data ostatniego sprawdzenia (rrrr-MM-dd).
     pub last_check: String,
-    /// Wersja, którą użytkownik kazał pominąć.
+    /// The version the user told us to skip.
     pub skipped: String,
-    /// Inny adres opisu wydania (testy); pusty = domyślny.
+    /// A different manifest address (tests); empty = the default.
     pub manifest_url: String,
 }
 
@@ -49,7 +49,7 @@ impl UpdateSettings {
             self.manifest_url.trim()
         }
     }
-    /// Czy przy starcie pora sprawdzić (`today` = rrrr-MM-dd).
+    /// Whether it is time to check at startup (`today` = yyyy-MM-dd).
     pub fn due(&self, today: &str) -> bool {
         self.auto_check && self.last_check != today
     }
@@ -61,19 +61,19 @@ pub struct CheckResult {
     pub latest: String,
     pub notes: String,
     pub date: String,
-    /// Jest nowsza wersja niż uruchomiona.
+    /// There is a newer version than the running one.
     pub newer: bool,
-    /// Użytkownik pominął tę wersję albo wycofał się z niej po nieudanym starcie.
+    /// The user skipped this version or rolled back from it after a failed start.
     pub skipped: bool,
     pub rejected: bool,
-    /// Program działa z instalacji (da się zainstalować aktualizację).
+    /// The program runs from an installation (an update can be installed).
     pub installable: bool,
-    /// Ta wersja jest już pobrana i czeka na ponowne uruchomienie.
+    /// This version is already downloaded and waiting for a restart.
     pub prepared: bool,
     pub size: u64,
 }
 
-/// Sprawdza opis wydania. Zwraca też sam opis (do późniejszej instalacji bez ponownego pobierania).
+/// Checks the release manifest. Also returns the manifest itself (for a later install without downloading again).
 pub fn check(own_version: &str, settings: &UpdateSettings, layout: Option<&Layout>) -> Result<(CheckResult, Manifest), String> {
     let m = fetch(settings.url(), &embedded_keys())?;
     let st = layout.map(|l| l.state()).unwrap_or_default();
@@ -92,12 +92,12 @@ pub fn check(own_version: &str, settings: &UpdateSettings, layout: Option<&Layou
     Ok((r, m))
 }
 
-/// Katalog pobranych paczek (w katalogu instalacji — tam program i tak może pisać).
+/// The directory of downloaded packages (inside the installation directory — the program can write there anyway).
 pub fn downloads_dir(layout: &Layout) -> PathBuf {
     layout.root.join("pobrane")
 }
 
-/// Pobiera (albo bierze już pobraną i sprawdzoną) paczkę i przygotowuje wersję. Paczka po udanym przygotowaniu jest kasowana.
+/// Downloads (or takes an already downloaded and verified) package and prepares the version. After a successful preparation the package is deleted.
 pub fn prepare(layout: &Layout, m: &Manifest, cancel: &AtomicBool, progress: impl FnMut(u64, u64)) -> Result<(), String> {
     let dir = downloads_dir(layout);
     std::fs::create_dir_all(&dir).map_err(|e| format!("Nie można utworzyć katalogu {}: {e}", dir.display()))?;
@@ -111,7 +111,7 @@ pub fn prepare(layout: &Layout, m: &Manifest, cancel: &AtomicBool, progress: imp
     Ok(())
 }
 
-/// Kopia ustawień (pliki JSON z podanych katalogów) do `dest` — obok kopii bazy, przed aktualizacją.
+/// A copy of the settings (JSON files from the given directories) to `dest` — next to the database backup, before an update.
 pub fn copy_settings(dirs: &[&Path], dest: &Path) -> Result<usize, String> {
     std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
     let mut n = 0;

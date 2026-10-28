@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! `stan.txt` w katalogu instalacji — ten sam format klucz=wartość co w wersji C# (`InstallState` / program startowy):
+//! `stan.txt` in the installation directory — the same key=value format as the earlier C# version (`InstallState` / the launcher):
 //! current / previous / pending / confirmed / attempts / rejected. Zmiana formatu = popraw program startowy i instalator.
 
 use std::path::Path;
@@ -10,11 +10,11 @@ pub struct InstallState {
     pub current: String,
     pub previous: String,
     pub pending: String,
-    /// Bieżąca wersja doszła do głównego okna.
+    /// The current version reached the main window.
     pub confirmed: bool,
-    /// Ile razy uruchomiono bieżącą wersję bez potwierdzenia.
+    /// How many times the current version was started without confirmation.
     pub attempts: u32,
-    /// Wersje wycofane przez użytkownika — nie proponujemy ich ponownie.
+    /// Versions rolled back by the user — we do not propose them again.
     pub rejected: Vec<String>,
 }
 
@@ -68,7 +68,7 @@ impl InstallState {
         std::fs::read_to_string(root.join(FILE)).map(|t| InstallState::parse(&t)).unwrap_or_default()
     }
 
-    /// Zapis przez plik tymczasowy i podmianę — przerwany zapis nie zostawia połowy pliku.
+    /// Written through a temporary file and a rename — an interrupted write does not leave half a file.
     pub fn save(&self, root: &Path) -> std::io::Result<()> {
         let path = root.join(FILE);
         let tmp = root.join(format!("{FILE}.tmp"));
@@ -89,7 +89,7 @@ mod tests {
         assert_eq!(s.to_text(), t);
         let d = tempfile::tempdir().unwrap();
         s.save(d.path()).unwrap();
-        s.save(d.path()).unwrap(); // nadpisanie istniejącego
+        s.save(d.path()).unwrap(); // overwriting an existing one
         assert_eq!(InstallState::load(d.path()), s);
         assert_eq!(InstallState::load(&d.path().join("brak")), InstallState::default());
     }

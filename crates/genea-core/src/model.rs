@@ -29,8 +29,8 @@ impl Gender {
     }
 }
 
-/// Rodzaj relacji. Dla `ParentChild`: osoba 1 = rodzic, osoba 2 = dziecko.
-/// Dla `Spouse`: osoba 1 = mąż, osoba 2 = żona (jak w wersji Windows).
+/// Relationship kind. For `ParentChild`: person 1 = parent, person 2 = child.
+/// For `Spouse`: person 1 = husband, person 2 = wife.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RelationKind {
     ParentChild,
@@ -59,7 +59,7 @@ impl RelationKind {
     }
 }
 
-/// Kim jest dodawany krewny względem osoby, której rodzinę edytujemy.
+/// Who the relative being added is, relative to the person whose family we are editing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Relation {
@@ -80,8 +80,8 @@ impl Relation {
     }
 }
 
-/// Członek rodziny osoby. `role` to rola KREWNEGO względem osoby: "parent", "spouse" albo "child".
-/// Dane małżeństwa (data, miejsce, uwagi) są wypełnione tylko dla `spouse`.
+/// A member of a person's family. `role` is the RELATIVE's role relative to the person: "parent", "spouse" or "child".
+/// Marriage data (date, place, notes) is filled in only for `spouse`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FamilyMember {
     pub relationship_id: Uuid,
@@ -95,7 +95,7 @@ pub struct FamilyMember {
 /// Powody przeprowadzki (zapisywane w bazie jako tekst).
 pub const MOVE_REASONS: [&str; 8] = ["Unknown", "Birth", "Marriage", "Work", "War", "Education", "Family", "Other"];
 
-/// Miejsce zamieszkania osoby; współrzędne z geokodowania (mogą być puste).
+/// A person's residence; coordinates come from geocoding (may be empty).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Residence {
     pub id: Uuid,
@@ -111,8 +111,8 @@ pub struct Residence {
     pub date_from: String,
     pub date_to: String,
     pub reason: String,
-    // Pola dodane w 2.0.11 (kolumny z migracji 0007); `default`, żeby starsze dane JSON się wczytywały.
-    /// Rok „od” / „do” do sortowania i mapy (wyliczany z dat, gdy mają rok).
+    // Fields added in 2.0.11 (columns from migration 0007); `default`, so that older JSON data still loads.
+    /// The "from" / "to" year for sorting and the map (derived from the dates when they have a year).
     #[serde(default)]
     pub year_from: Option<i32>,
     #[serde(default)]
@@ -125,7 +125,7 @@ pub struct Residence {
     pub source_id: Option<Uuid>,
 }
 
-/// Plik osoby (zdjęcie, dokument). `file_path` jest względna do katalogu danych i zawsze z `/`.
+/// A person's file (photo, document). `file_path` is relative to the data directory and always uses `/`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MediaFile {
     pub id: Uuid,
@@ -143,12 +143,12 @@ pub struct MediaFile {
 pub struct Tree {
     pub id: Uuid,
     pub name: String,
-    /// Nazwa folderu drzewa na dysku (pierwszy element ścieżek osób). Nigdy pusta; może różnić się od `name`.
+    /// The tree's folder name on disk (the first element of people's paths). Never empty; may differ from `name`.
     pub folder: String,
 }
 
 impl Tree {
-    /// Folder wynikający z nazwy drzewa (dla nowych drzew i gdy w bazie jest pusto).
+    /// The folder derived from the tree name (for new trees and when the database has nothing).
     pub fn default_folder(name: &str) -> String {
         let f = crate::folders::sanitize(name);
         if f.is_empty() {
@@ -159,8 +159,8 @@ impl Tree {
     }
 }
 
-/// Osoba. Daty to wolny tekst ("ok. 1918", "1890?"); `birth_year` jest
-/// osobną liczbą do sortowania i nazw folderów.
+/// A person. Dates are free text ("ok. 1918", "1890?"); `birth_year` is
+/// a separate number for sorting and folder names.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Person {
     pub id: Uuid,
@@ -179,7 +179,7 @@ pub struct Person {
     pub death_voivodeship: String,
     pub death_cemetery: String,
     pub notes: String,
-    // Adresy (ulica, numer domu, numer mieszkania). Pola dodane w 2.0.4; `default`, żeby starsze dane JSON się wczytywały.
+    // Addresses (street, house number, flat number). Fields added in 2.0.4; `default`, so that older JSON data still loads.
     #[serde(default)]
     pub birth_street: String,
     #[serde(default)]
@@ -222,8 +222,8 @@ impl Person {
         }
     }
 
-    /// Skrót SHA-256 treści rekordu (bez identyfikatora i znaczników czasu).
-    /// Służy do porównywania i synchronizacji.
+    /// The SHA-256 hash of the record's content (without the identifier and timestamps).
+    /// Used for comparison and synchronization.
     pub fn content_hash(&self) -> String {
         let mut h = Sha256::new();
         let year = self.birth_year.map(|y| y.to_string()).unwrap_or_default();

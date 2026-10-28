@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Układ katalogu instalacji i decyzje programu startowego (czyste funkcje — testowalne bez uruchamiania czegokolwiek).
+//! The installation directory layout and the launcher's decisions (pure functions — testable without running anything).
 
 use std::path::{Path, PathBuf};
 
@@ -8,7 +8,7 @@ use crate::state::InstallState;
 use crate::{cmp_versions, is_version};
 
 pub const VERSIONS_DIR: &str = "wersje";
-/// Plik w paczce z numerem wersji — kontrola, że rozpakowano to, co zapowiadał opis.
+/// A file in the package holding the version number — a check that what the manifest announced was unpacked.
 pub const VERSION_FILE: &str = "wersja.txt";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,7 +18,7 @@ pub enum Program {
 }
 
 impl Program {
-    /// Plik programu w katalogu wersji.
+    /// The program file in a version directory.
     pub fn exe(self) -> &'static str {
         match (self, cfg!(windows)) {
             (Program::Genea, true) => "genea-app.exe",
@@ -27,7 +27,7 @@ impl Program {
             (Program::Foto, false) => "genea-photo-app",
         }
     }
-    /// Program startowy w katalogu instalacji (ten, na który wskazują skróty).
+    /// The launcher in the installation directory (the one the shortcuts point to).
     pub fn launcher(self) -> &'static str {
         match (self, cfg!(windows)) {
             (Program::Genea, true) => "Genea.exe",
@@ -42,7 +42,7 @@ impl Program {
             Program::Foto => "Genea Foto",
         }
     }
-    /// Program startowy rozpoznaje, kim jest, po WŁASNEJ nazwie pliku (ten sam plik skopiowany pod dwiema nazwami).
+    /// The launcher recognizes who it is by its OWN file name (the same file copied under two names).
     pub fn from_launcher_name(name: &str) -> Program {
         if name.to_lowercase().contains("foto") {
             Program::Foto
@@ -75,8 +75,8 @@ impl Layout {
         InstallState::load(&self.root)
     }
 
-    /// Instalacja, z której działa podany plik programu: `<katalog>/wersje/<x>/<program>` + program startowy w `<katalog>`.
-    /// Uruchomienie spoza tego układu (np. `target/release`) = None: sprawdzanie aktualizacji działa, instalacja nie.
+    /// The installation a given program file runs from: `<dir>/wersje/<x>/<program>` + the launcher in `<dir>`.
+    /// Running from outside this layout (e.g. `target/release`) = None: checking for updates works, installing does not.
     pub fn from_exe(exe: &Path) -> Option<Layout> {
         let vdir = exe.parent()?;
         let version = vdir.file_name()?.to_str()?;
@@ -109,16 +109,16 @@ impl Layout {
     }
 }
 
-/// Co program startowy ma zrobić (wynik czystej funkcji `plan_launch`).
+/// What the launcher is to do (the result of the pure function `plan_launch`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchPlan {
     pub state: InstallState,
-    /// Zapytać: „poprzedni start wersji X się nie udał — wrócić do Y?”.
+    /// Ask: "the previous start of version X failed — go back to Y?".
     pub ask_rollback: Option<(String, String)>,
 }
 
-/// Krok 1 programu startowego: naprawa stanu (brak/nieistniejąca wersja) i przełączenie na wersję oczekującą.
-/// `present(v)` = czy wersja `v` jest kompletna na dysku; `newest` = najnowsza obecna (gdy stan wskazuje nieistniejącą).
+/// Launcher step 1: repairing the state (missing/nonexistent version) and switching to the pending version.
+/// `present(v)` = whether version `v` is complete on disk; `newest` = the newest one present (when the state points at a nonexistent one).
 pub fn plan_launch(mut st: InstallState, present: impl Fn(&str) -> bool, newest: Option<String>) -> LaunchPlan {
     if st.current.is_empty() || !present(&st.current) {
         st.current = newest.unwrap_or_default();
@@ -137,7 +137,7 @@ pub fn plan_launch(mut st: InstallState, present: impl Fn(&str) -> bool, newest:
     LaunchPlan { state: st, ask_rollback: ask }
 }
 
-/// Krok 2: odpowiedź użytkownika na pytanie o powrót. Zwraca wersję, z której wycofano (do przekazania programowi).
+/// Step 2: the user's answer to the rollback question. Returns the version rolled back from (to pass on to the program).
 pub fn apply_rollback(st: &mut InstallState, go_back: bool) -> Option<String> {
     if !go_back {
         return None;
@@ -152,7 +152,7 @@ pub fn apply_rollback(st: &mut InstallState, go_back: bool) -> Option<String> {
     Some(from)
 }
 
-/// Krok 3: tuż przed uruchomieniem — liczymy próbę, dopóki wersja nie potwierdzi startu.
+/// Step 3: right before launching — we count an attempt until the version confirms its start.
 pub fn count_attempt(st: &mut InstallState) {
     if !st.confirmed {
         st.attempts += 1;
@@ -189,7 +189,7 @@ mod tests {
         assert!(p.ask_rollback.is_none(), "pierwszy start nowej wersji — bez pytania");
         let mut s = p.state;
         count_attempt(&mut s);
-        // nowa wersja nie doszła do okna → przy następnym starcie pytanie
+        // the new version did not reach the window → a question at the next start
         let p2 = plan_launch(s, present, Some("2.0.2".into()));
         assert_eq!(p2.ask_rollback, Some(("2.0.2".into(), "2.0.1".into())));
         let mut s2 = p2.state;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! Każdy plik źródłowy projektu (Rust, JS, CSS, PowerShell) ma na początku nagłówek licencji SPDX.
-//! Pomijamy zależności dołączone w całości (`ui/vendor`), pliki generowane (`gen/`) i katalogi budowania.
+//! We skip wholly bundled dependencies (`ui/vendor`), generated files (`gen/`) and build directories.
 
 use std::path::{Path, PathBuf};
 

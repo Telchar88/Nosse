@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Nazwy folderów osób: `drzewo/Nazwisko/Nazwisko_Imię_Rok/{zdjecia,dokumenty,inne}`.
+//! Person folder names: `tree/Surname/Surname_First_Year/{zdjecia,dokumenty,inne}`.
 
 use std::io;
 use std::path::{Path, PathBuf};
 
 pub const SUBFOLDERS: [&str; 3] = ["zdjecia", "dokumenty", "inne"];
 
-/// Zastrzeżone nazwy plików w Windows (bez względu na wielkość liter i rozszerzenie).
+/// File names reserved in Windows (regardless of case and extension).
 const WINDOWS_RESERVED: [&str; 22] = [
     "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4",
     "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
-/// Najdłuższa nazwa pojedynczego elementu ścieżki (znaki). Zapas względem limitu 255 w Windows i Linuksie.
+/// The longest name of a single path element (characters). A margin below the 255 limit in Windows and Linux.
 const MAX_COMPONENT: usize = 100;
 
-/// Zamienia nazwę na bezpieczną na Linuksie I w Windowsie: znaki niedozwolone -> `_`,
-/// bez kropek i spacji na brzegach (Windows je ucina), bez zastrzeżonych nazw (`CON`, `NUL`…),
-/// z limitem długości. Dzięki temu dane są przenośne między systemami.
+/// Turns a name into one safe on Linux AND Windows: forbidden characters -> `_`,
+/// no dots or spaces at the edges (Windows trims them), no reserved names (`CON`, `NUL`…),
+/// with a length limit. This keeps the data portable between systems.
 pub fn sanitize(s: &str) -> String {
     let cleaned: String = s
         .chars()
@@ -37,8 +37,8 @@ pub fn sanitize(s: &str) -> String {
     out
 }
 
-/// Zapis ścieżki względnej w bazie: zawsze z ukośnikami `/` (niezależnie od systemu),
-/// żeby ta sama baza i paczka `.genpak` działały na Linuksie i w Windowsie.
+/// A relative path is stored in the database always with `/` slashes (regardless of the system),
+/// so that the same database and `.genpak` package work on Linux and Windows.
 pub fn to_db_path(p: &Path) -> String {
     p.components()
         .filter_map(|c| match c {
@@ -49,7 +49,7 @@ pub fn to_db_path(p: &Path) -> String {
         .join("/")
 }
 
-/// Pierwszy rok (4 cyfry, 1000–2199) znaleziony w tekście daty, np. "ok. 1918" -> 1918.
+/// The first year (4 digits, 1000–2199) found in a date text, e.g. "ok. 1918" -> 1918.
 pub fn extract_year(date: &str) -> Option<i32> {
     let b: Vec<char> = date.chars().collect();
     let mut i = 0;
@@ -82,8 +82,8 @@ pub fn surname_folder(last_name: &str) -> String {
     }
 }
 
-/// `Nazwisko_Imię_Rok`; z kilku imion bierzemy tylko pierwsze.
-/// Gdy nie ma roku, nazwa kończy się na imieniu.
+/// `Surname_First_Year`; of several given names only the first is used.
+/// When there is no year, the name ends with the first name.
 pub fn person_folder(first_name: &str, last_name: &str, birth_year: Option<i32>) -> String {
     let first = first_name.split_whitespace().next().unwrap_or("");
     let mut parts = vec![surname_folder(last_name)];
@@ -97,13 +97,13 @@ pub fn person_folder(first_name: &str, last_name: &str, birth_year: Option<i32>)
     parts.join("_")
 }
 
-/// Ścieżka względna folderu osoby wewnątrz drzewa: `Nazwisko/Nazwisko_Imię_Rok`.
+/// The relative path of a person's folder inside the tree: `Surname/Surname_First_Year`.
 pub fn person_relative_path(first_name: &str, last_name: &str, birth_year: Option<i32>) -> PathBuf {
     PathBuf::from(surname_folder(last_name)).join(person_folder(first_name, last_name, birth_year))
 }
 
-/// Tworzy na dysku folder osoby z podfolderami; zwraca ścieżkę względną
-/// do katalogu danych (`drzewo/Nazwisko/Nazwisko_Imię_Rok`).
+/// Creates a person's folder with subfolders on disk; returns the path relative
+/// to the data directory (`tree/Surname/Surname_First_Year`).
 pub fn create_person_folders(
     data_dir: &Path,
     tree_name: &str,

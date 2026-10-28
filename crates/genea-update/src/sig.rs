@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! Podpis opisu wydania: ECDSA P-256 + SHA-256, podpis w formacie IEEE P1363 (64 bajty r‖s), zapisany base64.
-//! Ten sam format i te same klucze, co w wersji C# (narzędzie `tools\Publikator`), więc klucze właściciela służą obu wersjom.
+//! The same format and the same keys as the earlier C# version (the `tools\Publikator` tool), so the owner's keys serve both versions.
 
 use base64::Engine;
 use p256::ecdsa::signature::Verifier;
 use p256::ecdsa::{Signature, VerifyingKey};
 use p256::pkcs8::DecodePublicKey;
 
-/// Klucze PUBLICZNE (główny + zapasowy trzymany offline). Kopia `Resources\klucze_aktualizacji.json` z wersji C#.
+/// PUBLIC keys (the main one + a backup one kept offline). A copy of `Resources\klucze_aktualizacji.json` from the earlier C# version.
 const EMBEDDED: &str = include_str!("../klucze_aktualizacji.json");
 
 pub struct PublicKey {
@@ -25,13 +25,13 @@ impl PublicKey {
     }
 }
 
-/// Klucze wbudowane w program. Pusty wynik = aktualizacje wyłączone (nic nie przejdzie kontroli).
+/// Keys built into the program. An empty result = updates disabled (nothing will pass the check).
 pub fn embedded_keys() -> Vec<PublicKey> {
     keys_from_json(EMBEDDED)
 }
 
 pub fn keys_from_json(text: &str) -> Vec<PublicKey> {
-    // plik z wersji C# ma znacznik BOM na początku
+    // the file from the C# version has a BOM at the start
     let v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).unwrap_or_default();
     v["klucze"]
         .as_array()
@@ -41,15 +41,15 @@ pub fn keys_from_json(text: &str) -> Vec<PublicKey> {
         .unwrap_or_default()
 }
 
-/// Sprawdza podpis `data`; zwraca identyfikator klucza, który go potwierdził.
+/// Verifies the signature of `data`; returns the identifier of the key that confirmed it.
 pub fn verify(data: &[u8], sig_text: &str, keys: &[PublicKey]) -> Option<String> {
     let raw = base64::engine::general_purpose::STANDARD.decode(sig_text.trim()).ok()?;
     let sig = if raw.len() == 64 { Signature::from_slice(&raw).ok()? } else { Signature::from_der(&raw).ok()? };
     keys.iter().find(|k| k.key.verify(data, &sig).is_ok()).map(|k| k.id.clone())
 }
 
-/// Podpisywanie (narzędzie publikacji): klucz prywatny jako PKCS#8 zaszyfrowany hasłem (PBES2: PBKDF2-SHA256 + AES-256-CBC,
-/// dokładnie to, co zapisuje `Publikator klucze`).
+/// Signing (the release tool): the private key as PKCS#8 encrypted with a password (PBES2: PBKDF2-SHA256 + AES-256-CBC,
+/// exactly what `Publikator klucze` writes).
 #[cfg(feature = "sign")]
 pub mod signing {
     use base64::Engine;
@@ -69,7 +69,7 @@ pub mod signing {
         base64::engine::general_purpose::STANDARD.encode(s.to_bytes())
     }
 
-    /// Klucz publiczny w formie, jaką zapisujemy w `klucze_aktualizacji.json`.
+    /// The public key in the form we store in `klucze_aktualizacji.json`.
     pub fn public_spki_b64(key: &SigningKey) -> String {
         use p256::pkcs8::EncodePublicKey;
         base64::engine::general_purpose::STANDARD
@@ -87,8 +87,8 @@ mod tests {
         assert_eq!(k.iter().map(|k| k.id.as_str()).collect::<Vec<_>>(), vec!["glowny", "zapasowy"]);
     }
 
-    /// Prawdziwy opis wydania wersji 1 podpisany przez .NET kluczem właściciela: ten sam format podpisu musi przejść kontrolę,
-    /// a każda zmiana jednego bajtu — nie.
+    /// A real version 1 release manifest signed by .NET with the owner's key: the same signature format must pass the check,
+    /// and any change of a single byte must not.
     #[test]
     fn podpis_z_wersji_csharp_przechodzi_a_zmieniony_tekst_nie() {
         let data = include_bytes!("../tests/fixtures/v1_aktualizacja.json");

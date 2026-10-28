@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Kopiowanie plików osoby do jej folderów (po jednym w każdym drzewie).
+//! Copying a person's files into their folders (one per tree).
 
 use std::fs::{self, File};
 use std::io::{self, Read};
@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 
 use crate::folders::{sanitize, to_db_path};
 
-/// Rodzaj pliku -> podfolder osoby.
+/// File kind -> the person's subfolder.
 pub fn subfolder_for(kind: &str) -> &'static str {
     match kind {
         "Photo" => "zdjecia",
@@ -19,7 +19,7 @@ pub fn subfolder_for(kind: &str) -> &'static str {
     }
 }
 
-/// Zgaduje rodzaj pliku po rozszerzeniu (Photo / Document / Other).
+/// Guesses the file kind from its extension (Photo / Document / Other).
 pub fn guess_kind(file_name: &str) -> &'static str {
     let ext = file_name.rsplit('.').next().unwrap_or("").to_lowercase();
     match ext.as_str() {
@@ -29,8 +29,8 @@ pub fn guess_kind(file_name: &str) -> &'static str {
     }
 }
 
-/// Ścieżka z bazy (względna, z `/`) zamieniona na pełną — TYLKO gdy jest czysto względna (same zwykłe człony, bez `..`,
-/// dysku, ukośnika na początku, `\`). Ścieżki w bazie mogą pochodzić z cudzej paczki, a „otwórz plik” uruchamia program.
+/// A database path (relative, with `/`) turned into a full one — ONLY when it is purely relative (plain components only, no `..`,
+/// drive letter, leading slash or `\`). Paths in the database may come from someone else's package, and "open file" runs a program.
 pub fn safe_join(data_dir: &Path, rel: &str) -> Option<PathBuf> {
     let p = Path::new(rel);
     let ok = !rel.trim().is_empty() && !rel.contains('\\') && p.components().all(|c| matches!(c, std::path::Component::Normal(_)));
@@ -50,7 +50,7 @@ pub fn sha256_file(path: &Path) -> io::Result<String> {
     Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// Nazwa pliku bezpieczna w Linuksie i Windowsie; rozszerzenie zostaje nietknięte.
+/// A file name safe on Linux and Windows; the extension is left untouched.
 pub fn safe_file_name(name: &str) -> String {
     let (stem, ext) = match name.rfind('.') {
         Some(i) if i > 0 => (&name[..i], &name[i..]),
@@ -65,22 +65,22 @@ pub fn safe_file_name(name: &str) -> String {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlacedFile {
-    /// Ścieżka (względna, z `/`) w folderze wskazanym jako główny.
+    /// A path (relative, with `/`) inside the folder given as the root.
     pub primary_path: String,
     pub sha256: String,
     pub size: u64,
-    /// Ile kopii fizycznie utworzono (pominięte te, gdzie plik o tej treści już leży).
+    /// How many copies were physically created (skipping those where a file with this content already lies).
     pub copied: usize,
 }
 
-/// Wstawia plik do podfolderu we WSZYSTKICH folderach osoby (`person_folders`, ścieżki względne
-/// do `data_dir`). Gdy w danym podfolderze leży już plik o tej samej treści, nie kopiuje go
-/// ponownie; kolizje nazw rozwiązuje numeracją „nazwa (2).jpg".
+/// Puts a file into a subfolder in ALL of the person's folders (`person_folders`, paths relative
+/// to `data_dir`). When a file with the same content already lies in a given subfolder, it is not copied
+/// again; name collisions are resolved by numbering "name (2).jpg".
 pub fn place_file(data_dir: &Path, person_folders: &[String], primary: usize, subfolder: &str, src: &Path) -> io::Result<PlacedFile> {
     place_file_with(data_dir, person_folders, primary, subfolder, src, false)
 }
 
-/// Czy w którymś z folderów jest już plik o TEJ SAMEJ nazwie, ale INNEJ treści (np. ponownie zapisany retusz).
+/// Whether any of the folders already has a file with the SAME name but DIFFERENT content (e.g. a retouch saved again).
 pub fn name_conflict(data_dir: &Path, person_folders: &[String], subfolder: &str, src: &Path) -> io::Result<bool> {
     let name = safe_file_name(&src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
     let sha = sha256_file(src)?;
@@ -93,7 +93,7 @@ pub fn name_conflict(data_dir: &Path, person_folders: &[String], subfolder: &str
     Ok(false)
 }
 
-/// `overwrite`: plik o tej samej nazwie i innej treści jest NADPISYWANY (zamiast dopisywania „(2)”).
+/// `overwrite`: a file with the same name and different content is OVERWRITTEN (instead of appending "(2)").
 pub fn place_file_with(
     data_dir: &Path,
     person_folders: &[String],
@@ -186,11 +186,11 @@ mod tests {
         assert_eq!(r.primary_path, "B/N/N_J/zdjecia/portret.jpg");
         assert_eq!(r.copied, 2);
         assert!(data.join("A/N/N_J/zdjecia/portret.jpg").is_file());
-        // ten sam plik drugi raz: nic nowego
+        // the same file a second time: nothing new
         let r2 = place_file(&data, &folders, 0, "zdjecia", &src).unwrap();
         assert_eq!(r2.copied, 0);
         assert_eq!(r2.primary_path, "A/N/N_J/zdjecia/portret.jpg");
-        // inna treść, ta sama nazwa: numeracja
+        // different content, same name: numbering
         let src2 = tmp.path().join("inny").join("portret.jpg");
         fs::create_dir_all(src2.parent().unwrap()).unwrap();
         fs::write(&src2, b"INNE").unwrap();

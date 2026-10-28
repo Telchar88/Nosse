@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Serwisy internetowe do wyszukiwania osoby: edytowalne szablony URL (port `GenealogySearchProviders.cs`).
+//! Online services for searching for a person: editable URL templates.
 //!
-//! Szablon zawiera pola w klamrach, podmieniane przez `build_url`. Lista domyślna jest wersjonowana
-//! (`DEFAULTS_VERSION`): przy podbiciu wersji `merge_new_defaults` dokłada brakujące serwisy i poprawia
-//! nietknięte szablony, nie ruszając zmian użytkownika i nie przywracając serwisów, które usunął.
+//! A template contains fields in braces, substituted by `build_url`. The default list is versioned
+//! (`DEFAULTS_VERSION`): when the version is bumped, `merge_new_defaults` adds missing services and fixes
+//! untouched templates, leaving the user's changes alone and not restoring services the user removed.
 
 use serde::{Deserialize, Serialize};
 
 pub const CATEGORY_SEARCH: &str = "search";
 pub const CATEGORY_GRAVE: &str = "grave";
 
-/// Podbij o 1, gdy dodajesz serwisy do `defaults()` albo poprawiasz domyślny szablon (dopisz też `TEMPLATE_MIGRATIONS`).
+/// Bump by 1 when you add services to `defaults()` or fix a default template (also add to `TEMPLATE_MIGRATIONS`).
 pub const DEFAULTS_VERSION: u32 = 5;
 
-/// Kod Geneteki używany, gdy nie znamy województwa (małopolskie).
+/// The Geneteka code used when the voivodeship is unknown (Lesser Poland).
 pub const DEFAULT_GENETEKA_CODE: &str = "06mp";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -23,7 +23,7 @@ pub struct SearchService {
     pub url_template: String,
     #[serde(default = "yes")]
     pub enabled: bool,
-    /// "search" (ogólne wyszukiwanie osoby) albo "grave" (wyszukiwarki grobów).
+    /// "search" (general person search) or "grave" (grave search engines).
     #[serde(default = "search_cat")]
     pub category: String,
 }
@@ -39,8 +39,8 @@ fn svc(category: &str, name: &str, url: &str) -> SearchService {
     SearchService { name: name.into(), url_template: url.into(), enabled: true, category: category.into() }
 }
 
-/// Województwa z kodami Geneteki (parametr `w`). Dawne województwa II RP na Kresach mapujemy na najbliższy region
-/// dostępny w Genetece: Ukraina (21uk), Białoruś (22br), Litwa (23lt). Kody sprawdzone w wersji C# (2026-07-19).
+/// Voivodeships with Geneteka codes (the `w` parameter). Former Second Republic voivodeships in the Borderlands are mapped to the nearest region
+/// available in Geneteka: Ukraine (21uk), Belarus (22br), Lithuania (23lt). The codes were verified on 2026-07-19.
 pub const VOIVODESHIPS: [(&str, &str); 23] = [
     ("dolnośląskie", "01ds"),
     ("kujawsko-pomorskie", "02kp"),
@@ -67,13 +67,13 @@ pub const VOIVODESHIPS: [(&str, &str); 23] = [
     ("wileńskie", "23lt"),
 ];
 
-/// Kod Geneteki dla nazwy województwa (dokładnie, bez względu na wielkość liter); None, gdy nieznane.
+/// The Geneteka code for a voivodeship name (exact, case-insensitive); None when unknown.
 pub fn geneteka_code(voivodeship: &str) -> Option<&'static str> {
     let v = voivodeship.trim().to_lowercase();
     VOIVODESHIPS.iter().find(|(n, _)| *n == v).map(|(_, c)| *c)
 }
 
-/// Dane do wyszukania osoby.
+/// The data for searching for a person.
 #[derive(Debug, Clone, Default)]
 pub struct SearchQuery {
     pub first_name: String,
@@ -109,7 +109,7 @@ pub fn defaults() -> Vec<SearchService> {
     ]
 }
 
-/// (Nazwa, STARY domyślny szablon, NOWY szablon): aktualizujemy tylko wpisy z dokładnie starym szablonem.
+/// (Name, OLD default template, NEW template): we update only entries with exactly the old template.
 const TEMPLATE_MIGRATIONS: &[(&str, &str, &str)] = &[
     (
         "FamilySearch",
@@ -133,10 +133,10 @@ const TEMPLATE_MIGRATIONS: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// Dokłada nowe serwisy domyślne i poprawia nietknięte szablony, ale tylko gdy `seeded_version` < `DEFAULTS_VERSION`
-/// (inaczej serwisy, które użytkownik usunął, wracałyby przy każdym starcie). Zwraca `true`, gdy lista się zmieniła.
-/// Klucz porównania: (nazwa LUB szablon) w obrębie kategorii, więc serwis, któremu użytkownik zmienił nazwę,
-/// nie wraca jako duplikat, a „Find A Grave” może istnieć w obu kategoriach.
+/// Adds new default services and fixes untouched templates, but only when `seeded_version` < `DEFAULTS_VERSION`
+/// (otherwise services the user removed would come back on every start). Returns `true` when the list changed.
+/// The comparison key: (name OR template) within a category, so a service the user renamed
+/// does not come back as a duplicate, and "Find A Grave" may exist in both categories.
 pub fn merge_new_defaults(list: &mut Vec<SearchService>, seeded_version: u32) -> bool {
     if seeded_version >= DEFAULTS_VERSION {
         return false;
@@ -160,7 +160,7 @@ pub fn merge_new_defaults(list: &mut Vec<SearchService>, seeded_version: u32) ->
     changed
 }
 
-/// Odpowiednik `Uri.EscapeDataString`: zostawia litery, cyfry i `-._~`, resztę (bajty UTF-8) zamienia na %XX.
+/// The equivalent of `Uri.EscapeDataString`: keeps letters, digits and `-._~`, turns the rest (UTF-8 bytes) into %XX.
 pub fn escape_data(s: &str) -> String {
     let mut out = String::with_capacity(s.len() * 2);
     for b in s.trim().bytes() {
@@ -173,8 +173,8 @@ pub fn escape_data(s: &str) -> String {
     out
 }
 
-/// Składa adres z szablonu. Pola: {imie} {nazwisko} {imie_nazwisko} {miejscowosc} {wojewodztwo} {kraj}
-/// {miejsce} (miejscowość + województwo) {wg} (kod Geneteki) {imie_slug} {nazwisko_slug}.
+/// Builds an address from a template. Fields: {imie} {nazwisko} {imie_nazwisko} {miejscowosc} {wojewodztwo} {kraj}
+/// {miejsce} (locality + voivodeship) {wg} (the Geneteka code) {imie_slug} {nazwisko_slug}.
 pub fn build_url(template: &str, q: &SearchQuery) -> String {
     if template.trim().is_empty() {
         return String::new();
@@ -185,7 +185,7 @@ pub fn build_url(template: &str, q: &SearchQuery) -> String {
     let place = [q.locality.trim(), q.voivodeship_name.trim()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" ");
     let slug = |s: &str| s.to_lowercase().replace(' ', "_");
     let wg = q.geneteka_code.as_deref().filter(|c| !c.trim().is_empty()).unwrap_or(DEFAULT_GENETEKA_CODE);
-    // Najpierw pola złożone (dłuższe nazwy), potem proste — jak w wersji C#.
+    // Composite fields first (longer names), then the simple ones.
     template
         .replace("{imie_nazwisko}", &escape_data(&full_name))
         .replace("{imie_slug}", &escape_data(&slug(first)))
@@ -254,12 +254,12 @@ mod tests {
 
     #[test]
     fn dokladanie_domyslnych_tylko_raz_i_bez_przywracania_usunietych() {
-        // Użytkownik ma tylko Genetekę (ogólną) i „Find A Grave" w kategorii ogólnej; resztę usunął.
+        // The user has only Geneteka (general) and "Find A Grave" in the general category; they removed the rest.
         let mut list = vec![defaults()[0].clone(), defaults()[4].clone()];
         assert!(merge_new_defaults(&mut list, 4));
-        assert!(list.iter().any(|s| s.name == "Find A Grave" && s.category == CATEGORY_GRAVE)); // wariant grobowy dołożony
+        assert!(list.iter().any(|s| s.name == "Find A Grave" && s.category == CATEGORY_GRAVE)); // the grave variant added
         let n = list.len();
-        assert!(!merge_new_defaults(&mut list, DEFAULTS_VERSION)); // wersja aktualna: nic nie robi
+        assert!(!merge_new_defaults(&mut list, DEFAULTS_VERSION)); // current version: does nothing
         list.retain(|s| s.name != "Ancestry");
         assert!(!merge_new_defaults(&mut list, DEFAULTS_VERSION));
         assert!(list.len() < n);
@@ -272,7 +272,7 @@ mod tests {
         list.iter_mut().find(|s| s.name == "FamilySearch").unwrap().url_template = "https://moje/{imie}".into();
         let before = list.len();
         merge_new_defaults(&mut list, 1);
-        assert_eq!(list.len(), before); // „Moje Geni" ma ten sam szablon → nie dołożono drugiego Geni
+        assert_eq!(list.len(), before); // "My Geni" has the same template → no second Geni added
         assert_eq!(list.iter().find(|s| s.name == "FamilySearch").unwrap().url_template, "https://moje/{imie}");
     }
 

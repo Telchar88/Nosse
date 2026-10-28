@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Pobranie paczki, przygotowanie katalogu nowej wersji, potwierdzenie startu i sprzątanie starych wersji.
-//! Bieżąca wersja programu NIE jest ruszana — przełączenie robi program startowy przy następnym uruchomieniu.
+//! Downloading the package, preparing the new version's directory, confirming startup and cleaning up old versions.
+//! The current version of the program is NOT touched — the launcher does the switch on the next start.
 
 use std::io::Read;
 #[cfg(feature = "net")]
@@ -22,8 +22,8 @@ fn hex(b: &[u8]) -> String {
 }
 
 #[cfg(feature = "net")]
-/// Pobiera paczkę do `dest` (przez `dest.part`), pilnując rozmiaru i SHA-256 z PODPISANEGO opisu.
-/// `progress(pobrane, całość)`; `cancel` przerywa. Przy jakimkolwiek błędzie plik częściowy jest kasowany.
+/// Downloads the package to `dest` (via `dest.part`), enforcing the size and SHA-256 from the SIGNED manifest.
+/// `progress(downloaded, total)`; `cancel` aborts. On any error the partial file is deleted.
 pub fn download(m: &Manifest, dest: &Path, cancel: &AtomicBool, mut progress: impl FnMut(u64, u64)) -> Result<(), String> {
     if !url_allowed(&m.paczka) {
         return Err("Niedozwolony adres paczki.".into());
@@ -75,7 +75,7 @@ pub fn download(m: &Manifest, dest: &Path, cancel: &AtomicBool, mut progress: im
     result
 }
 
-/// Sprawdza SHA-256 pliku na dysku (np. paczki pobranej wcześniej).
+/// Checks the SHA-256 of a file on disk (e.g. a package downloaded earlier).
 pub fn file_matches(path: &Path, m: &Manifest) -> bool {
     let Ok(mut f) = std::fs::File::open(path) else { return false };
     if f.metadata().map(|x| x.len()).unwrap_or(0) != m.rozmiar {
@@ -93,8 +93,8 @@ pub fn file_matches(path: &Path, m: &Manifest) -> bool {
     hex(&h.finalize()).eq_ignore_ascii_case(&m.sha256)
 }
 
-/// Rozpakowuje paczkę do `wersje/<x>.tmp`, sprawdza zawartość (oba programy + `wersja.txt` = wersja z opisu),
-/// przenosi do `wersje/<x>` i zapisuje `pending=x`. Bieżąca wersja zostaje nietknięta.
+/// Unpacks the package into `wersje/<x>.tmp`, checks the contents (both programs + `wersja.txt` = the manifest's version),
+/// moves it to `wersje/<x>` and writes `pending=x`. The current version is left untouched.
 pub fn stage(layout: &Layout, m: &Manifest, zip_path: &Path) -> Result<PathBuf, String> {
     let mut st = layout.state();
     if m.wersja == st.current {
@@ -117,7 +117,7 @@ pub fn stage(layout: &Layout, m: &Manifest, zip_path: &Path) -> Result<PathBuf, 
             }
         }
         if target.exists() {
-            // pozostałość po wcześniejszej próbie (nie jest bieżącą wersją — sprawdzone wyżej)
+            // a leftover from an earlier attempt (it is not the current version — checked above)
             std::fs::remove_dir_all(&target).map_err(|e| format!("Nie można usunąć starego katalogu {}: {e}", target.display()))?;
         }
         std::fs::rename(&tmp, &target).map_err(|e| format!("Nie można przygotować katalogu wersji: {e}"))
@@ -131,7 +131,7 @@ pub fn stage(layout: &Layout, m: &Manifest, zip_path: &Path) -> Result<PathBuf, 
     Ok(target)
 }
 
-/// Rozpakowanie z ochroną przed ścieżkami wychodzącymi poza katalog (`../`, ścieżki bezwzględne).
+/// Unpacking guarded against paths escaping the directory (`../`, absolute paths).
 pub fn extract(zip_path: &Path, dest: &Path) -> Result<(), String> {
     let f = std::fs::File::open(zip_path).map_err(|e| e.to_string())?;
     let mut z = zip::ZipArchive::new(f).map_err(|e| format!("Paczka nie jest poprawnym archiwum ZIP: {e}"))?;
@@ -155,8 +155,8 @@ pub fn extract(zip_path: &Path, dest: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Wołane przez aplikację PO pokazaniu głównego okna: ta wersja działa. Sprząta stare katalogi wersji
-/// (zostają bieżąca, poprzednia i oczekująca; błędy kasowania — np. plik w użyciu — pomijamy).
+/// Called by the application AFTER the main window is shown: this version works. Cleans up old version directories
+/// (the current, previous and pending ones stay; deletion errors — e.g. a file in use — are ignored).
 pub fn confirm_startup(layout: &Layout, own_version: &str) -> Result<(), String> {
     let mut st = layout.state();
     if st.current == own_version && (!st.confirmed || st.attempts != 0) {
@@ -179,9 +179,9 @@ pub fn confirm_startup(layout: &Layout, own_version: &str) -> Result<(), String>
     Ok(())
 }
 
-/// Program startowy z paczki (`genea-launcher[.exe]` w katalogu wersji) trafia do katalogu instalacji pod obiema nazwami,
-/// gdy się różni. Program startowy już wtedy nie działa (uruchomił aplikację i zakończył się), więc plik da się podmienić;
-/// błąd (np. plik w użyciu) pomijamy — spróbujemy przy następnym starcie.
+/// The launcher from the package (`genea-launcher[.exe]` in the version directory) goes into the installation directory under both names
+/// when it differs. By then the launcher is no longer running (it started the application and exited), so the file can be replaced;
+/// an error (e.g. a file in use) is ignored — we will try again on the next start.
 pub fn refresh_launchers(layout: &Layout, version: &str) -> usize {
     let src = layout.version_dir(version).join(if cfg!(windows) { "genea-launcher.exe" } else { "genea-launcher" });
     let Ok(new) = std::fs::read(&src) else { return 0 };
@@ -201,8 +201,8 @@ pub fn refresh_launchers(layout: &Layout, version: &str) -> usize {
     n
 }
 
-/// Uruchamia program startowy, który poczeka na zamknięcie tej kopii (`--czekaj=PID`) i włączy nową wersję.
-/// Wołający zamyka aplikację zaraz potem.
+/// Starts the launcher, which waits for this instance to close (`--czekaj=PID`) and activates the new version.
+/// The caller closes the application right after.
 pub fn restart_via_launcher(layout: &Layout, p: Program, extra_args: &[String]) -> Result<(), String> {
     let launcher = layout.launcher(p);
     if !launcher.is_file() {
@@ -283,7 +283,7 @@ mod tests {
         make_zip(&zip, &[("../ucieczka.txt", b"x")]);
         assert!(stage(&layout, &manifest("2.0.2"), &zip).is_err());
         assert!(!d.path().join("ucieczka.txt").exists());
-        // nic nie zostało po nieudanych próbach, stan bez zmian
+        // nothing is left after failed attempts, the state is unchanged
         assert!(!layout.version_dir("2.0.2").exists() && !layout.versions().join("2.0.2.tmp").exists());
         assert_eq!(layout.state().pending, "");
         assert!(stage(&layout, &manifest("2.0.1"), &zip).is_err(), "ta sama wersja co bieżąca");

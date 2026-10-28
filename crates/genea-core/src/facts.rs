@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Fakty z życia osoby: zdarzenia (chrzest, zgon…), uczestnicy (rodzice chrzestni, świadkowie ślubu) i źródła.
-//! Odpowiada zakładce „Fakty z życia” i oknom źródeł wersji Windows (pkt 23 i 63 jej opisu).
+//! Facts from a person's life: events (baptism, death…), participants (godparents, wedding witnesses) and sources.
+//! Corresponds to the "Life facts" tab and the source dialogs.
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-/// Rodzaje zdarzeń znane programowi (w bazie mogą być też inne teksty; są zachowywane).
+/// Event kinds known to the program (the database may hold other texts too; they are preserved).
 pub const EVENT_KINDS: [&str; 7] = ["Baptism", "Birth", "Death", "Burial", "Marriage", "School", "Other"];
 
-/// Role uczestników. Chrzest: Godfather/Godmother/Other; ślub: Witness/Other.
+/// Participant roles. Baptism: Godfather/Godmother/Other; wedding: Witness/Other.
 pub const PARTICIPANT_ROLES: [&str; 4] = ["Godfather", "Godmother", "Witness", "Other"];
 
-/// Rodzaje źródeł (jak w wersji Windows).
+/// Source kinds.
 pub const SOURCE_KINDS: [&str; 4] = ["Document", "Website", "OralRelation", "Other"];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,7 +30,7 @@ pub struct EventRecord {
     pub source_id: Option<Uuid>,
 }
 
-/// Uczestnik faktu: osoba z bazy (`person_id`) ALBO samo imię (`name`).
+/// A fact's participant: a person from the database (`person_id`) OR just a name (`name`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ParticipantRecord {
     #[serde(default)]
@@ -50,20 +50,20 @@ pub struct SourceRecord {
     pub name: String,
     #[serde(default = "other_kind")]
     pub kind: String,
-    /// Plik źródła: ścieżka względna do katalogu danych albo pełna (skany spoza niego).
+    /// The source file: a path relative to the data directory or a full one (scans from outside it).
     #[serde(default)]
     pub file_path: String,
     #[serde(default)]
     pub url: String,
     #[serde(default)]
     pub notes: String,
-    /// Osoba, od której zaczęto (opcjonalna).
+    /// The person we started from (optional).
     #[serde(default)]
     pub person_id: Option<Uuid>,
-    /// Archiwum / zbiór.
+    /// Archive / collection.
     #[serde(default)]
     pub repository: String,
-    /// Zespół, sygnatura, numer aktu.
+    /// Fonds, call number, record number.
     #[serde(default)]
     pub reference: String,
     /// Kiedy sprawdzono (wolny tekst).
@@ -75,13 +75,13 @@ fn other_kind() -> String {
     "Other".to_string()
 }
 
-/// Źródło z dopiskiem, czyja jest to osoba (do listy wyboru).
+/// A source with a note of whose person it is (for the picker list).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SourceListItem {
     #[serde(flatten)]
     pub source: SourceRecord,
     pub person_name: String,
-    /// Ile faktów (zdarzeń, ślubów, miejsc) się na nie powołuje.
+    /// How many facts (events, weddings, residences) cite it.
     pub uses: usize,
 }
 
@@ -89,7 +89,7 @@ pub struct SourceListItem {
 pub struct ParticipantView {
     pub role: String,
     pub person_id: Option<Uuid>,
-    /// Do wyświetlenia: „Nazwisko Imię” osoby z bazy albo wpisane imię.
+    /// For display: "Surname First name" of a person from the database, or the typed name.
     pub name: String,
     pub notes: String,
 }
@@ -100,7 +100,7 @@ pub struct PersonRef {
     pub name: String,
 }
 
-/// Jeden wiersz listy faktów. `owner` = "event" (zdarzenie) albo "marriage" (relacja małżeńska).
+/// One row of the facts list. `owner` = "event" (an event) or "marriage" (a spouse relationship).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FactView {
     pub owner: String,
@@ -112,13 +112,13 @@ pub struct FactView {
     pub source_id: Option<Uuid>,
     pub source_name: String,
     pub participants: Vec<ParticipantView>,
-    /// Dla małżeństwa: współmałżonek.
+    /// For a marriage: the spouse.
     pub other_person: Option<PersonRef>,
-    /// Czy ślub ma akt w plikach osoby (ustawiane przez aplikację po sprawdzeniu dysku).
+    /// Whether the wedding has a record among the person's files (set by the application after checking the disk).
     pub certified: bool,
 }
 
-/// Znacznik przy dacie: "" (brak), "source" (fakt ma źródło), "certificate" (jest akt w plikach).
+/// The marker next to a date: "" (none), "source" (the fact has a source), "certificate" (a record exists among the files).
 pub type Badge = String;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

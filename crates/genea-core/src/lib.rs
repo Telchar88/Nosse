@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Model danych i logika domenowa Genei (bez GUI i bez bazy).
+//! Genea's data model and domain logic (no GUI and no database).
 
 pub mod facts;
 pub mod files;

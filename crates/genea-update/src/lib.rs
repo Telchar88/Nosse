@@ -3,13 +3,13 @@
 //! Bezpieczne aktualizacje Genei i Genei Foto (port zasad z wersji C#).
 //!
 //! PRIORYTET: dane. Przebieg: (1) opis wydania `genea.json` + podpis `genea.json.sig` (ECDSA P-256, SHA-256, IEEE P1363),
-//! sprawdzany kluczami publicznymi wbudowanymi w program ZANIM cokolwiek z opisu zostanie użyte; (2) paczka ZIP z kontrolą
-//! rozmiaru i SHA-256 z podpisanego opisu; (3) kopię bazy robi aplikacja (nie ta biblioteka); (4) rozpakowanie do
-//! `wersje/<x>.tmp`, kontrola zawartości, przeniesienie do `wersje/<x>`; bieżąca wersja NIETKNIĘTA; (5) `stan.txt: pending=x`,
-//! przełączenie robi program startowy przy następnym uruchomieniu. Niepotwierdzony start → propozycja powrotu.
+//! checked with the public keys built into the program BEFORE anything from the manifest is used; (2) a ZIP package with a check of
+//! the size and SHA-256 from the signed manifest; (3) the database backup is made by the application (not this library); (4) unpacking into
+//! `wersje/<x>.tmp`, a content check, a move to `wersje/<x>`; the current version UNTOUCHED; (5) `stan.txt: pending=x`,
+//! the launcher does the switch on the next start. An unconfirmed start → a rollback proposal.
 //!
-//! Układ instalacji (`Layout`): `<katalog>/Genea.exe`, `<katalog>/GeneaFoto.exe` (program startowy, ten sam plik pod dwiema
-//! nazwami), `<katalog>/stan.txt`, `<katalog>/wersje/<x.y.z>/` = pełny program (obie aplikacje + modele). Danych tu NIE MA.
+//! Installation layout (`Layout`): `<dir>/Genea.exe`, `<dir>/GeneaFoto.exe` (the launcher, the same file under two
+//! names), `<dir>/stan.txt`, `<dir>/wersje/<x.y.z>/` = the full program (both applications + models). There is NO user data here.
 
 pub mod install;
 pub mod layout;
@@ -23,14 +23,14 @@ pub use layout::{Layout, Program};
 pub use manifest::Manifest;
 pub use state::InstallState;
 
-/// Adres opisu najnowszego wydania. Wydania leżą w publicznym repozytorium (tylko pliki wydań; kod zostaje lokalnie).
-/// Nazwa `genea.json` jest INNA niż opis wersji 1 (`aktualizacja.json`), żeby stare programy nie widziały paczek wersji 2.
+/// The address of the latest release manifest. Releases live in a public repository (release files only; the code stays local).
+/// The name `genea.json` is DIFFERENT from the version 1 manifest (`aktualizacja.json`), so that old programs do not see version 2 packages.
 pub const DEFAULT_MANIFEST_URL: &str = "https://github.com/Telchar88/AplikacjaGenealogiczna/releases/latest/download/genea.json";
 
-/// Nazwa produktu w opisie wydania (jedna paczka zawiera obie aplikacje — mają wspólny numer wersji).
+/// The product name in the release manifest (one package holds both applications — they share a version number).
 pub const PRODUCT: &str = "Genea";
 
-/// Porównanie wersji „a.b.c” liczbowo (brakujące człony = 0; śmieci = 0).
+/// Numeric comparison of "a.b.c" versions (missing parts = 0; garbage = 0).
 pub fn cmp_versions(a: &str, b: &str) -> std::cmp::Ordering {
     let parse = |s: &str| -> Vec<u64> { s.trim().split('.').map(|p| p.trim().parse::<u64>().unwrap_or(0)).collect() };
     let (x, y) = (parse(a), parse(b));
@@ -43,7 +43,7 @@ pub fn cmp_versions(a: &str, b: &str) -> std::cmp::Ordering {
     std::cmp::Ordering::Equal
 }
 
-/// Poprawny numer wersji: 2–4 człony liczbowe.
+/// A valid version number: 2–4 numeric parts.
 pub fn is_version(s: &str) -> bool {
     let parts: Vec<&str> = s.split('.').collect();
     (2..=4).contains(&parts.len()) && parts.iter().all(|p| !p.is_empty() && p.len() <= 6 && p.chars().all(|c| c.is_ascii_digit()))
