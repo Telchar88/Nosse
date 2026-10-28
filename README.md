@@ -28,7 +28,7 @@ cargo test --workspace
 cargo build --release -p genea-app -p genea-photo-app -p genea-launcher
 ```
 
-Struktura (`crates/`): `genea-core` (model, daty, foldery), `genea-db` (SQLite, migracje, kopie), `genea-sync` (paczki `.genpak`, kopie drzew), `genea-import` (GEDCOM, Excel, inspekcja), `genea-geo`, `genea-exif`, `genea-photo-core` (obróbka obrazu w czystym Ruście), `genea-update` (bezpieczne aktualizacje), `genea-launcher`, `genea-publish` (narzędzie wydań), `genea-app` i `genea-photo-app` (okna, Tauri 2). Format paczek: [docs/genpak.md](docs/genpak.md).
+Struktura (`crates/`): `genea-core` (model, daty, foldery), `genea-db` (SQLite, migracje, kopie), `genea-sync` (paczki `.genpak`, kopie drzew), `genea-import` (GEDCOM, Excel, inspekcja), `genea-geo`, `genea-exif`, `genea-photo-core` (obróbka obrazu w czystym Ruście), `genea-update` (bezpieczne aktualizacje), `genea-launcher`, `genea-publish` (narzędzie wydań), `genea-app` i `genea-photo-app` (okna, Tauri 2). Dokumentacja: [architektura](docs/ARCHITECTURE.md), [formaty plików](docs/FORMATS.md), [paczka `.genpak`](docs/genpak.md), [plan prac](docs/ROADMAP.md).
 
 Zasada nadrzędna: **dane użytkownika są najważniejsze** — zmiany schematu bazy są wyłącznie dokładające, a ryzykowne operacje poprzedza kopia.
 
