@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Raport kontroli danych dla wszystkich drzew bazy: cargo run -p genea-db --example consistency_report -- <plik.sqlite>
-//! UWAGA: otwarcie bazy uruchamia migracje, więc używaj KOPII pliku, nie żywej bazy.
+//! A data check report for all trees in the database: cargo run -p genea-db --example consistency_report -- <file.sqlite>
+//! NOTE: opening the database runs migrations, so use a COPY of the file, not the live database.
 
 fn main() {
     let path = std::env::args().nth(1).expect("podaj ścieżkę do pliku .sqlite (najlepiej kopii)");

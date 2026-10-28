@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Księgi (katalogi ze skanami) i zakładki czytnika aktów (port pkt 58j wersji Windows).
-//! Księga = katalog; przy każdym jawnym otwarciu pliku z katalogu lista plików jest odświeżana (nowe dopisywane, zniknięte
-//! oznaczane `missing`, nie kasowane — OneDrive bywa chwilowo niedostępny, a wpis może mieć zakładkę). Zakładka `Stop`
-//! („skończyłem tutaj”) zastępuje poprzednią w tej księdze; `ToCheck` („wrócić tutaj”) może być wiele.
+//! Books (directories of scans) and record reader bookmarks.
+//! A book = a directory; on every explicit opening of a file from the directory the file list is refreshed (new ones added, vanished ones
+//! marked `missing`, not deleted — OneDrive can be briefly unavailable, and an entry may have a bookmark). A `Stop` bookmark
+//! ("I stopped here") replaces the previous one in that book; there can be many `ToCheck` ("come back here") ones.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
@@ -21,11 +21,11 @@ pub struct BookView {
     pub id: String,
     pub name: String,
     pub folder_path: String,
-    /// Pliki księgi w porządku naturalnym (bez zniknętych).
+    /// The book's files in natural order (excluding vanished ones).
     pub files: Vec<String>,
     pub missing: usize,
     pub added: usize,
-    /// Miejsce zapamiętane z POPRZEDNIEJ pracy (zanim bieżące otwarcie je nadpisze).
+    /// The place remembered from the PREVIOUS work (before the current opening overwrites it).
     pub resume_file: Option<String>,
     pub resume_page: i64,
     pub is_new: bool,
@@ -48,13 +48,13 @@ pub struct BookmarkRecord {
     pub file_name: String,
     #[serde(default)]
     pub page: i64,
-    /// `Stop` albo `ToCheck`
+    /// `Stop` or `ToCheck`
     pub kind: String,
     #[serde(default)]
     pub note: String,
 }
 
-/// Porządek naturalny: „strona2” przed „strona10”; wielkość liter bez znaczenia.
+/// Natural order: "page2" before "page10"; letter case does not matter.
 pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     fn chunks(s: &str) -> Vec<(bool, String)> {
         let mut out: Vec<(bool, String)> = Vec::new();
@@ -82,7 +82,7 @@ pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     ca.len().cmp(&cb.len())
 }
 
-/// Pliki-skany w katalogu (bez podkatalogów) w porządku naturalnym.
+/// Scan files in a directory (no subdirectories) in natural order.
 pub fn list_scan_files(folder: &Path) -> std::io::Result<Vec<String>> {
     let mut names: Vec<String> = std::fs::read_dir(folder)?
         .flatten()
@@ -94,7 +94,7 @@ pub fn list_scan_files(folder: &Path) -> std::io::Result<Vec<String>> {
     Ok(names)
 }
 
-/// Nazwa księgi z katalogu; przy nazwie ≤ 4 znaków dokładamy katalog nadrzędny („M”, „U”, „Z” nic nie mówią).
+/// A book's name from the directory; for a name of ≤ 4 characters we append the parent directory ("M", "U", "Z" say nothing).
 pub fn suggest_book_name(folder: &Path) -> String {
     let own = folder.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     if own.chars().count() <= 4 {
@@ -127,7 +127,7 @@ impl Db {
         Ok(self.raw_rows(table)?.into_iter().filter(|r| r.deleted_at.is_none()).collect())
     }
 
-    /// Otwiera (zakłada) księgę katalogu `folder` z bieżącą listą plików `names` (już posortowaną).
+    /// Opens (creates) the book of directory `folder` with the current file list `names` (already sorted).
     pub fn scan_book_open(&self, folder: &str, name: &str, names: &[String]) -> Result<BookView> {
         self.with_transaction(|db| {
             let existing = db.live("scan_books")?.into_iter().find(|b| text(b, "folder_path").eq_ignore_ascii_case(folder));
@@ -224,7 +224,7 @@ impl Db {
         Ok(v)
     }
 
-    /// Zapamiętuje miejsce pracy (auto-pozycja przy przewijaniu).
+    /// Remembers the working position (an auto-position while paging).
     pub fn scan_book_position(&self, book_id: &str, file: &str, page: i64) -> Result<()> {
         self.conn.execute(
             "UPDATE scan_books SET last_file_name = ?2, last_page = ?3, last_opened_at = ?4, modified_at = ?4 WHERE id = ?1 AND deleted_at IS NULL",
@@ -267,7 +267,7 @@ impl Db {
         Ok(v)
     }
 
-    /// Zapisuje zakładkę; nowa `Stop` zastępuje poprzednią w tej księdze.
+    /// Saves a bookmark; a new `Stop` replaces the previous one in that book.
     pub fn save_bookmark(&self, r: &BookmarkRecord) -> Result<()> {
         if r.kind != "Stop" && r.kind != "ToCheck" {
             return Err(DbError::Invalid("Nieznany rodzaj zakładki.".into()));
@@ -307,7 +307,7 @@ impl Db {
         Ok(())
     }
 
-    /// Nazwiska (bieżące i panieńskie) wszystkich osób wraz z liczbą wystąpień, malejąco — podpowiedź dla odczytu aktu.
+    /// Surnames (current and maiden) of all people with occurrence counts, descending — a hint for reading a record.
     pub fn known_surnames(&self, limit: usize) -> Result<Vec<(String, usize)>> {
         let mut counts: HashMap<String, usize> = HashMap::new();
         for p in self.live("persons")? {

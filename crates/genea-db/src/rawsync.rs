@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Surowy dostęp do rekordów (wszystkie tabele z UUID) na potrzeby porównywania i scalania baz.
-//! Treść rekordu to jego pola (bez id, znaczników czasu i `hash`); skrót liczymy z pól sami,
-//! więc strona Windows nie musi odtwarzać skrótów zapisanych w kolumnie `hash`.
+//! Raw access to records (all tables with a UUID) for comparing and merging databases.
+//! A record's content is its fields (without id, timestamps and `hash`); we compute the hash from the fields ourselves,
+//! so the other side does not have to reproduce hashes stored in the `hash` column.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -18,7 +18,7 @@ pub enum Col {
     Real,
 }
 
-/// Tabele biorące udział w synchronizacji, w kolejności zależności (rodzice przed dziećmi).
+/// Tables taking part in synchronization, in dependency order (parents before children).
 pub const TABLES: &[(&str, &[(&str, Col)])] = &[
     ("trees", &[("name", Col::Text), ("description", Col::Text), ("folder_name", Col::Text)]),
     (
@@ -230,7 +230,7 @@ fn spec(table: &str) -> Result<&'static [(&'static str, Col)]> {
     TABLES.iter().find(|(t, _)| *t == table).map(|(_, c)| *c).ok_or_else(|| DbError::Invalid(format!("Nieznana tabela: {table}")))
 }
 
-/// Rekord jako mapa pól (wartość `None` = NULL). `deleted_at` osobno.
+/// A record as a map of fields (a `None` value = NULL). `deleted_at` separately.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RawRow {
     pub id: String,
@@ -241,7 +241,7 @@ pub struct RawRow {
 }
 
 impl RawRow {
-    /// Pola do porównania: treść + pseudopole `deleted` ("1" gdy usunięty).
+    /// Fields to compare: the content + the pseudo-field `deleted` ("1" when deleted).
     pub fn compare_fields(&self) -> BTreeMap<String, Option<String>> {
         let mut m = self.fields.clone();
         m.insert("deleted".into(), self.deleted_at.as_ref().map(|_| "1".to_string()));
@@ -249,7 +249,7 @@ impl RawRow {
     }
 }
 
-/// Skrót treści rekordu: SHA-256 z `pole=wartość\0` w kolejności z `TABLES` (NULL zapisany jako `\u{1}`).
+/// A record's content hash: SHA-256 of `field=value\0` in `TABLES` order (NULL written as `\u{1}`).
 pub fn canonical_hash(table: &str, fields: &BTreeMap<String, Option<String>>) -> String {
     let mut h = Sha256::new();
     let cols = spec(table).unwrap_or(&[]);
@@ -266,7 +266,7 @@ pub fn canonical_hash(table: &str, fields: &BTreeMap<String, Option<String>>) ->
 }
 
 impl Db {
-    /// Wszystkie rekordy tabeli (także usunięte).
+    /// All records of a table (including deleted ones).
     pub fn raw_rows(&self, table: &str) -> Result<Vec<RawRow>> {
         let cols = spec(table)?;
         let names: Vec<&str> = cols.iter().map(|(n, _)| *n).collect();
@@ -290,7 +290,7 @@ impl Db {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    /// Wstawia albo aktualizuje rekord w całości (także znacznik usunięcia). `modified_at` = teraz.
+    /// Inserts or updates a record as a whole (including the deletion marker). `modified_at` = now.
     pub fn raw_upsert(&self, table: &str, row: &RawRow) -> Result<()> {
         let cols = spec(table)?;
         let mut names = vec!["id", "created_at", "modified_at", "hash", "deleted_at"];
@@ -325,7 +325,7 @@ impl Db {
 
     // ---------- stan bazowy synchronizacji ----------
 
-    /// Zapamiętane wersje rekordów partnera: (tabela, id) -> pola w JSON.
+    /// Remembered versions of the partner's records: (table, id) -> fields as JSON.
     pub fn sync_base(&self, partner: &str) -> Result<HashMap<(String, String), String>> {
         let mut st = self.conn.prepare("SELECT table_name, record_id, snapshot FROM sync_state WHERE partner_db_id = ?1")?;
         let rows = st.query_map([partner], |r| Ok(((r.get::<_, String>(0)?, r.get::<_, String>(1)?), r.get::<_, String>(2)?)))?;
@@ -341,8 +341,8 @@ impl Db {
         Ok(())
     }
 
-    /// Zapamiętuje stan wszystkich rekordów w chwili eksportu paczki; zwraca identyfikator eksportu
-    /// (trafia do manifestu). Przechowujemy kilka ostatnich eksportów.
+    /// Remembers the state of all records at the moment of a package export; returns the export identifier
+    /// (it goes into the manifest). We keep a few recent exports.
     pub fn sync_export_save(&self) -> Result<String> {
         let id = uuid::Uuid::now_v7().to_string();
         self.with_transaction(|db| {
@@ -372,16 +372,16 @@ impl Db {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    /// Czyści dane synchronizacji (stan partnerów i zapamiętane eksporty). Używane na kopii bazy
-    /// wkładanej do paczki: nowa baza po imporcie zaczyna bez cudzej historii wymiany.
+    /// Clears synchronization data (partner state and remembered exports). Used on the database copy
+    /// put into a package: a new database after import starts without someone else's exchange history.
     pub fn clear_sync_tables(&self) -> Result<()> {
         self.conn
             .execute_batch("DELETE FROM sync_state; DELETE FROM sync_exports; DELETE FROM sync_export_log; DELETE FROM legacy_ids;")?;
         Ok(())
     }
 
-    /// Zapisuje bieżący stan WSZYSTKICH rekordów jako wspólny punkt wyjścia z partnerem
-    /// (po pełnym imporcie paczki: obie bazy są wtedy identyczne).
+    /// Saves the current state of ALL records as a common starting point with the partner
+    /// (after a full package import: both databases are then identical).
     pub fn sync_base_seed_from_self(&self, partner: &str) -> Result<usize> {
         let mut n = 0;
         for (table, _) in TABLES {
@@ -395,7 +395,7 @@ impl Db {
     }
 }
 
-/// Pola jako JSON (klucze posortowane); bez zależności od serde_json w tym module.
+/// Fields as JSON (keys sorted); without a dependency on serde_json in this module.
 pub fn serde_json_snapshot(fields: &BTreeMap<String, Option<String>>) -> String {
     let esc = |s: &str| {
         let mut o = String::from("\"");

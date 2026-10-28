@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Skan folderów osób drzewa: pliki w `zdjecia`/`dokumenty`/`inne`, które nie mają rekordu w `media_files` (port `MediaScanService` z wersji
-//! Windows). Powód: program do zdjęć kopiuje plik do folderu osoby bez rejestracji, a pliki bywają wrzucane ręcznie. Rodzaj pliku
-//! rozpoznajemy po nazwie PODKATALOGU (te same nazwy tworzy Genea Foto). Znane ścieżki liczymy dla CAŁEJ bazy, nie tylko drzewa.
+//! A scan of a tree's person folders: files in `zdjecia`/`dokumenty`/`inne` that have no record in `media_files`.
+//! Reason: the photo program copies a file into a person's folder without registering it, and files get dropped in by hand. The file kind
+//! is recognized by the SUBFOLDER name (Genea Foto creates the same names). Known paths are computed for the WHOLE database, not just the tree.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -17,7 +17,7 @@ use crate::repo::{Db, Result};
 pub struct FoundFile {
     pub person_id: Uuid,
     pub person: String,
-    /// ścieżka względna (z `/`) w katalogu danych
+    /// a relative path (with `/`) in the data directory
     pub rel_path: String,
     pub file_name: String,
     /// "Photo" | "Document" | "Other"
@@ -38,7 +38,7 @@ impl Db {
         let rows: Vec<(String, String, String, String)> = st
             .query_map([tree_id.to_string()], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
             .collect::<std::result::Result<_, _>>()?;
-        // folder wspólny dla kilku osób (identyczne dane) — nie wiadomo, czyj jest plik, więc pomijamy (jak w wersji Windows, pkt 54)
+        // a folder shared by several people (identical data) — it is unknown whose file it is, so we skip it
         let mut users: std::collections::HashMap<String, HashSet<String>> = std::collections::HashMap::new();
         for (id, _, _, folder) in &rows {
             users.entry(folder.trim_end_matches('/').to_lowercase()).or_default().insert(id.clone());
@@ -75,14 +75,14 @@ impl Db {
         Ok(found)
     }
 
-    /// Dopisuje znalezione pliki. Opis (np. tagi EXIF) dostarcza `describe`. Zwraca (dopisano, z opisem).
+    /// Adds the files found. The description (e.g. EXIF tags) is supplied by `describe`. Returns (added, with a description).
     pub fn register_found(&self, data_dir: &Path, found: &[FoundFile], describe: impl Fn(&Path) -> String) -> Result<(usize, usize)> {
         let mut known: HashSet<String> = self.list_media_files()?.into_iter().map(|m| m.file_path.to_lowercase()).collect();
         let (mut added, mut with_desc) = (0, 0);
         self.with_transaction(|db| {
             for f in found {
                 if !known.insert(f.rel_path.to_lowercase()) {
-                    continue; // już zarejestrowany (lista nieaktualna albo ta sama ścieżka dwa razy)
+                    continue; // already registered (a stale list or the same path twice)
                 }
                 let abs = data_dir.join(&f.rel_path);
                 let Ok(sha) = files::sha256_file(&abs) else { continue };
@@ -128,7 +128,7 @@ mod tests {
         std::fs::write(data.join(&rel).join("zdjecia/a.jpg"), b"A").unwrap();
         std::fs::write(data.join(&rel).join("dokumenty/akt.pdf"), b"B").unwrap();
         std::fs::write(data.join(&rel).join("inne/x.bin"), b"C").unwrap();
-        // jeden już zarejestrowany (wielkość liter w ścieżce bez znaczenia)
+        // one already registered (letter case in the path does not matter)
         db.add_media_file(&MediaFile {
             id: Uuid::now_v7(),
             person_id: p.id,

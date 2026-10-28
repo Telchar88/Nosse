@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Mapa pokrycia przodków (tylko ODCZYT). Przodkowie osoby w numeracji Ahnentafel (osoba 1; ojciec 2n, matka 2n+1)
-//! do wskazanej liczby pokoleń WSTECZ (0 = sama osoba, 1 = rodzice, 2 = dziadkowie…). Przy urodzeniu, ślubie rodziców (z drugim rodzicem) i zgonie podaje poziom
-//! udokumentowania: akt w plikach (plik istnieje na dysku) > źródło przy fakcie > sama data > brak.
-//! Nieznani przodkowie są LUKAMI (celem poszukiwań). Port „Mapy pokrycia przodków” wersji Windows (pkt 65).
+//! The ancestor coverage map (READ-ONLY). A person's ancestors in Ahnentafel numbering (the person 1; father 2n, mother 2n+1)
+//! up to the given number of generations BACK (0 = the person alone, 1 = parents, 2 = grandparents…). For birth, the parents' wedding (with the other parent) and death it gives the level of
+//! documentation: a record among the files (the file exists on disk) > a source on the fact > just a date > nothing.
+//! Unknown ancestors are GAPS (the target of research).
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -14,12 +14,12 @@ use uuid::Uuid;
 
 use crate::repo::{uuid_of, Db, Result};
 
-/// "certificate" | "source" | "date" | "none" | "na" (nie dotyczy).
+/// "certificate" | "source" | "date" | "none" | "na" (not applicable).
 pub type Level = &'static str;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AncestorRow {
-    /// Numer Ahnentafel (1 = osoba wyjściowa).
+    /// The Ahnentafel number (1 = the starting person).
     pub number: u32,
     pub generation: u32,
     /// None = luka (przodek nieznany).
@@ -27,7 +27,7 @@ pub struct AncestorRow {
     pub name: String,
     pub birth_date: String,
     pub birth: Level,
-    /// Ślub rodziców tej osoby liczony przy KAŻDYM z nich (para = 2n, 2n+1); "na", gdy brakuje któregoś z rodziców.
+    /// The parents' wedding counted at EACH of them (a couple = 2n, 2n+1); "na" when either parent is missing.
     pub marriage: Level,
     pub death: Level,
     pub death_date: String,
@@ -52,7 +52,7 @@ fn best(levels: &[Level]) -> Level {
 
 impl Db {
     pub fn ancestor_coverage(&self, root: Uuid, max_generations: u32, data_dir: &Path, current_year: i32) -> Result<Vec<AncestorRow>> {
-        // Wszystko wczytujemy raz (kilkaset–kilka tysięcy osób to ułamek sekundy).
+        // We load everything once (a few hundred to a few thousand people is a fraction of a second).
         let mut persons: HashMap<Uuid, Person> = HashMap::new();
         let mut gender: HashMap<Uuid, String> = HashMap::new();
         {
@@ -80,9 +80,9 @@ impl Db {
                 );
             }
         }
-        // Rodzice: ojciec = pierwszy rodzic niebędący kobietą, matka = pierwszy rodzic płci żeńskiej.
+        // Parents: the father = the first parent who is not female, the mother = the first female parent.
         let mut parents: HashMap<Uuid, (Option<Uuid>, Option<Uuid>)> = HashMap::new();
-        let mut spouses: HashMap<(Uuid, Uuid), (String, bool)> = HashMap::new(); // (mąż, żona) -> (data, ma źródło)
+        let mut spouses: HashMap<(Uuid, Uuid), (String, bool)> = HashMap::new(); // (husband, wife) -> (date, has a source)
         {
             let mut st = self.conn.prepare(
                 "SELECT person1_id, person2_id, kind, date, source_id FROM relationships WHERE deleted_at IS NULL ORDER BY created_at, id",
@@ -115,7 +115,7 @@ impl Db {
                 }
             }
         }
-        // Zdarzenia ze źródłem i akty w plikach (istniejące na dysku).
+        // Events with a source and records among the files (existing on disk).
         let mut event_src: HashSet<(Uuid, &'static str)> = HashSet::new(); // (osoba, "birth"|"death")
         {
             let mut st = self.conn.prepare(
@@ -153,7 +153,7 @@ impl Db {
         while qi < queue.len() {
             let (number, id) = queue[qi];
             qi += 1;
-            let generation = 31 - number.leading_zeros(); // 0 = osoba wyjściowa, 1 = rodzice (2–3), 2 = dziadkowie (4–7), ...
+            let generation = 31 - number.leading_zeros(); // 0 = the starting person, 1 = parents (2–3), 2 = grandparents (4–7), ...
             if generation > max_generations {
                 continue;
             }
@@ -201,7 +201,7 @@ impl Db {
                 dl.push("date");
             }
             let death = if dl.is_empty() && birth_year.is_some_and(|y| y > current_year - 100) { "na" } else { best(&dl) };
-            // Ślub liczymy niżej, dla pary (2n, 2n+1) raz, i wpisujemy do obu wierszy.
+            // We count the wedding below, once for a couple (2n, 2n+1), and write it to both rows.
             let marriage = "na";
             rows.push(AncestorRow {
                 number,
@@ -215,7 +215,7 @@ impl Db {
                 death_date: p.death_date.clone(),
             });
         }
-        // Ślub: dla pary (2n, 2n+1) liczymy poziom raz i wpisujemy do obu wierszy.
+        // Wedding: for a couple (2n, 2n+1) we compute the level once and write it to both rows.
         let index: HashMap<u32, usize> = rows.iter().enumerate().map(|(i, r)| (r.number, i)).collect();
         let nums: Vec<u32> = rows.iter().map(|r| r.number).filter(|n| *n >= 2 && n % 2 == 0).collect();
         for f in nums {

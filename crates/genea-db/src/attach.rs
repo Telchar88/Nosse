@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Dołączanie pliku do osoby: kopia do jej folderów (po jednym w każdym drzewie) i rekord `media_files`. Wspólne dla programów
-//! Genea Foto i (docelowo) Genea. Zasady z wersji Windows (pkt 53): folder osoby bierzemy z ZAPISANEJ ścieżki (`tree_persons.folder_path`),
-//! a wyliczamy go dopiero, gdy go brak — i wtedy od razu zapisujemy w bazie; ta sama treść (SHA-256) u osoby nie jest kopiowana drugi raz.
+//! Attaching a file to a person: a copy into their folders (one per tree) and a `media_files` record. Shared by the
+//! Genea Foto and (eventually) Genea programs. Rules: the person's folder is taken from the STORED path (`tree_persons.folder_path`),
+//! and computed only when it is missing — and then saved in the database right away; the same content (SHA-256) is not copied to a person twice.
 
 use std::path::Path;
 
@@ -14,12 +14,12 @@ use crate::repo::{Db, DbError, Result};
 #[derive(Debug, Clone)]
 pub struct Attached {
     pub media: MediaFile,
-    /// Osoba miała już plik o tej treści — nic nie skopiowano ani nie dopisano.
+    /// The person already had a file with this content — nothing was copied or added.
     pub already_had: bool,
 }
 
 impl Db {
-    /// Czy osoba ma w którymś ze swoich folderów plik o tej samej nazwie, ale innej treści (kolizja do rozstrzygnięcia).
+    /// Whether the person has, in any of their folders, a file with the same name but different content (a collision to resolve).
     pub fn attach_conflict(&self, data_dir: &Path, person_id: Uuid, src: &Path, kind: &str) -> Result<bool> {
         let sha = files::sha256_file(src).map_err(|e| DbError::Invalid(format!("Nie można odczytać pliku: {e}")))?;
         if self.list_person_media(person_id)?.iter().any(|m| m.sha256 == sha) {
@@ -86,7 +86,7 @@ impl Db {
         let placed = files::place_file_with(data_dir, &folder_list, primary, files::subfolder_for(kind), src, overwrite)
             .map_err(|e| DbError::Invalid(format!("Nie można skopiować pliku: {e}")))?;
         if let Some(old) = self.list_person_media(person_id)?.into_iter().find(|m| m.file_path == placed.primary_path) {
-            // nadpisany plik ma już rekord — aktualizujemy treść, zamiast dopisywać drugi
+            // the overwritten file already has a record — we update the content instead of adding a second one
             self.update_media_content(old.id, &placed.sha256, placed.size, description)?;
             let media = self.get_media(old.id)?.unwrap_or(old);
             return Ok(Attached { media, already_had: false });
@@ -120,20 +120,20 @@ mod tests {
         let tree = db.create_tree("Rodzina").unwrap();
         let p = Person::new("Jan", "Nowak");
         db.insert_person(&p).unwrap();
-        db.add_person_to_tree(tree.id, p.id, "").unwrap(); // folder jeszcze nie istnieje
+        db.add_person_to_tree(tree.id, p.id, "").unwrap(); // the folder does not exist yet
         let src = tmp.path().join("portret.jpg");
         std::fs::write(&src, b"JPEG").unwrap();
         let a = db.attach_file(&data, p.id, Some(tree.id), &src, "Photo", "Jan; Anna", "", "None").unwrap();
         assert!(!a.already_had);
         assert!(a.media.file_path.ends_with("/zdjecia/portret.jpg"), "{}", a.media.file_path);
         assert!(data.join(&a.media.file_path).is_file());
-        // folder osoby zapisany w bazie
+        // the person's folder stored in the database
         assert!(!db.person_trees(p.id).unwrap()[0].1.is_empty());
-        // ten sam plik drugi raz: nic nowego
+        // the same file a second time: nothing new
         let b = db.attach_file(&data, p.id, Some(tree.id), &src, "Photo", "", "", "None").unwrap();
         assert!(b.already_had);
         assert_eq!(db.list_person_media(p.id).unwrap().len(), 1);
-        // ta sama nazwa, inna treść: kolizja; „zachowaj oba” daje (2), „nadpisz” aktualizuje rekord
+        // the same name, different content: a collision; "keep both" gives (2), "overwrite" updates the record
         std::fs::write(&src, b"JPEG-NOWY").unwrap();
         assert!(db.attach_conflict(&data, p.id, &src, "Photo").unwrap());
         let n = db.attach_file_with(&data, p.id, Some(tree.id), &src, "Photo", "nowy", "", "None", true).unwrap();

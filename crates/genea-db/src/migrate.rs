@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 use rusqlite::Connection;
 
-/// Migracje w kolejności. Dodając zmianę schematu, dopisz NOWY plik na końcu;
-/// nigdy nie edytuj już wydanych.
+/// Migrations in order. When making a schema change, add a NEW file at the end;
+/// never edit ones already released.
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_init.sql"),
     include_str!("../migrations/0002_meta.sql"),
@@ -23,7 +23,7 @@ pub fn current_version(conn: &Connection) -> rusqlite::Result<u32> {
     conn.query_row("PRAGMA user_version", [], |r| r.get(0))
 }
 
-/// Uruchamia brakujące migracje (wersja trzymana w `PRAGMA user_version`).
+/// Runs missing migrations (the version is kept in `PRAGMA user_version`).
 pub fn run(conn: &mut Connection) -> rusqlite::Result<()> {
     let current: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     for (i, sql) in MIGRATIONS.iter().enumerate().skip(current as usize) {

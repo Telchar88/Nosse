@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Dane pomocnicze do list w głównym oknie.
+//! Helper data for the lists in the main window.
 
 use std::collections::HashMap;
 
@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use crate::repo::{uuid_of, Db, Result};
 
-/// Imię ojca i matki osoby (do kolumn listy osób); puste, gdy rodzica nie ma w bazie.
+/// A person's father's and mother's first names (for the people list columns); empty when the parent is not in the database.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ParentNames {
     pub person_id: Uuid,
@@ -17,7 +17,7 @@ pub struct ParentNames {
     pub mother: String,
 }
 
-/// Powiązanie między dwiema osobami drzewa (do eksportów i raportów).
+/// A link between two people of a tree (for exports and reports).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RelRow {
     pub id: Uuid,
@@ -29,7 +29,7 @@ pub struct RelRow {
 }
 
 impl Db {
-    /// Wszystkie powiązania, których OBA końce należą do drzewa.
+    /// All links whose BOTH ends belong to the tree.
     pub fn tree_relationships(&self, tree_id: Uuid) -> Result<Vec<RelRow>> {
         let mut st = self.conn.prepare(
             "SELECT id, person1_id, person2_id, kind, date, place FROM relationships WHERE deleted_at IS NULL
@@ -50,8 +50,8 @@ impl Db {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    /// Imiona rodziców osób z drzewa: rodzic płci męskiej = ojciec, żeńskiej = matka (pierwszy z każdej płci).
-    /// Liczone jednym zapytaniem dla całego drzewa, żeby filtrowanie listy nie odpytywało bazy.
+    /// Parents' first names for the tree's people: a male parent = father, female = mother (the first of each sex).
+    /// Computed with one query for the whole tree, so that filtering the list does not query the database.
     pub fn parent_names(&self, tree_id: Uuid) -> Result<Vec<ParentNames>> {
         let mut st = self.conn.prepare(
             "SELECT r.person2_id, p.gender, p.first_name

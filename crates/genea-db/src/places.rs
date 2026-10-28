@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Indeks miejscowości: miejsca z urodzeń, zgonów, ślubów, zdarzeń i zamieszkania całej bazy (tylko ODCZYT).
-//! Liczby to RÓŻNE osoby. Przy grupowaniu klucz = pierwszy człon zapisu (do „,”, „/”, „;”), bez nawiasów i bez „dom 43”,
-//! bez polskich znaków i wielkości liter — „Barwald Gorny” i „Barwałd Górny, Domus 83” to jedna wieś; wyświetlany jest
-//! najczęstszy wariant, z preferencją dla zapisu z polskimi znakami.
+//! The place index: places from births, deaths, weddings, events and residences across the whole database (READ-ONLY).
+//! Counts are DISTINCT people. When grouping, the key = the first segment of the text (up to ",", "/", ";"), without parentheses and without "dom 43",
+//! without Polish characters and letter case — "Barwald Gorny" and "Barwałd Górny, Domus 83" are one village; the most
+//! frequent variant is shown, preferring the spelling with Polish characters.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -41,7 +41,7 @@ fn fold(c: char) -> char {
     }
 }
 
-/// Klucz grupowania wariantów zapisu tej samej miejscowości.
+/// The grouping key for variants of writing the same locality.
 pub fn place_key(raw: &str) -> String {
     let first = raw.split([',', '/', ';']).next().unwrap_or("");
     let mut out = String::new();
@@ -55,7 +55,7 @@ pub fn place_key(raw: &str) -> String {
         }
     }
     let words: Vec<String> = out.split_whitespace().map(|w| w.to_lowercase().chars().map(fold).collect::<String>()).collect();
-    // Odcinamy końcówkę „dom 43” / „nr 12” / samą liczbę.
+    // We cut off a trailing "dom 43" / "nr 12" / a bare number.
     let mut words = words;
     loop {
         let n = words.len();
@@ -132,7 +132,7 @@ impl Db {
         let mut rows: Vec<PlaceRow> = map
             .into_iter()
             .map(|(key, a)| {
-                // Najczęstszy wariant; przy remisie ten z większą liczbą znaków spoza ASCII (polskie znaki), potem alfabetycznie.
+                // The most frequent variant; on a tie the one with more non-ASCII characters (Polish characters), then alphabetically.
                 let mut v: Vec<(&String, &usize)> = a.variants.iter().collect();
                 v.sort_by(|x, y| {
                     y.1.cmp(x.1)

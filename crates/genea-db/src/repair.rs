@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Naprawy pojedynczych pozycji „Kontroli plików i folderów” (port naprawy z wersji Windows, pkt 55).
-//! Każda naprawa działa na JEDNEJ pozycji, na nowo sprawdza stan (lista mogła się zdezaktualizować) i niczego nie kasuje
-//! bez potrzeby: plik współdzielony z inną osobą jest kopiowany, nie przenoszony; folder zajęty przez inną osobę
-//! (albo istniejący cel) powoduje odmowę z wyjaśnieniem. Nienaprawialne: brak pliku na dysku, plik bez rekordu.
+//! Repairs of single items of the "files and folders check".
+//! Each repair works on ONE item, re-checks the state (the list may have gone stale) and deletes nothing
+//! needlessly: a file shared with another person is copied, not moved; a folder occupied by another person
+//! (or an existing target) results in a refusal with an explanation. Not repairable: a file missing on disk, a file without a record.
 
 use std::fs;
 use std::path::{Component, Path};
@@ -36,7 +36,7 @@ fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 impl Db {
-    /// Folder osoby w danym drzewie (`tree_persons.folder_path`).
+    /// A person's folder in a given tree (`tree_persons.folder_path`).
     fn person_folder_in(&self, tree_id: Uuid, person_id: Uuid) -> Result<String> {
         Ok(self
             .conn
@@ -48,7 +48,7 @@ impl Db {
             .unwrap_or_default())
     }
 
-    /// Wykonuje naprawę jednej pozycji kontroli; zwraca opis tego, co zrobiono.
+    /// Performs the repair of one check item; returns a description of what was done.
     pub fn repair_file_issue(&self, tree_id: Uuid, person_id: Uuid, code: &str, args: &[String], data_dir: &Path) -> Result<String> {
         match code {
             "folder_missing" => self.repair_folder_missing(tree_id, person_id, data_dir),
@@ -124,7 +124,7 @@ impl Db {
         }
         row.fields.insert("file_path".into(), Some(new_rel.clone()));
         if let Err(e) = self.raw_upsert("media_files", &row) {
-            // baza nie przyjęła nowej ścieżki — plik wraca na miejsce, żeby rekord nie wskazywał pustki
+            // the database did not accept the new path — the file goes back so the record does not point at nothing
             if shared {
                 let _ = fs::remove_file(&dest);
             } else {
@@ -167,7 +167,7 @@ impl Db {
         }
         fs::create_dir_all(dest.parent().unwrap()).map_err(|e| bad(format!("Nie można utworzyć folderu: {e}")))?;
         fs::rename(&src, &dest).map_err(|e| bad(format!("Nie można zmienić nazwy folderu: {e}")))?;
-        // baza: folder osoby i ścieżki jej plików (przy błędzie wracamy do starej nazwy)
+        // the database: the person's folder and the paths of their files (on error we go back to the old name)
         let db_part = self.with_transaction(|db| {
             db.set_folder_path(tree_id, person_id, &new)?;
             let prefix = format!("{}/", old.to_lowercase());

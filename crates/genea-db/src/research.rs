@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Moduł badawczy: tropy, pytania, dziennik poszukiwań, lista do przejrzenia, komentarze; mapowanie dawnych Id.
-//! Zapis przez `raw_upsert`, usuwanie miękkie (`deleted_at`).
+//! The research module: leads, questions, the search log, the review list, comments; mapping of former Ids.
+//! Written through `raw_upsert`, deletion is soft (`deleted_at`).
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -67,7 +67,7 @@ impl Db {
         Ok(self.leads_where("l.person_id = ?1", person_id.to_string())?.into_iter().map(|v| v.lead).collect())
     }
 
-    /// Wszystkie tropy osób z drzewa (widok „całe drzewo”).
+    /// All leads of the tree's people (the "whole tree" view).
     pub fn list_tree_leads(&self, tree_id: Uuid) -> Result<Vec<LeadView>> {
         self.leads_where(
             "l.person_id IN (SELECT person_id FROM tree_persons WHERE tree_id = ?1 AND deleted_at IS NULL)",
@@ -134,7 +134,7 @@ impl Db {
         )
     }
 
-    /// Usuwa pytanie i odpina je od wpisów dziennika (same wpisy zostają).
+    /// Deletes a question and detaches it from log entries (the entries themselves stay).
     pub fn delete_question(&self, id: Uuid) -> Result<()> {
         let t = now();
         self.conn
@@ -142,7 +142,7 @@ impl Db {
         self.soft_delete("research_questions", id)
     }
 
-    // ---------- dziennik poszukiwań ----------
+    // ---------- the search log ----------
 
     pub fn list_log(&self, person_id: Uuid) -> Result<Vec<LogRecord>> {
         let mut st = self.conn.prepare(
@@ -189,7 +189,7 @@ impl Db {
         self.soft_delete("research_log", id)
     }
 
-    // ---------- lista do przejrzenia ----------
+    // ---------- the review list ----------
 
     pub fn list_review(&self, tree_id: Uuid) -> Result<Vec<ReviewView>> {
         let mut st = self.conn.prepare(
@@ -249,16 +249,16 @@ impl Db {
         self.soft_delete("review_items", id)
     }
 
-    /// Zasila listę z kontroli danych: dokłada TYLKO pozycje, których jeszcze nie ma — klucz `osoba|rodzaj|opis` brany
-    /// z pozycji w KAŻDYM stanie, więc rzecz oznaczona „naprawione” lub „pominięte” NIE wraca przy kolejnym zasilaniu.
-    /// Opis to `kod|arg|arg…` (tłumaczony w interfejsie). Zwraca liczbę dodanych.
+    /// Feeds the list from the data check: adds ONLY items that are not there yet — the key `person|kind|description` is taken
+    /// from items in EVERY state, so something marked "fixed" or "skipped" does NOT come back on the next feed.
+    /// The description is `code|arg|arg…` (translated in the UI). Returns the number added.
     pub fn seed_review_from_check(&self, tree_id: Uuid) -> Result<usize> {
         let issues = self.consistency_check(tree_id)?;
         let mut existing: HashSet<String> = HashSet::new();
         for v in self.list_review(tree_id)? {
             existing.insert(format!("{}|{}|{}", v.item.person_id, v.item.kind, v.item.description));
         }
-        // także pozycje usunięte miękko nie powinny wracać? Usunięcie jest świadome i może wrócić (ostrzega o tym interfejs).
+        // should softly deleted items not come back either? A deletion is deliberate and may come back (the UI warns about it).
         let mut added = 0;
         for i in issues.iter().filter(|i| i.severity != "info") {
             let desc = std::iter::once(i.code.to_string()).chain(i.args.iter().cloned()).collect::<Vec<_>>().join("|");
@@ -306,7 +306,7 @@ impl Db {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    /// Ręczna poprawka treści komentarza z zewnątrz dopisuje starą treść do `remark` (nic nie ginie).
+    /// A manual edit of an external comment's text appends the old text to `remark` (nothing is lost).
     pub fn save_comment(&self, c: &CommentRecord) -> Result<()> {
         if c.text.trim().is_empty() {
             return Err(DbError::Invalid("Komentarz nie może być pusty.".into()));
@@ -348,7 +348,7 @@ impl Db {
 
     // ---------- dawne identyfikatory ----------
 
-    /// Zapamiętuje mapowanie dawnych Id (np. z MSSQL) na UUID; powtórne wywołanie nadpisuje.
+    /// Remembers a mapping of former Ids (e.g. from MSSQL) to UUIDs; calling again overwrites.
     pub fn record_legacy_ids(&self, source: &str, table: &str, pairs: &[(i64, Uuid)]) -> Result<()> {
         let mut st = self.conn.prepare("INSERT OR REPLACE INTO legacy_ids (source, table_name, old_id, uuid) VALUES (?1, ?2, ?3, ?4)")?;
         for (old, id) in pairs {

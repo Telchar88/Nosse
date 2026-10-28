@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Wyszukiwanie możliwych duplikatów osób w drzewie (tylko ODCZYT). Zasady z wersji Windows (pkt 50 jej opisu):
-//! samo imię + nazwisko daje prawie wyłącznie fałszywe trafienia (np. pięciu różnych „Jan Kowalski”), więc rozstrzyga
-//! DATA URODZENIA. Pewność jest stopniowana: `high` = identyczna data urodzenia, `medium` = ten sam rok przy innym zapisie
-//! daty, `low` = u obu brak jakiejkolwiek daty. Osoby o RÓŻNYCH latach nie są zgłaszane. Dwa różne, niepuste nazwiska
-//! panieńskie obniżają pewność do `low` i dodają ostrzeżenie. „1900 bez daty” to wartość domyślna, nie rocznik.
+//! Finding possible duplicate people in a tree (READ-ONLY). Rules:
+//! first name + surname alone gives almost only false hits (e.g. five different "Jan Kowalski"s), so the
+//! BIRTH DATE decides. Confidence is graded: `high` = an identical birth date, `medium` = the same year with a different date notation,
+//! `low` = neither has any date. People with DIFFERENT years are not reported. Two different, non-empty maiden
+//! names lower confidence to `low` and add a warning. "1900 without a date" is a default value, not a birth year.
 
 use std::collections::HashMap;
 
@@ -22,7 +22,7 @@ pub struct DupPerson {
     pub birth_date: String,
     pub death_date: String,
     pub birth_place: String,
-    /// Liczba powiązań rodzinnych i plików — do wyboru, który rekord jest „główny”.
+    /// The number of family links and files — for choosing which record is the "main" one.
     pub relations: usize,
     pub files: usize,
 }
@@ -31,7 +31,7 @@ pub struct DupPerson {
 pub struct DupGroup {
     /// "high" | "medium" | "low"
     pub confidence: &'static str,
-    /// Kod ostrzeżenia (`maiden_names_differ`) albo puste.
+    /// A warning code (`maiden_names_differ`) or empty.
     pub warning: &'static str,
     pub people: Vec<DupPerson>,
 }

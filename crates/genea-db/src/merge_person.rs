@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Scalanie dwóch rekordów tej samej osoby (NIEODWRACALNE dla użytkownika; w bazie usunięcie jest miękkie).
-//! Zasady z wersji Windows (pkt 50 jej opisu): relacje trzeba PRZEPIĄĆ, zanim osoba zniknie; po przepięciu usuwane są
-//! relacje „do samego siebie” i duplikaty (dla małżeństwa klucz niezależny od kolejności mąż/żona); przenoszone są wszystkie
-//! tabele powiązane z osobą; puste pola zachowanego rekordu są UZUPEŁNIANE z usuwanego (nic nie nadpisujemy), a uwagi
-//! sklejane ze znacznikiem. PLIKÓW NA DYSKU NIE RUSZAMY — rekordy plików wskazują dalej folder usuniętej osoby.
-//! Podgląd (`dry_run`) wykonuje CAŁĄ operację i wycofuje transakcję, więc liczby w nim są dokładne.
+//! Merging two records of the same person (IRREVERSIBLE for the user; deletion in the database is soft).
+//! Rules: relationships must be REPOINTED before the person disappears; after repointing, "to self"
+//! relationships and duplicates are removed (for a marriage the key is independent of husband/wife order); all tables
+//! linked to the person are moved; empty fields of the kept record are FILLED from the removed one (nothing is overwritten), and notes are
+//! joined with a marker. FILES ON DISK ARE NOT TOUCHED — file records keep pointing to the removed person's folder.
+//! The preview (`dry_run`) performs the WHOLE operation and rolls back the transaction, so its numbers are exact.
 
 use std::collections::HashMap;
 
@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use crate::repo::{now, Db, DbError, Result};
 
-/// Tabele z kolumną wskazującą osobę (przepinane w całości).
+/// Tables with a column pointing at a person (repointed wholesale).
 const PERSON_TABLES: [(&str, &str); 11] = [
     ("residences", "person_id"),
     ("events", "person_id"),
@@ -33,7 +33,7 @@ const PERSON_TABLES: [(&str, &str); 11] = [
 pub struct MergeReport {
     pub keep: String,
     pub remove: String,
-    /// Pola osoby uzupełnione z usuwanego rekordu (nazwy kolumn).
+    /// Person fields filled in from the removed record (column names).
     pub filled_fields: Vec<String>,
     pub notes_appended: bool,
     pub trees_moved: usize,
@@ -45,12 +45,12 @@ pub struct MergeReport {
     pub moved: Vec<(String, usize)>,
     pub media_duplicates_dropped: usize,
     pub participants_repointed: usize,
-    /// Ostrzeżenia (np. różne nazwiska panieńskie, różne daty urodzenia).
+    /// Warnings (e.g. different maiden names, different birth dates).
     pub warnings: Vec<String>,
 }
 
 fn rel_key(kind: &str, a: &str, b: &str) -> String {
-    // małżeństwo bez względu na kolejność; rodzic–dziecko i inne zachowują kolejność
+    // a marriage regardless of order; parent–child and others keep the order
     if kind == "Spouse" && a > b {
         format!("{kind}|{b}|{a}")
     } else {
@@ -59,7 +59,7 @@ fn rel_key(kind: &str, a: &str, b: &str) -> String {
 }
 
 impl Db {
-    /// Scala `remove` w `keep`. Z `dry_run` robi wszystko i WYCOFUJE transakcję (podgląd).
+    /// Merges `remove` into `keep`. With `dry_run` it does everything and ROLLS BACK the transaction (a preview).
     pub fn merge_persons(&self, keep: Uuid, remove: Uuid, dry_run: bool) -> Result<MergeReport> {
         if keep == remove {
             return Err(DbError::Invalid("Nie można scalić osoby z samą sobą.".into()));
@@ -84,7 +84,7 @@ impl Db {
         let t = now();
         let mut rep = MergeReport { keep: k.clone(), remove: r.clone(), ..Default::default() };
 
-        // 1. Uzupełnienie pustych pól zachowanego rekordu (bez nadpisywania).
+        // 1. Filling empty fields of the kept record (without overwriting).
         let mut merged = pk.clone();
         macro_rules! fill {
             ($($f:ident),* $(,)?) => { $( if merged.$f.trim().is_empty() && !pr.$f.trim().is_empty() { merged.$f = pr.$f.clone(); rep.filled_fields.push(stringify!($f).to_string()); } )* };
@@ -111,7 +111,7 @@ impl Db {
             merged.birth_year = pr.birth_year;
             rep.filled_fields.push("birth_year".into());
         }
-        // Adres urodzenia/zgonu przenosimy CAŁYM BLOKIEM i tylko gdy u zachowanego pusty (inaczej powstałby adres sklejony z dwóch).
+        // The birth/death address is moved AS A WHOLE BLOCK and only when the kept one's is empty (otherwise an address stitched from two would result).
         let blank = |a: &str, b: &str, c: &str| a.trim().is_empty() && b.trim().is_empty() && c.trim().is_empty();
         if blank(&pk.birth_street, &pk.birth_house_number, &pk.birth_flat_number)
             && !blank(&pr.birth_street, &pr.birth_house_number, &pr.birth_flat_number)
@@ -137,7 +137,7 @@ impl Db {
             );
             rep.notes_appended = true;
         }
-        // Ostrzeżenia o niezgodnościach (nic nie jest nadpisywane, ale człowiek powinien wiedzieć).
+        // Warnings about discrepancies (nothing is overwritten, but a human should know).
         let diff = |a: &str, b: &str| !a.trim().is_empty() && !b.trim().is_empty() && a.trim().to_lowercase() != b.trim().to_lowercase();
         if diff(&pk.maiden_name, &pr.maiden_name) {
             rep.warnings.push(format!("maiden:{}|{}", pk.maiden_name, pr.maiden_name));
@@ -152,7 +152,7 @@ impl Db {
             self.update_person(&merged)?;
         }
 
-        // 2. Przynależność do drzew: przenosimy brakujące, pozostałe (kopie w drzewach, gdzie zachowany już jest) odpinamy.
+        // 2. Tree membership: we move the missing ones, and detach the rest (copies in trees where the kept one already is).
         let mut st = self.conn.prepare("SELECT id, tree_id FROM tree_persons WHERE person_id = ?1 AND deleted_at IS NULL")?;
         let memberships: Vec<(String, String)> =
             st.query_map([&r], |x| Ok((x.get(0)?, x.get(1)?)))?.collect::<std::result::Result<_, _>>()?;
@@ -173,7 +173,7 @@ impl Db {
             }
         }
 
-        // 3. Relacje: PRZEPIĘCIE przed usunięciem osoby.
+        // 3. Relationships: REPOINTING before the person is deleted.
         rep.relationships_moved = self.conn.execute(
             "UPDATE relationships SET person1_id = ?1, modified_at = ?3 WHERE person1_id = ?2 AND deleted_at IS NULL",
             rusqlite::params![k, r, t],
@@ -181,7 +181,7 @@ impl Db {
             "UPDATE relationships SET person2_id = ?1, modified_at = ?3 WHERE person2_id = ?2 AND deleted_at IS NULL",
             rusqlite::params![k, r, t],
         )?;
-        // relacje do samego siebie (np. scalenie rodzica z dzieckiem-duplikatem) i duplikaty
+        // relationships to self (e.g. merging a parent with a duplicate child) and duplicates
         rep.self_relations_removed = self.conn.execute(
             "UPDATE relationships SET deleted_at = ?1, modified_at = ?1 WHERE person1_id = person2_id AND deleted_at IS NULL AND person1_id = ?2",
             rusqlite::params![t, k],
@@ -202,7 +202,7 @@ impl Db {
                     primary.insert(key, rel);
                 }
                 Some(p) => {
-                    // duplikat: pusta data/miejsce/uwagi/źródło głównej relacji uzupełniamy z duplikatu, świadków przepinamy
+                    // a duplicate: we fill the main relationship's empty date/place/notes/source from the duplicate, and repoint the witnesses
                     let (date, place, notes, source) = (
                         if p.4.trim().is_empty() { rel.4.clone() } else { p.4.clone() },
                         if p.5.trim().is_empty() { rel.5.clone() } else { p.5.clone() },
@@ -225,7 +225,7 @@ impl Db {
             }
         }
 
-        // 4. Pozostałe tabele powiązane z osobą (rekordy plików: duplikat po treści — ten sam SHA-256 — nie jest dublowany).
+        // 4. Other tables linked to the person (file records: a duplicate by content — the same SHA-256 — is not doubled).
         for (table, col) in PERSON_TABLES {
             if table == "media_files" {
                 let dropped = self.conn.execute(
@@ -243,14 +243,14 @@ impl Db {
                 rep.moved.push((table.to_string(), n));
             }
         }
-        // uczestnicy faktów wskazujący usuwaną osobę (chrzestni, świadkowie) oraz dawne identyfikatory
+        // fact participants pointing at the removed person (godparents, witnesses) and the former identifiers
         rep.participants_repointed = self.conn.execute(
             "UPDATE event_participants SET person_id = ?1, modified_at = ?3 WHERE person_id = ?2 AND deleted_at IS NULL",
             rusqlite::params![k, r, t],
         )?;
         self.conn.execute("UPDATE legacy_ids SET uuid = ?1 WHERE uuid = ?2", rusqlite::params![k, r])?;
 
-        // 5. Usunięcie (miękkie) rekordu scalanej osoby.
+        // 5. Deleting (softly) the merged person's record.
         self.conn.execute("UPDATE persons SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1", rusqlite::params![r, t])?;
         Ok(rep)
     }

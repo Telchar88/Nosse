@@ -34,7 +34,7 @@ fn naprawy_kontroli_plikow_dzialaja_pojedynczo_i_nie_niszcza() {
     let issues = |db: &Db| db.file_check(tree.id, data).unwrap();
     let has = |db: &Db, code: &str| issues(db).into_iter().find(|i| i.code == code);
 
-    // --- plik poza folderem osoby ---
+    // --- a file outside the person's folder ---
     fs::create_dir_all(data.join("Obce/dokumenty")).unwrap();
     fs::write(data.join("Obce/dokumenty/akt.pdf"), b"PDF").unwrap();
     add_media(&db, &p, "Obce/dokumenty/akt.pdf", "Document");
@@ -44,10 +44,10 @@ fn naprawy_kontroli_plikow_dzialaja_pojedynczo_i_nie_niszcza() {
     assert!(data.join(format!("{rel}/dokumenty/akt.pdf")).is_file());
     assert!(!data.join("Obce/dokumenty/akt.pdf").exists());
     assert!(has(&db, "file_outside_folder").is_none());
-    // ponowna naprawa tej samej (nieaktualnej) pozycji jest odmówiona
+    // repairing the same (stale) item again is refused
     assert!(db.repair_file_issue(tree.id, p.id, "file_outside_folder", &i.args, data).is_err());
 
-    // plik współdzielony z inną osobą jest KOPIOWANY (druga osoba nie traci swojego)
+    // a file shared with another person is COPIED (the other person does not lose theirs)
     let q = Person::new("Ewa", "Inna");
     db.insert_person(&q).unwrap();
     fs::write(data.join("Obce/wspolny.jpg"), b"JPG").unwrap();
@@ -58,13 +58,13 @@ fn naprawy_kontroli_plikow_dzialaja_pojedynczo_i_nie_niszcza() {
     assert!(data.join("Obce/wspolny.jpg").is_file());
     assert!(data.join(format!("{rel}/zdjecia/wspolny.jpg")).is_file());
 
-    // --- brakujący folder ---
+    // --- a missing folder ---
     fs::remove_dir_all(data.join(&rel)).unwrap();
     assert!(has(&db, "folder_missing").is_some());
     db.repair_file_issue(tree.id, p.id, "folder_missing", &[], data).unwrap();
     assert!(data.join(format!("{rel}/inne")).is_dir());
 
-    // --- nieaktualna nazwa folderu: zmiana nazwy + ścieżki plików ---
+    // --- a stale folder name: a rename + file paths ---
     fs::write(data.join(format!("{rel}/dokumenty/a.pdf")), b"A").unwrap();
     add_media(&db, &p, &format!("{rel}/dokumenty/a.pdf"), "Document");
     let mut p2 = db.get_person(p.id).unwrap().unwrap();
@@ -78,7 +78,7 @@ fn naprawy_kontroli_plikow_dzialaja_pojedynczo_i_nie_niszcza() {
     assert!(db.list_media_files().unwrap().iter().any(|m| m.person_id == p.id && m.file_path == format!("{new_rel}/dokumenty/a.pdf")));
     assert!(has(&db, "folder_name_stale").is_none());
 
-    // cel zajęty -> odmowa, nic nie ruszone
+    // the target is occupied -> refusal, nothing touched
     let mut p3 = db.get_person(p.id).unwrap().unwrap();
     p3.last_name = "Zajety".into();
     db.update_person(&p3).unwrap();

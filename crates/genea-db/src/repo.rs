@@ -16,7 +16,7 @@ pub enum DbError {
     Sqlite(#[from] rusqlite::Error),
     #[error("{0}")]
     Invalid(String),
-    /// Baza ma nowszy schemat niż ten program (otwierała ją nowsza wersja). `Db::open_with(.., true)` otwiera ją mimo to.
+    /// The database has a newer schema than this program (it was opened by a newer version). `Db::open_with(.., true)` opens it anyway.
     #[error("Baza ma nowszy schemat (v{0}) niż ta wersja programu (v{1}). Zaktualizuj program.")]
     NewerSchema(u32, u32),
 }
@@ -47,7 +47,7 @@ fn sha_hex(parts: &[&str]) -> String {
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Drzewo z wiersza bazy; pusty `folder_name` (stare dane) zastępuje folder wyliczony z nazwy.
+/// A tree from a database row; an empty `folder_name` (old data) is replaced by a folder derived from the name.
 pub(crate) fn tree_row(id: String, name: String, folder: String) -> Tree {
     let folder = if folder.trim().is_empty() { Tree::default_folder(&name) } else { folder };
     Tree { id: uuid_of(id), name, folder }
@@ -57,7 +57,7 @@ pub(crate) fn uuid_of(s: String) -> Uuid {
     Uuid::parse_str(&s).unwrap_or_default()
 }
 
-/// Porównanie wersji „a.b.c” liczbowo (puste = najstarsza).
+/// Numeric comparison of "a.b.c" versions (empty = the oldest).
 pub fn cmp_version(a: &str, b: &str) -> std::cmp::Ordering {
     let p = |s: &str| -> Vec<u64> { s.trim().split('.').filter(|x| !x.is_empty()).map(|x| x.parse().unwrap_or(0)).collect() };
     let (x, y) = (p(a), p(b));
@@ -67,9 +67,9 @@ pub fn cmp_version(a: &str, b: &str) -> std::cmp::Ordering {
         .unwrap_or(std::cmp::Ordering::Equal)
 }
 
-/// Tabele z rekordami należącymi do osoby (kolumna `person_id`), usuwane razem z nią. NOWĄ tabelę powiązaną z osobą
-/// dopisz TU (i w `merge_person::PERSON_TABLES`) — inaczej po usunięciu osoby zostaną „żywe” rekordy wskazujące
-/// nieistniejącą osobę (dokładnie ten błąd miała wersja C#, jej pkt 59).
+/// Tables with records belonging to a person (the `person_id` column), deleted along with them. Add a NEW table linked to a person
+/// HERE (and in `merge_person::PERSON_TABLES`) — otherwise after deleting a person "live" records pointing at
+/// a nonexistent person would remain (exactly the bug the earlier version had).
 const OWNED_BY_PERSON: [&str; 10] = [
     "residences",
     "events",
@@ -83,13 +83,13 @@ const OWNED_BY_PERSON: [&str; 10] = [
     "face_embeddings",
 ];
 
-/// Usunięcie (miękkie) osoby ze wszystkim, co do niej należy — JEDYNE miejsce tej logiki (osoba z ostatniego drzewa, całe drzewo).
-/// Pliki na dysku zostają. Rzeczy WSPÓLNE z innymi nie giną:
-/// - źródło używane przez fakty innej (żywej) osoby przechodzi na nią (źródło z czytnika aktów bywa wspólne dla całego aktu);
-/// - osoba występująca jako chrzestny/świadek w cudzym fakcie zostaje tam jako samo imię i nazwisko.
+/// Deleting (softly) a person with everything that belongs to them — the ONLY place for this logic (a person from the last tree, a whole tree).
+/// Files on disk stay. Things SHARED with others do not vanish:
+/// - a source used by another (living) person's facts passes to them (a source from the record reader is often shared by a whole record);
+/// - a person appearing as a godparent/witness in someone else's fact stays there as just a first and last name.
 fn stage_delete_person(tx: &rusqlite::Connection, pid: &str, t: &str) -> Result<()> {
     tx.execute("UPDATE persons SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1 AND deleted_at IS NULL", params![pid, t])?;
-    // uczestnicy WŁASNYCH faktów i małżeństw osoby znikają razem z nimi
+    // participants of the person's OWN facts and marriages vanish along with them
     tx.execute(
         "UPDATE event_participants SET deleted_at = ?2, modified_at = ?2 WHERE deleted_at IS NULL AND (
             event_id IN (SELECT id FROM events WHERE person_id = ?1 AND deleted_at IS NULL)
@@ -106,7 +106,7 @@ fn stage_delete_person(tx: &rusqlite::Connection, pid: &str, t: &str) -> Result<
         "UPDATE relationships SET deleted_at = ?2, modified_at = ?2 WHERE (person1_id = ?1 OR person2_id = ?1) AND deleted_at IS NULL",
         params![pid, t],
     )?;
-    // osoba jako uczestnik CUDZEGO faktu: zostaje imię i nazwisko, znika tylko powiązanie z rekordem
+    // a person as a participant in SOMEONE ELSE'S fact: the name stays, only the link to the record goes away
     tx.execute(
         "UPDATE event_participants SET name = CASE WHEN TRIM(name) <> '' THEN name ELSE
                 (SELECT TRIM(first_name || ' ' || last_name) FROM persons WHERE id = ?1) END,
@@ -114,7 +114,7 @@ fn stage_delete_person(tx: &rusqlite::Connection, pid: &str, t: &str) -> Result<
           WHERE person_id = ?1 AND deleted_at IS NULL",
         params![pid, t],
     )?;
-    // źródła osoby: używane jeszcze przez kogoś → przechodzą na tę osobę, nieużywane → usuwane
+    // the person's sources: still used by someone → they pass to this person, unused → deleted
     let sources: Vec<String> = {
         let mut st = tx.prepare("SELECT id FROM sources WHERE person_id = ?1 AND deleted_at IS NULL")?;
         let v = st.query_map([pid], |r| r.get(0))?.collect::<std::result::Result<_, _>>()?;
@@ -142,14 +142,14 @@ fn stage_delete_person(tx: &rusqlite::Connection, pid: &str, t: &str) -> Result<
 }
 
 impl Db {
-    /// Otwiera (lub tworzy) bazę i uruchamia migracje.
+    /// Opens (or creates) the database and runs migrations.
     pub fn open(path: &Path) -> Result<Db> {
         Db::init(Connection::open(path)?, false)
     }
 
-    /// Jak `open`, ale `allow_newer` pozwala otworzyć bazę o NOWSZYM schemacie (po powrocie do poprzedniej wersji programu).
-    /// To bezpieczne, bo migracje są WYŁĄCZNIE dokładające (nowe tabele, nowe kolumny z wartością domyślną) — starsza wersja
-    /// po prostu nie widzi nowych rzeczy. Migracji wtedy nie uruchamiamy.
+    /// Like `open`, but `allow_newer` allows opening a database with a NEWER schema (after going back to the previous program version).
+    /// That is safe because migrations are PURELY additive (new tables, new columns with a default) — an older version
+    /// simply does not see the new things. We do not run migrations then.
     pub fn open_with(path: &Path, allow_newer: bool) -> Result<Db> {
         Db::init(Connection::open(path)?, allow_newer)
     }
@@ -160,7 +160,7 @@ impl Db {
 
     fn init(mut conn: Connection, allow_newer: bool) -> Result<Db> {
         conn.pragma_update(None, "foreign_keys", true)?;
-        // Genea i Genea Foto mogą pracować na tym samym pliku jednocześnie: zamiast natychmiastowego „database is locked” czekamy do 8 s
+        // Genea and Genea Foto may work on the same file at once: instead of an immediate "database is locked" we wait up to 8 s
         conn.busy_timeout(std::time::Duration::from_secs(8))?;
         let found = migrate::current_version(&conn)?;
         if found > migrate::SCHEMA_VERSION {
@@ -174,13 +174,13 @@ impl Db {
         Ok(Db { conn })
     }
 
-    /// Stały identyfikator tej bazy (nadawany przy tworzeniu, przenosi się z paczką `.genpak`).
+    /// A permanent identifier of this database (assigned at creation, travels with the `.genpak` package).
     pub fn db_id(&self) -> Result<Uuid> {
         let v: String = self.conn.query_row("SELECT value FROM meta WHERE key = 'db_id'", [], |r| r.get(0))?;
         Ok(uuid_of(v))
     }
 
-    /// Spójna kopia całej bazy do nowego pliku (`VACUUM INTO`), bezpieczna przy otwartej bazie.
+    /// A consistent copy of the whole database into a new file (`VACUUM INTO`), safe while the database is open.
     pub fn backup_to(&self, dest: &Path) -> Result<()> {
         if dest.exists() {
             return Err(DbError::Invalid("Plik docelowy kopii już istnieje.".into()));
@@ -193,10 +193,10 @@ impl Db {
         Ok(self.conn.query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0)).optional()?)
     }
 
-    /// Najnowsza wersja programu, która otwierała tę bazę (jak `MaxAppVersion` w wersji C#). Baza bywa wspólna dla kilku
-    /// komputerów i dla Genei z Geneą Foto, więc starsza wersja musi wiedzieć, że ktoś pracował już nowszą.
-    /// Zwraca Some(zapisana), gdy zapisana jest NOWSZA niż `own` — wtedy NIC nie zmienia (decyduje użytkownik).
-    /// Po powrocie do poprzedniej wersji (`lowered`) zapis jest obniżany bez pytania.
+    /// The newest program version that has opened this database. A database is sometimes shared by several
+    /// computers and by Genea with Genea Foto, so an older version must know that someone already worked with a newer one.
+    /// Returns Some(stored) when the stored one is NEWER than `own` — then it changes NOTHING (the user decides).
+    /// After going back to the previous version (`lowered`) the stored value is lowered without asking.
     pub fn record_app_version(&self, own: &str, lowered: bool) -> Result<Option<String>> {
         let stored = self.get_meta("max_app_version")?.unwrap_or_default();
         let cmp = cmp_version(&stored, own);
@@ -217,7 +217,7 @@ impl Db {
         Ok(())
     }
 
-    /// Ścieżki folderów osób we wszystkich drzewach (względne, z `/`); puste pomijane.
+    /// People's folder paths in all trees (relative, with `/`); empty ones skipped.
     pub fn list_person_folders(&self) -> Result<Vec<String>> {
         let mut st =
             self.conn.prepare("SELECT DISTINCT folder_path FROM tree_persons WHERE deleted_at IS NULL AND folder_path <> '' ORDER BY 1")?;
@@ -258,7 +258,7 @@ impl Db {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    /// Dodaje albo aktualizuje miejsce zamieszkania (po `id`).
+    /// Adds or updates a residence (by `id`).
     pub fn save_residence(&self, r: &Residence) -> Result<()> {
         let t = now();
         let coords = format!("{:?}|{:?}", r.latitude, r.longitude);
@@ -341,7 +341,7 @@ impl Db {
         Ok(())
     }
 
-    /// Po zmianie nazwy folderu osoby: aktualizuje ścieżki jej plików (prefiks `old` -> `new`).
+    /// After a person's folder is renamed: updates their file paths (prefix `old` -> `new`).
     pub fn rename_media_prefix(&self, person_id: Uuid, old: &str, new: &str) -> Result<usize> {
         let old_prefix = format!("{old}/");
         let mut n = 0;
@@ -359,7 +359,7 @@ impl Db {
         Ok(n)
     }
 
-    // ---------- pliki ----------
+    // ---------- files ----------
 
     pub fn list_person_media(&self, person_id: Uuid) -> Result<Vec<MediaFile>> {
         Ok(self.list_media_files()?.into_iter().filter(|m| m.person_id == person_id).collect())
@@ -369,7 +369,7 @@ impl Db {
         Ok(self.list_media_files()?.into_iter().find(|m| m.id == id))
     }
 
-    /// Zmienia opis, datę, rodzaj i typ aktu pliku (sam plik na dysku zostaje).
+    /// Changes a file's description, date, kind and record type (the file on disk stays).
     pub fn update_media_meta(&self, id: Uuid, kind: &str, description: &str, date: &str, certificate_type: &str) -> Result<()> {
         let Some(m) = self.get_media(id)? else {
             return Err(DbError::Invalid("Nie ma takiego pliku.".into()));
@@ -383,7 +383,7 @@ impl Db {
         Ok(())
     }
 
-    /// Po nadpisaniu pliku na dysku: nowa treść (suma i rozmiar) oraz opis.
+    /// After a file on disk is overwritten: the new content (hash and size) and the description.
     pub fn update_media_content(&self, id: Uuid, sha256: &str, size: u64, description: &str) -> Result<()> {
         let Some(m) = self.get_media(id)? else {
             return Err(DbError::Invalid("Nie ma takiego pliku.".into()));
@@ -396,14 +396,14 @@ impl Db {
         Ok(())
     }
 
-    /// Usuwa wpis o pliku z bazy (miękko). Plik na dysku NIE jest kasowany.
+    /// Removes a file's database entry (softly). The file on disk is NOT deleted.
     pub fn delete_media(&self, id: Uuid) -> Result<()> {
         let t = now();
         self.conn.execute("UPDATE media_files SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1", params![id.to_string(), t])?;
         Ok(())
     }
 
-    /// Rejestruje plik osoby (ścieżka względna do katalogu danych, z `/`).
+    /// Registers a person's file (a path relative to the data directory, with `/`).
     pub fn add_media_file(&self, m: &MediaFile) -> Result<()> {
         let t = now();
         self.conn.execute(
@@ -427,7 +427,7 @@ impl Db {
         Ok(())
     }
 
-    /// Wszystkie aktywne pliki w bazie (do eksportu paczki).
+    /// All active files in the database (for package export).
     pub fn list_media_files(&self) -> Result<Vec<MediaFile>> {
         let mut st = self.conn.prepare(
             "SELECT id, person_id, file_path, kind, description, date, certificate_type, sha256, size
@@ -449,8 +449,8 @@ impl Db {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    /// Liczby RÓŻNYCH plików (po nazwie, bez wielkości liter) osób z drzewa: akty, zdjęcia, dokumenty.
-    /// Ten sam plik skopiowany kilku osobom ("dotyczy też innych osób") ma osobne rekordy, a liczy się raz.
+    /// Counts of DISTINCT files (by name, case-insensitive) of the tree's people: records, photos, documents.
+    /// The same file copied to several people ("applies to other people too") has separate records but counts once.
     pub fn media_stats(&self, tree_id: Uuid) -> Result<MediaStats> {
         let mut st = self.conn.prepare(
             "SELECT m.file_path, m.kind, m.certificate_type FROM media_files m
@@ -475,7 +475,7 @@ impl Db {
         Ok(MediaStats { certificates: certs.len(), photos: photos.len(), documents: docs.len() })
     }
 
-    /// PRAGMA integrity_check: pusta lista = baza jest w porządku, inaczej opisy znalezionych problemów.
+    /// PRAGMA integrity_check: an empty list = the database is fine, otherwise descriptions of the problems found.
     pub fn integrity_problems(&self) -> Result<Vec<String>> {
         let mut st = self.conn.prepare("PRAGMA integrity_check")?;
         let rows: Vec<String> = st.query_map([], |r| r.get::<_, String>(0))?.collect::<std::result::Result<_, _>>()?;
@@ -486,15 +486,15 @@ impl Db {
         Ok(self.conn.query_row("PRAGMA user_version", [], |r| r.get(0))?)
     }
 
-    // ---------- drzewa ----------
+    // ---------- trees ----------
 
     pub fn create_tree(&self, name: &str) -> Result<Tree> {
         self.create_tree_in(name, None)
     }
 
-    /// Nowe drzewo z WYBRANYM folderem (jeden człon, wewnątrz katalogu danych — ścieżki w bazie zostają względne).
-    /// Folder może już istnieć, np. skopiowany z wersji 1: foldery osób o zgodnych nazwach zostaną wtedy użyte ponownie.
-    /// Folder używany przez inne drzewo i foldery techniczne (`kopie`, `cache`) są odrzucane.
+    /// A new tree with a CHOSEN folder (a single segment, inside the data directory — database paths stay relative).
+    /// The folder may already exist, e.g. copied from version 1: person folders with matching names are then reused.
+    /// A folder used by another tree and technical folders (`kopie`, `cache`) are rejected.
     pub fn create_tree_in(&self, name: &str, folder: Option<&str>) -> Result<Tree> {
         let name = name.trim();
         let folder = match folder.map(str::trim).filter(|f| !f.is_empty()) {
@@ -538,9 +538,9 @@ impl Db {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    /// Usuwa drzewo. Osoby tylko z tego drzewa są usuwane (miękko, razem z ich
-    /// relacjami); osoby współdzielone z innymi drzewami są tylko odpinane.
-    /// Zwraca (usunięte, odpięte).
+    /// Deletes a tree. People only in this tree are deleted (softly, together with their
+    /// relationships); people shared with other trees are only detached.
+    /// Returns (deleted, detached).
     pub fn delete_tree(&mut self, tree_id: Uuid) -> Result<(usize, usize)> {
         let t = now();
         let tx = self.conn.transaction()?;
@@ -568,7 +568,7 @@ impl Db {
         Ok((removed, detached))
     }
 
-    /// Wykonuje `f` w jednej transakcji: błąd cofa wszystko, co `f` zapisało do bazy.
+    /// Runs `f` in a single transaction: an error rolls back everything `f` wrote to the database.
     pub fn with_transaction<T>(&self, f: impl FnOnce(&Db) -> Result<T>) -> Result<T> {
         self.conn.execute_batch("BEGIN IMMEDIATE")?;
         match f(self) {
@@ -583,7 +583,7 @@ impl Db {
         }
     }
 
-    /// Zapamiętuje identyfikator osoby z pliku GEDCOM w obrębie drzewa.
+    /// Remembers a person's GEDCOM file identifier within a tree.
     pub fn set_gedcom_id(&self, tree_id: Uuid, person_id: Uuid, gedcom_id: &str) -> Result<()> {
         self.conn.execute(
             "UPDATE tree_persons SET gedcom_id = ?3 WHERE tree_id = ?1 AND person_id = ?2 AND deleted_at IS NULL",
@@ -592,7 +592,7 @@ impl Db {
         Ok(())
     }
 
-    /// Osoba z danego drzewa zaimportowana wcześniej pod tym identyfikatorem GEDCOM.
+    /// A person of the given tree imported earlier under this GEDCOM identifier.
     pub fn find_person_by_gedcom(&self, tree_id: Uuid, gedcom_id: &str) -> Result<Option<Uuid>> {
         let id: Option<String> = self
             .conn
@@ -605,7 +605,7 @@ impl Db {
         Ok(id.map(uuid_of))
     }
 
-    // ---------- osoby ----------
+    // ---------- people ----------
 
     pub fn insert_person(&self, p: &Person) -> Result<()> {
         let t = now();
@@ -694,7 +694,7 @@ impl Db {
             .optional()?)
     }
 
-    /// Osoby drzewa posortowane po nazwisku i imieniu.
+    /// A tree's people sorted by surname and first name.
     pub fn list_persons(&self, tree_id: Uuid) -> Result<Vec<Person>> {
         let sql = format!(
             "{PERSON_SELECT} WHERE deleted_at IS NULL AND id IN
@@ -706,7 +706,7 @@ impl Db {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    /// Dodaje osobę do drzewa (z folderem względnym). Powtórne dodanie jest bezpieczne.
+    /// Adds a person to a tree (with a relative folder). Adding again is safe.
     pub fn add_person_to_tree(&self, tree_id: Uuid, person_id: Uuid, folder_path: &str) -> Result<()> {
         let t = now();
         self.conn.execute(
@@ -717,7 +717,7 @@ impl Db {
         Ok(())
     }
 
-    /// Drzewa, do których należy osoba, wraz z ich folderami.
+    /// The trees a person belongs to, with their folders.
     pub fn person_trees(&self, person_id: Uuid) -> Result<Vec<(Tree, String)>> {
         let mut st = self.conn.prepare(
             "SELECT t.id, t.name, tp.folder_path, t.folder_name FROM tree_persons tp JOIN trees t ON t.id = tp.tree_id
@@ -727,7 +727,7 @@ impl Db {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    /// Zapisuje nową (względną) ścieżkę folderu osoby w danym drzewie.
+    /// Saves a person's new (relative) folder path in a given tree.
     pub fn set_folder_path(&self, tree_id: Uuid, person_id: Uuid, folder_path: &str) -> Result<()> {
         self.conn.execute(
             "UPDATE tree_persons SET folder_path = ?3, modified_at = ?4, hash = ?5
@@ -737,9 +737,9 @@ impl Db {
         Ok(())
     }
 
-    /// Usuwa osobę z drzewa. Jeśli nie należy do żadnego innego drzewa, jest usuwana
-    /// całkowicie (miękko, z relacjami i danymi), w przeciwnym razie tylko odpinana.
-    /// Zwraca `true`, gdy osoba została usunięta.
+    /// Removes a person from a tree. If they belong to no other tree, they are deleted
+    /// entirely (softly, with relationships and data), otherwise only detached.
+    /// Returns `true` when the person was deleted.
     pub fn remove_person_from_tree(&mut self, tree_id: Uuid, person_id: Uuid) -> Result<bool> {
         let t = now();
         let (tid, pid) = (tree_id.to_string(), person_id.to_string());
@@ -758,16 +758,16 @@ impl Db {
         Ok(!still_used)
     }
 
-    // ---------- relacje ----------
+    // ---------- relationships ----------
 
-    /// Tworzy relację; duplikat (ten sam rodzaj i ta sama para; dla małżeństwa
-    /// niezależnie od kolejności) jest pomijany i zwracany jest istniejący identyfikator.
+    /// Creates a relationship; a duplicate (the same kind and the same pair; for a marriage
+    /// regardless of order) is skipped and the existing identifier is returned.
     pub fn add_relationship(&self, person1: Uuid, person2: Uuid, kind: RelationKind) -> Result<Uuid> {
         Ok(self.add_relationship_ext(person1, person2, kind, "", "")?.0)
     }
 
-    /// Jak `add_relationship`, ale z datą i miejscem (np. ślubu). Zwraca `(id, czy_utworzona)`.
-    /// Dla istniejącej relacji uzupełnia datę/miejsce tylko wtedy, gdy były puste.
+    /// Like `add_relationship`, but with a date and place (e.g. of a wedding). Returns `(id, was_created)`.
+    /// For an existing relationship it fills in the date/place only if they were empty.
     pub fn add_relationship_ext(&self, person1: Uuid, person2: Uuid, kind: RelationKind, date: &str, place: &str) -> Result<(Uuid, bool)> {
         if person1 == person2 {
             return Err(DbError::Invalid("Osoba nie może być powiązana sama ze sobą.".into()));
@@ -807,7 +807,7 @@ impl Db {
         Ok(())
     }
 
-    /// Zmienia datę, miejsce i uwagi relacji (np. ślubu).
+    /// Changes a relationship's date, place and notes (e.g. of a wedding).
     pub fn update_relationship(&self, id: Uuid, date: &str, place: &str, notes: &str) -> Result<()> {
         let (a, b, kind): (String, String, String) = self
             .conn
@@ -825,7 +825,7 @@ impl Db {
         Ok(())
     }
 
-    /// Czy `ancestor` jest przodkiem (rodzicem, dziadkiem…) osoby `person`.
+    /// Whether `ancestor` is an ancestor (parent, grandparent…) of `person`.
     pub fn is_ancestor(&self, ancestor: Uuid, person: Uuid) -> Result<bool> {
         Ok(self.conn.query_row(
             "WITH RECURSIVE anc(id) AS (
@@ -848,7 +848,7 @@ impl Db {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    /// Rodzice, małżonkowie i dzieci osoby (w tej kolejności). Dzieci po roku urodzenia.
+    /// A person's parents, spouses and children (in that order). Children by birth year.
     pub fn family_of(&self, person_id: Uuid) -> Result<Vec<FamilyMember>> {
         let mut out: Vec<FamilyMember> = Vec::new();
         for (id, kind, p1, p2, date, place, notes) in self.relationship_rows(person_id)? {
@@ -871,7 +871,7 @@ impl Db {
         out.sort_by(|a, b| {
             rank(a).cmp(&rank(b)).then_with(|| {
                 if a.role == "parent" {
-                    // ojciec przed matką
+                    // father before mother
                     (a.person.gender != Gender::Male).cmp(&(b.person.gender != Gender::Male))
                 } else {
                     year(a).cmp(&year(b))
@@ -901,9 +901,9 @@ impl Db {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    /// Łączy dwie istniejące osoby jako krewnych. `relation` mówi, kim jest `relative` względem
-    /// `person`. Dla dziecka można podać drugiego rodzica. Wszystko jest sprawdzane PRZED zapisem:
-    /// bez pętli w rodzie (nikt nie jest własnym przodkiem) i z najwyżej dwojgiem rodziców.
+    /// Links two existing people as relatives. `relation` says who `relative` is relative to
+    /// `person`. For a child the other parent can be given. Everything is checked BEFORE saving:
+    /// no loops in a lineage (nobody is their own ancestor) and at most two parents.
     pub fn link_relative(&self, person: Uuid, relative: Uuid, relation: Relation, other_parent: Option<Uuid>) -> Result<usize> {
         let mut created = 0;
         if person == relative {
@@ -951,7 +951,7 @@ impl Db {
         Ok(created)
     }
 
-    /// Sprawdza, czy `parent` może zostać rodzicem `child`.
+    /// Checks whether `parent` may become a parent of `child`.
     fn check_parent(&self, parent: Uuid, child: Uuid) -> Result<()> {
         if self.is_ancestor(child, parent)? {
             return Err(DbError::Invalid("To utworzyłoby pętlę w rodzie: rodzicem nie może zostać potomek tej osoby.".into()));
@@ -963,7 +963,7 @@ impl Db {
         Ok(())
     }
 
-    /// Relacje, w których występuje osoba: (id, rodzaj, osoba1, osoba2).
+    /// Relationships a person appears in: (id, kind, person1, person2).
     pub fn person_relationships(&self, person_id: Uuid) -> Result<Vec<(Uuid, RelationKind, Uuid, Uuid)>> {
         let mut st = self.conn.prepare(
             "SELECT id, kind, person1_id, person2_id FROM relationships
@@ -1024,7 +1024,7 @@ mod folder_tests {
 
     #[test]
     fn backfill_folderu_z_istniejacych_sciezek_osob() {
-        // Odtwarzamy sytuację po migracji z Windows: drzewo bez folder_name, osoby ze ścieżkami pod „Rodzina_Testowa”.
+        // We recreate the situation after migrating from the earlier version: a tree without folder_name, people with paths under "Rodzina_Testowa".
         let db = Db::open_in_memory().unwrap();
         let t = db.create_tree("Rodzina Testowa").unwrap();
         for (i, rel) in ["Rodzina_Testowa/Kowalski/Kowalski_Jan", "Rodzina_Testowa/Nowak/Nowak_Ewa", "Inny/X/Y", ""].iter().enumerate() {
@@ -1035,8 +1035,8 @@ mod folder_tests {
         db.conn.execute("UPDATE trees SET folder_name = ''", []).unwrap();
         let backfill = include_str!("../migrations/0008_tree_folder.sql").split("-- BACKFILL").nth(1).unwrap().split_once('\n').unwrap().1;
         db.conn.execute_batch(backfill).unwrap();
-        assert_eq!(db.list_trees().unwrap()[0].folder, "Rodzina_Testowa"); // najczęstszy pierwszy element
-                                                                           // puste folder_name (stara baza bez osób) → folder z nazwy
+        assert_eq!(db.list_trees().unwrap()[0].folder, "Rodzina_Testowa"); // the most frequent first element
+                                                                           // an empty folder_name (an old database without people) → a folder from the name
         db.conn.execute("UPDATE trees SET folder_name = ''", []).unwrap();
         assert_eq!(db.list_trees().unwrap()[0].folder, "Rodzina Testowa");
     }

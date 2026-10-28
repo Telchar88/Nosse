@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Kontrola plików i folderów drzewa (tylko ODCZYT; nic nie naprawia ani nie przenosi). Port zasad „Kontroli plików
-//! i folderów” wersji Windows (pkt 55): rozjazd `folder_path` ↔ miejsce zapisu plików był błędem CICHYM, a ta kontrola
-//! zamienia tę klasę problemów w listę. Sprawdza: brak pliku na dysku, plik poza folderem swojej osoby, brak folderu osoby,
-//! nazwę folderu nieaktualną względem danych osoby (kosmetyka) oraz pliki w folderze osoby bez rekordu w bazie.
+//! The check of a tree's files and folders (READ-ONLY; repairs and moves nothing). A drift between `folder_path` and
+//! where files are written was a SILENT bug, and this check turns that class of problems
+//! into a list. It checks: a file missing on disk, a file outside its person's folder, a missing person folder,
+//! a folder name out of date relative to the person's data (cosmetic), and files in a person's folder with no database record.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -19,7 +19,7 @@ impl Db {
         let tree = self.list_trees()?.into_iter().find(|t| t.id == tree_id);
         let tree_folder = tree.map(|t| t.folder).unwrap_or_default();
 
-        // Osoby drzewa i ich foldery (we wszystkich drzewach, do sprawdzania „poza folderem osoby”).
+        // The tree's people and their folders (in all trees, for checking "outside the person's folder").
         let mut st = self.conn.prepare(
             "SELECT p.id, p.first_name, p.last_name, p.birth_year, tp.folder_path, tp.tree_id
                FROM persons p JOIN tree_persons tp ON tp.person_id = p.id AND tp.deleted_at IS NULL
@@ -63,7 +63,7 @@ impl Db {
             issues.push(Issue { person_id: id, person_name: names.get(&id).cloned().unwrap_or_default(), code, severity, args });
         };
 
-        // Pliki zarejestrowane w bazie (cała baza: ten sam plik bywa podpięty pod osoby z różnych drzew).
+        // Files registered in the database (the whole database: the same file can be attached to people from different trees).
         let mut registered: HashSet<String> = HashSet::new();
         let mut st = self.conn.prepare("SELECT person_id, file_path FROM media_files WHERE deleted_at IS NULL")?;
         let media: Vec<(Uuid, String)> =
@@ -73,7 +73,7 @@ impl Db {
         }
         for (person, path) in &media {
             if !names.contains_key(person) {
-                continue; // plik osoby spoza tego drzewa
+                continue; // a file of a person outside this tree
             }
             if !data_dir.join(path).is_file() {
                 push(*person, "file_missing", "error", vec![path.clone()]);
@@ -87,7 +87,7 @@ impl Db {
             }
         }
 
-        // Foldery osób tego drzewa.
+        // The folders of this tree's people.
         for r in rows.iter().filter(|r| r.in_this_tree && !r.folder.is_empty()) {
             let dir = data_dir.join(&r.folder);
             if !dir.is_dir() {

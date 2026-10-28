@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Podgląd scalania dla wszystkich grup duplikatów drzew: cargo run -p genea-db --example merge_preview -- <KOPIA.sqlite>
-//! Każde scalenie jest wykonywane na próbę i WYCOFYWANE (dry-run). Używaj KOPII pliku (otwarcie bazy uruchamia migracje).
+//! A merge preview for all groups of tree duplicates: cargo run -p genea-db --example merge_preview -- <COPY.sqlite>
+//! Each merge is run as a trial and ROLLED BACK (dry-run). Use a COPY of the file (opening the database runs migrations).
 
 fn main() {
     let path = std::env::args().nth(1).expect("podaj ścieżkę do KOPII bazy");
@@ -16,7 +16,7 @@ fn main() {
             }
         }
     }
-    // sprawdzenie, że podgląd niczego nie zmienił
+    // a check that the preview changed nothing
     let n: usize = db.list_trees().unwrap().iter().map(|t| db.list_persons(t.id).unwrap().len()).sum();
     println!("osób po podglądach: {n} (powinno być bez zmian: 1268)");
 }

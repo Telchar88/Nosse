@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Fakty z życia osoby: zdarzenia, uczestnicy (chrzestni, świadkowie) i źródła.
-//! Zapis przez `raw_upsert` (te same kolumny i skrót co w synchronizacji `.genpak`); usuwanie miękkie (`deleted_at`).
+//! A person's life facts: events, participants (godparents, witnesses) and sources.
+//! Written through `raw_upsert` (the same columns and hash as in `.genpak` synchronization); deletion is soft (`deleted_at`).
 
 use std::collections::BTreeMap;
 
@@ -35,7 +35,7 @@ impl Db {
         self.raw_upsert(table, &row)
     }
 
-    // ---------- źródła ----------
+    // ---------- sources ----------
 
     pub fn list_sources(&self) -> Result<Vec<SourceListItem>> {
         let mut st = self.conn.prepare(
@@ -89,7 +89,7 @@ impl Db {
         )
     }
 
-    /// Usuwa źródło (miękko) i odłącza je od faktów, które się na nie powoływały.
+    /// Deletes a source (softly) and detaches it from the facts that cited it.
     pub fn delete_source(&self, id: Uuid) -> Result<()> {
         let t = now();
         let id = id.to_string();
@@ -121,7 +121,7 @@ impl Db {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    /// Uczestnicy zdarzenia (`column` = "event_id") albo małżeństwa (`column` = "relationship_id").
+    /// Participants of an event (`column` = "event_id") or a marriage (`column` = "relationship_id").
     fn participants_by(&self, column: &str, owner: Uuid) -> Result<Vec<ParticipantRecord>> {
         let mut st = self.conn.prepare(&format!(
             "SELECT id, role, person_id, name, notes FROM event_participants WHERE {column} = ?1 AND deleted_at IS NULL ORDER BY created_at, id"
@@ -138,7 +138,7 @@ impl Db {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    /// Zastępuje uczestników właściciela (miękko usuwa dotychczasowych, dodaje nowych). Pomija puste wiersze.
+    /// Replaces the owner's participants (softly deletes the existing ones, adds the new ones). Skips empty rows.
     fn replace_participants(&self, column: &str, owner: Uuid, list: &[ParticipantRecord]) -> Result<()> {
         let t = now();
         self.conn.execute(
@@ -199,7 +199,7 @@ impl Db {
         Ok(())
     }
 
-    /// Dane małżeństwa (relacja Spouse): data, miejsce, uwagi, źródło i świadkowie.
+    /// Marriage data (a Spouse relationship): date, place, notes, source and witnesses.
     pub fn save_marriage(
         &self,
         relationship_id: Uuid,
@@ -219,7 +219,7 @@ impl Db {
         })
     }
 
-    // ---------- widok faktów osoby ----------
+    // ---------- a person's facts view ----------
 
     fn display_name(&self, id: Uuid) -> String {
         self.conn
@@ -258,8 +258,8 @@ impl Db {
             .collect()
     }
 
-    /// Zdarzenia i małżeństwa osoby jako jedna lista + znaczniki „ma źródło” przy dacie urodzenia/zgonu.
-    /// `certified` (akty w plikach) uzupełnia warstwa aplikacji, bo wymaga sprawdzenia dysku.
+    /// A person's events and marriages as one list + "has a source" markers next to the birth/death date.
+    /// `certified` (records among the files) is filled in by the application layer, because it requires checking the disk.
     pub fn person_facts(&self, person_id: Uuid) -> Result<FactsView> {
         let mut facts = Vec::new();
         for e in self.list_events(person_id)? {
@@ -303,7 +303,7 @@ impl Db {
                 certified: false,
             });
         }
-        // Znacznik „ma źródło”: urodzenie ← chrzest/urodzenie; zgon ← zgon, a gdy go brak, pochówek.
+        // The "has a source" marker: birth ← baptism/birth; death ← death, and when missing, burial.
         let has_source =
             |kinds: &[&str]| facts.iter().any(|f| f.owner == "event" && kinds.contains(&f.kind.as_str()) && f.source_id.is_some());
         let badge = |kinds: &[&str]| if has_source(kinds) { "source".to_string() } else { String::new() };

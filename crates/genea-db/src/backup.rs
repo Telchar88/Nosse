@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Kopie zapasowe bazy (port zasad z `DbBackupService.cs`, pkt 38 i 61 opisu wersji C#).
+//! Database backups.
 //!
-//! Kopia to spójny plik SQLite (`VACUUM INTO`), nazwany `Genea_rrrrMMdd_ggmmss.sqlite`. Rotacja dotyczy WYŁĄCZNIE
-//! nazw ściśle w tym formacie; kopia z dopiskiem (`Genea_rrrrMMdd_ggmmss_dopisek.sqlite`, np. ręczna „przed testem”)
-//! jest nietykalna. Czas kopii bierzemy z NAZWY (data modyfikacji potrafi się zmienić przy synchronizacji chmurą).
-//! Zostaje SUMA: `keep_count` najnowszych + najnowsza z każdego z ostatnich `keep_days` dni
-//! + najnowsza z każdego z ostatnich `keep_months` miesięcy.
+//! A backup is a consistent SQLite file (`VACUUM INTO`) named `Genea_yyyyMMdd_HHmmss.sqlite`. Rotation applies ONLY to
+//! names strictly in this format; a backup with a suffix (`Genea_yyyyMMdd_HHmmss_suffix.sqlite`, e.g. a manual "before a test" one)
+//! is untouchable. The backup's time is taken from the NAME (the modification date can change under cloud sync).
+//! What stays is a SUM: the `keep_count` newest + the newest of each of the last `keep_days` days
+//! + the newest of each of the last `keep_months` months.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -22,9 +22,9 @@ const STAMP: &str = "%Y%m%d_%H%M%S";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackupSettings {
-    /// Kopia przy starcie aplikacji.
+    /// A backup at application startup.
     pub enabled: bool,
-    /// Pusty = folder domyślny (`<katalog danych>/kopie`).
+    /// Empty = the default folder (`<data dir>/kopie`).
     pub folder: String,
     pub keep_count: u32,
     pub keep_days: u32,
@@ -41,9 +41,9 @@ impl Default for BackupSettings {
 pub struct BackupFile {
     pub name: String,
     pub size: u64,
-    /// Czas z nazwy (rrrr-MM-dd gg:mm:ss) albo pusty, gdy nazwa nie ma znacznika.
+    /// The time from the name (yyyy-MM-dd HH:mm:ss) or empty when the name has no timestamp.
     pub created: String,
-    /// Kopia nietykalna dla rotacji (ręczna / z dopiskiem / obca nazwa).
+    /// A backup untouchable by rotation (manual / with a suffix / a foreign name).
     pub manual: bool,
 }
 
@@ -67,7 +67,7 @@ fn sanitize_suffix(s: &str) -> String {
         .to_string()
 }
 
-/// Czas z nazwy w PEŁNYM formacie automatycznym (bez dopisku); inne nazwy → None.
+/// The time from the name in the FULL automatic format (no suffix); other names → None.
 pub fn parse_auto_name(name: &str) -> Option<NaiveDateTime> {
     let stamp = name.strip_prefix(PREFIX)?.strip_suffix(EXT)?;
     if stamp.len() != 15 {
@@ -76,7 +76,7 @@ pub fn parse_auto_name(name: &str) -> Option<NaiveDateTime> {
     NaiveDateTime::parse_from_str(stamp, STAMP).ok()
 }
 
-/// Które nazwy zostają (czysta funkcja, testowalna bez plików).
+/// Which names stay (a pure function, testable without files).
 pub fn select_to_keep(
     items: &[(String, NaiveDateTime)],
     now: NaiveDateTime,
@@ -85,14 +85,14 @@ pub fn select_to_keep(
     keep_months: u32,
 ) -> HashSet<String> {
     let mut sorted: Vec<&(String, NaiveDateTime)> = items.iter().collect();
-    sorted.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| b.0.cmp(&a.0))); // od najnowszej
+    sorted.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| b.0.cmp(&a.0))); // from the newest
     let mut keep: HashSet<String> = sorted.iter().take(keep_count as usize).map(|i| i.0.clone()).collect();
 
     let today = now.date();
     let mut by_day: HashMap<chrono::NaiveDate, &str> = HashMap::new();
     let mut by_month: HashMap<(i32, u32), &str> = HashMap::new();
     for (name, t) in &sorted {
-        by_day.entry(t.date()).or_insert(name.as_str()); // pierwsza w kolejności = najnowsza tego dnia
+        by_day.entry(t.date()).or_insert(name.as_str()); // first in order = the newest of that day
         by_month.entry((t.year(), t.month())).or_insert(name.as_str());
     }
     for (day, name) in &by_day {
@@ -112,8 +112,8 @@ pub fn select_to_keep(
     keep
 }
 
-/// Ustawienia kopii i folder kopii zapisane przez Geneę w `<katalog danych>/settings.json` (pusty folder = `<katalog danych>/kopie`).
-/// Używa tego Genea Foto, żeby kopia przed aktualizacją trafiła tam, gdzie wszystkie inne.
+/// The backup settings and backup folder saved by Genea in `<data dir>/settings.json` (an empty folder = `<data dir>/kopie`).
+/// Genea Foto uses this so that a pre-update backup lands where all the others do.
 pub fn settings_of_data_dir(data_dir: &Path) -> (BackupSettings, PathBuf) {
     let v: serde_json::Value =
         std::fs::read_to_string(data_dir.join("settings.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
@@ -122,7 +122,7 @@ pub fn settings_of_data_dir(data_dir: &Path) -> (BackupSettings, PathBuf) {
     (s, folder)
 }
 
-/// Lista plików w folderze kopii (najnowsze pierwsze).
+/// The list of files in the backup folder (newest first).
 pub fn list(folder: &Path) -> Vec<BackupFile> {
     let mut out = Vec::new();
     let Ok(rd) = std::fs::read_dir(folder) else { return out };
@@ -145,7 +145,7 @@ pub fn list(folder: &Path) -> Vec<BackupFile> {
     out
 }
 
-/// Usuwa nadmiarowe kopie automatyczne. Zwraca liczbę skasowanych.
+/// Removes excess automatic backups. Returns the number deleted.
 pub fn cleanup(folder: &Path, s: &BackupSettings, now: NaiveDateTime) -> usize {
     let items: Vec<(String, NaiveDateTime)> =
         list(folder).into_iter().filter_map(|f| parse_auto_name(&f.name).map(|t| (f.name, t))).collect();
@@ -159,13 +159,13 @@ pub fn cleanup(folder: &Path, s: &BackupSettings, now: NaiveDateTime) -> usize {
     removed
 }
 
-/// Robi kopię bazy do `folder` (tworzy go w razie potrzeby) i, dla kopii automatycznej (bez dopisku), czyści stare.
+/// Makes a database backup into `folder` (creating it if needed) and, for an automatic backup (no suffix), cleans up old ones.
 pub fn run(db: &Db, folder: &Path, suffix: Option<&str>, s: &BackupSettings, now: NaiveDateTime) -> Result<PathBuf, DbError> {
     std::fs::create_dir_all(folder)
         .map_err(|e| DbError::Invalid(format!("Nie można utworzyć folderu kopii „{}”: {e}", folder.display())))?;
     let dest = folder.join(backup_name(now, suffix));
     if dest.exists() {
-        return Ok(dest); // druga kopia w tej samej sekundzie — ta sama zawartość
+        return Ok(dest); // a second backup in the same second — the same content
     }
     db.backup_to(&dest)?;
     if suffix.map(|x| x.trim().is_empty()).unwrap_or(true) {
@@ -206,14 +206,14 @@ mod tests {
             }
         }
         let keep = select_to_keep(&items, now, 10, 14, 12);
-        // 10 najnowszych + po jednej z 14 dni + po jednej z 12 miesięcy, z nakładaniem się: kilkadziesiąt, nie setki
+        // the 10 newest + one from each of 14 days + one from each of 12 months, overlapping: a few dozen, not hundreds
         assert!(keep.len() >= 25 && keep.len() <= 45, "zostaje {}", keep.len());
-        assert!(keep.contains(&backup_name(now - Duration::hours(1), None))); // najnowsza (19:00 dziś)
-                                                                              // najnowsza kopia z dnia sprzed 10 dni zostaje, a starsza z tego samego dnia nie (poza 10 najnowszymi)
+        assert!(keep.contains(&backup_name(now - Duration::hours(1), None))); // the newest (19:00 today)
+                                                                              // the newest backup from the day 10 days ago stays, and an older one from the same day does not (apart from the 10 newest)
         let d10 = (now - Duration::days(10)).date();
         assert!(keep.contains(&backup_name(d10.and_hms_opt(19, 0, 0).unwrap(), None)));
         assert!(!keep.contains(&backup_name(d10.and_hms_opt(8, 0, 0).unwrap(), None)));
-        // sprzed 100 dni: tylko po jednej na miesiąc
+        // from 100 days ago: only one per month
         let old: Vec<_> = items.iter().filter(|i| (now - i.1).num_days() > 100 && keep.contains(&i.0)).collect();
         let months: HashSet<_> = old.iter().map(|i| (i.1.year(), i.1.month())).collect();
         assert_eq!(old.len(), months.len());
@@ -248,7 +248,7 @@ mod tests {
         assert_eq!(names.iter().filter(|n| parse_auto_name(n).is_some()).count(), 2); // nowa + 1 najnowsza z dawnych
         assert!(names.contains(&"Genea_20200101_000000_przed_testem.sqlite".to_string()));
         assert!(dir.path().join("obcy.txt").exists());
-        // ręczna kopia z dopiskiem nie uruchamia rotacji
+        // a manual backup with a suffix does not trigger rotation
         let before = list(dir.path()).len();
         run(&db, dir.path(), Some("przed zmiana"), &s, now + Duration::hours(1)).unwrap();
         assert_eq!(list(dir.path()).len(), before + 1);

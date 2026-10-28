@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Odciski twarzy i ramki twarzy na zdjęciach — tabele `face_embeddings` i `photo_face_marks`, WSPÓLNE z aplikacją do zdjęć
-//! („Genea Foto”). Wektor = float32 little-endian w base64. Odciski z RÓŻNYCH modeli są nieporównywalne, dlatego każdy ma `model_name`.
-//! Zapisujemy wyłącznie odciski POTWIERDZONE przez człowieka; odrzucenie podpowiedzi to odcisk `is_negative`.
+//! Face embeddings and face boxes on photos — the `face_embeddings` and `photo_face_marks` tables, SHARED with the photo application
+//! ("Genea Foto"). A vector = little-endian float32 in base64. Embeddings from DIFFERENT models are not comparable, so each has a `model_name`.
+//! We save only embeddings CONFIRMED by a human; rejecting a hint is an `is_negative` embedding.
 
 use std::collections::BTreeMap;
 
@@ -56,7 +56,7 @@ fn new_row(fields: Vec<(&str, String)>) -> RawRow {
 }
 
 impl Db {
-    /// Odciski (bez usuniętych). `model` = tylko z tego modelu (do porównań); `None` = wszystkie (np. okno „Pamięć twarzy”).
+    /// Embeddings (excluding deleted ones). `model` = only from this model (for comparisons); `None` = all (e.g. the "Face memory" window).
     pub fn list_face_embeddings(&self, model: Option<&str>) -> Result<Vec<FaceEmbedding>> {
         Ok(self
             .raw_rows("face_embeddings")?
@@ -110,8 +110,8 @@ impl Db {
         Ok(())
     }
 
-    /// Ramka twarzy osoby na zdjęciu o danej TREŚCI (rozmiar + SHA-256 szesnastkowo wielkimi literami — jak `PhotoFaceService::identify`
-    /// w aplikacji Genea). Jedna ramka na osobę na zdjęciu: istniejąca jest aktualizowana.
+    /// A person's face box on a photo of a given CONTENT (size + SHA-256 in uppercase hex — like `PhotoFaceService::identify`
+    /// in the Genea application). One box per person per photo: an existing one is updated.
     #[allow(clippy::too_many_arguments)]
     pub fn upsert_face_mark(
         &self,
@@ -163,7 +163,7 @@ mod tests {
         assert!(db.list_face_embeddings(Some("inny_model")).unwrap()[0].is_negative);
         db.delete_face_embedding(&id).unwrap();
         assert_eq!(db.list_face_embeddings(None).unwrap().len(), 1);
-        // ramka: ponowny zapis tego samego zdjęcia i osoby aktualizuje, a nie dubluje
+        // a box: saving the same photo and person again updates rather than duplicates
         db.upsert_face_mark("p1", 1000, "abcd", "a.jpg", 1, 2, 3, 4).unwrap();
         db.upsert_face_mark("p1", 1000, "ABCD", "a.jpg", 10, 20, 30, 40).unwrap();
         let marks: Vec<_> = db.raw_rows("photo_face_marks").unwrap().into_iter().filter(|r| r.deleted_at.is_none()).collect();

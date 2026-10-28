@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Kontrola danych drzewa: szuka SPRZECZNOŚCI (błędów), a nie braków. Nic nie zapisuje.
-//! Port zasad „Kontroli danych” z wersji Windows (pkt 48a jej opisu). Daty są tekstem, więc porównujemy TYLKO te,
-//! z których udało się odczytać ROK; „ok. 1918” nie powoduje fałszywych alarmów, po prostu bywa pomijane.
+//! The tree data check: looks for CONTRADICTIONS (errors), not gaps. Writes nothing.
+//! Dates are text, so we compare ONLY those from which a YEAR could be read;
+//! "ok. 1918" causes no false alarms, it is simply sometimes skipped.
 
 use std::collections::HashMap;
 
@@ -12,13 +12,13 @@ use uuid::Uuid;
 
 use crate::repo::{uuid_of, Db, Result};
 
-/// Kod problemu + argumenty do tłumaczenia po stronie interfejsu (klucze `chk.<kod>`).
+/// The problem code + arguments for translation on the UI side (keys `chk.<code>`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Issue {
     pub person_id: Uuid,
     pub person_name: String,
     pub code: &'static str,
-    /// "error" (sprzeczność), "warning" (podejrzane), "info" (do wiadomości).
+    /// "error" (a contradiction), "warning" (suspicious), "info" (for information).
     pub severity: &'static str,
     pub args: Vec<String>,
 }
@@ -29,9 +29,9 @@ struct P {
     gender: String,
     birth: Option<i32>,
     death: Option<i32>,
-    /// Pole „rok urodzenia” różne od roku z daty (osobna kategoria).
+    /// The "birth year" field differs from the year in the date (a separate category).
     year_field_mismatch: Option<(i32, i32)>,
-    /// „1900” bez daty: wartość domyślna starej kontrolki, a nie wiedza — nie wyciągamy z niej wniosków.
+    /// "1900" without a date: an old control's default value, not knowledge — we draw no conclusions from it.
     suspicious_default_year: bool,
 }
 
@@ -88,7 +88,7 @@ impl Db {
         };
         let y = |v: i32| v.to_string();
 
-        // Pojedyncze osoby.
+        // Single people.
         for p in people.values() {
             if let (Some(b), Some(d)) = (p.birth, p.death) {
                 if d < b {
@@ -105,7 +105,7 @@ impl Db {
             }
         }
 
-        // Relacje między osobami z drzewa.
+        // Relationships between people in the tree.
         let mut st = self.conn.prepare(
             "SELECT person1_id, person2_id, kind, date FROM relationships WHERE deleted_at IS NULL
                 AND person1_id IN (SELECT person_id FROM tree_persons WHERE tree_id = ?1 AND deleted_at IS NULL)
@@ -145,7 +145,7 @@ impl Db {
                         }
                     }
                     if let (Some(pd), Some(cb)) = (parent.death, child.birth) {
-                        // Ojciec może zmarć na krótko przed narodzinami dziecka (do roku); matka nie.
+                        // A father may die shortly before the child's birth (up to a year); a mother may not.
                         let slack = if parent.gender == "Male" { 1 } else { 0 };
                         if cb > pd + slack {
                             push(child, "born_after_parent_death", "error", vec![parent.name.clone(), y(cb), y(pd)]);

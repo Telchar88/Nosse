@@ -17,7 +17,7 @@ fn ksiega_zaklada_sie_odswieza_i_pamieta_miejsce_a_zakladka_stop_jest_jedna() {
 
     db.scan_book_position(&b.id, "a2.jpg", 1).unwrap();
 
-    // ponowne otwarcie: przybył jeden plik, jeden zniknął; miejsce z poprzedniej sesji zapamiętane
+    // opening again: one file added, one vanished; the position from the previous session remembered
     let b2 = db.scan_book_open("d:/ksiegi/m", "inna nazwa", &names(&["a1.jpg", "a2.jpg", "a11.jpg"])).unwrap();
     assert_eq!(b2.id, b.id, "ta sama księga, wielkość liter w ścieżce bez znaczenia");
     assert!(!b2.is_new);
@@ -26,7 +26,7 @@ fn ksiega_zaklada_sie_odswieza_i_pamieta_miejsce_a_zakladka_stop_jest_jedna() {
     assert_eq!(b2.name, "Lipnica M");
     assert_eq!(db.list_scan_books().unwrap().len(), 1);
 
-    // zakładki: Stop zastępuje poprzednią, ToCheck się kumulują
+    // bookmarks: Stop replaces the previous one, ToCheck ones accumulate
     let mk = |kind: &str, file: &str| BookmarkRecord {
         id: Uuid::now_v7(),
         book_id: b.id.clone(),
