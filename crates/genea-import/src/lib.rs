@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Import osób z plików GEDCOM i Excel. Oba źródła dają `ImportSource` (podgląd),
-//! a `commit` zapisuje wybrane osoby do drzewa.
+//! Import of people from GEDCOM and Excel files. Both sources produce an `ImportSource` (a preview),
+//! and `commit` saves the selected people to a tree.
 
 mod commit;
 mod excel;

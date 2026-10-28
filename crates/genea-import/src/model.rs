@@ -12,7 +12,7 @@ pub enum ImportError {
     Db(#[from] genea_db::DbError),
 }
 
-/// Miejsce zamieszkania z importu (bez współrzędnych; geokodowanie robi się później w oknie osoby).
+/// A residence from an import (without coordinates; geocoding happens later in the person window).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ImportedResidence {
     pub street: String,
@@ -20,20 +20,20 @@ pub struct ImportedResidence {
     pub region: String,
     pub country: String,
     pub date: String,
-    /// "Birth" dla miejsca urodzenia zamienionego na pierwsze miejsce zamieszkania, inaczej "Unknown".
+    /// "Birth" for a birth place turned into the first residence, otherwise "Unknown".
     pub reason: String,
 }
 
-/// Osoba z pliku. Nazwiska są już rozstrzygnięte (patrz `gedcom::resolve_surnames`):
-/// podgląd i zapis czytają te same pola, więc nie mogą się rozjechać.
+/// A person from a file. Surnames are already resolved (see `gedcom::resolve_surnames`):
+/// the preview and the save read the same fields, so they cannot drift apart.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ImportedPerson {
-    /// Identyfikator w pliku (GEDCOM: "I12"); pusty dla Excela.
+    /// The identifier in the file (GEDCOM: "I12"); empty for Excel.
     pub source_id: String,
     pub first_name: String,
     pub last_name: String,
     pub maiden_name: String,
-    pub gender: Option<bool>, // Some(true)=mężczyzna, Some(false)=kobieta
+    pub gender: Option<bool>, // Some(true)=male, Some(false)=female
     pub birth_date: String,
     pub birth_place: String,
     pub birth_country: String,
@@ -53,12 +53,12 @@ impl ImportedPerson {
         format!("{} {}", self.last_name, self.first_name).trim().to_string()
     }
 
-    /// Czy osoba w ogóle nadaje się do zapisu (jest imię lub nazwisko).
+    /// Whether the person is fit to be saved at all (has a first name or a surname).
     pub fn is_usable(&self) -> bool {
         !self.first_name.trim().is_empty() || !self.last_name.trim().is_empty()
     }
 
-    /// Miejsce urodzenia staje się pierwszym miejscem zamieszkania (powód: Urodzenie).
+    /// The birth place becomes the first residence (reason: Birth).
     pub fn add_birth_residence(&mut self) {
         if !self.birth_place.is_empty() {
             self.residences.insert(
@@ -121,6 +121,6 @@ pub struct ImportedFamily {
 pub struct ImportSource {
     pub persons: Vec<ImportedPerson>,
     pub families: Vec<ImportedFamily>,
-    /// Uwagi z odczytu (pominięte rekordy, niezrozumiałe daty itp.).
+    /// Notes from reading (skipped records, incomprehensible dates etc.).
     pub warnings: Vec<String>,
 }

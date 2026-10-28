@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Rozbijanie zapisu miejsca „Miejscowość, województwo, kraj" na części.
+//! Splitting a "Locality, voivodeship, country" place text into parts.
 
 const VOIVODESHIPS: [&str; 16] = [
     "dolnośląskie",
@@ -21,18 +21,18 @@ const VOIVODESHIPS: [&str; 16] = [
     "zachodniopomorskie",
 ];
 
-/// Zwraca nazwę województwa (małymi literami), jeśli tekst nim jest („Małopolskie", „woj. małopolskie",
-/// „Województwo Małopolskie"); inaczej `None`.
+/// Returns the voivodeship name (lowercase) if the text is one ("Małopolskie", "woj. małopolskie",
+/// "Województwo Małopolskie"); otherwise `None`.
 fn voivodeship(part: &str) -> Option<String> {
     let low = part.trim().to_lowercase();
     let low = low.trim_start_matches("województwo").trim_start_matches("woj.").trim().to_string();
     VOIVODESHIPS.contains(&low.as_str()).then_some(low)
 }
 
-/// (miejscowość, województwo/region, kraj).
-/// - rozpoznane polskie województwo wyznacza podział: wcześniej miejscowość, później kraj;
-/// - bez województwa: 1 część = miejscowość, 2 = miejscowość + kraj,
-///   3 i więcej = miejscowość (z ewentualnymi środkowymi częściami), region, kraj.
+/// (locality, voivodeship/region, country).
+/// - a recognized Polish voivodeship determines the split: locality before it, country after;
+/// - without a voivodeship: 1 part = locality, 2 = locality + country,
+/// 3 or more = locality (with any middle parts), region, country.
 pub fn split_place(s: &str) -> (String, String, String) {
     let parts: Vec<&str> = s.split(',').map(str::trim).filter(|p| !p.is_empty()).collect();
     if parts.is_empty() {
@@ -60,6 +60,6 @@ mod tests {
         assert_eq!(split_place("Wieś"), ("Wieś".into(), "".into(), "".into()));
         assert_eq!(split_place("Wieś, Gmina, Powiat, Polska"), ("Wieś, Gmina".into(), "Powiat".into(), "Polska".into()));
         assert_eq!(split_place(" , "), Default::default());
-        assert_eq!(split_place("Gdańsk, Polska, Europa").2, "Europa"); // bez województwa: ostatnia część to „kraj"
+        assert_eq!(split_place("Gdańsk, Polska, Europa").2, "Europa"); // without a voivodeship: the last part is the "country"
     }
 }

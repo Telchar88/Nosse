@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-// Testy budują dane krok po kroku (Default + przypisania) - czytelniej niż długi literał ze struct update.
+// The tests build data step by step (Default + assignments) - clearer than a long struct-update literal.
 #![allow(clippy::field_reassign_with_default)]
 
 use std::fs;
@@ -19,7 +19,7 @@ fn mini() -> ImportSource {
 #[test]
 fn plik_wzorcowy_odczyt() {
     let src = mini();
-    // I5 bez nazwy pominięty z ostrzeżeniem
+    // I5 without a name skipped with a warning
     assert_eq!(src.persons.len(), 5);
     assert_eq!(src.families.len(), 2);
     assert!(src.warnings.iter().any(|w| w.contains("I5")));
@@ -34,7 +34,7 @@ fn plik_wzorcowy_odczyt() {
     assert_eq!(jozef.death_date, "ok. 2010");
     assert_eq!(jozef.cemetery, "Cmentarz Rakowicki, Kraków");
     assert_eq!(jozef.occupation, "górnik");
-    // pierwsze miejsce = urodzenie, drugie = RESI z ulicą
+    // the first residence = birth, the second = RESI with a street
     assert_eq!(jozef.residences.len(), 2);
     assert_eq!((jozef.residences[0].reason.as_str(), jozef.residences[0].city.as_str()), ("Birth", "Wieliczka"));
     assert_eq!(
@@ -42,13 +42,13 @@ fn plik_wzorcowy_odczyt() {
         ("ul. Długa 12", "Kraków", "1975")
     );
 
-    // kobieta z jednoznacznym _MARNM: nazwisko po mężu, panieńskie z NAME; polska data z kropkami
+    // a woman with an unambiguous _MARNM: the married name, the maiden name from NAME; a Polish dotted date
     let anna = &src.persons[1];
     assert_eq!((anna.last_name.as_str(), anna.maiden_name.as_str()), ("Wróblewski", "Śliwa"));
     assert_eq!(anna.birth_date, "11 listopada 1950");
     assert!(anna.notes.is_empty());
 
-    // wątpliwy _MARNM ("Nowak/Kot"): nazwisko bez zmian, informacja w uwagach, wieloliniowa notatka
+    // a doubtful _MARNM ("Nowak/Kot"): the surname unchanged, information in the notes, a multi-line note
     let maria = &src.persons[3];
     assert_eq!((maria.last_name.as_str(), maria.maiden_name.as_str()), ("Kos", ""));
     assert_eq!(maria.notes[0], "Nazwisko po mężu: Nowak/Kot");
@@ -70,8 +70,8 @@ fn zapis_do_drzewa_z_relacjami() {
     let r = db.with_transaction(|db| Ok(commit(db, tmp.path(), &tree, &src, &all).unwrap())).unwrap();
     assert_eq!((r.added, r.skipped_existing), (5, 0));
     assert_eq!(r.spouse_links, 2);
-    // Piotr (I3) występuje jako dziecko w DWÓCH rodzinach, czyli ma czworo rodziców w danych:
-    // limit dwojga rodziców przyjmuje pierwszą parę, a dwa kolejne powiązania są odrzucone z ostrzeżeniem
+    // Piotr (I3) appears as a child in TWO families, i.e. has four parents in the data:
+    // the two-parent limit accepts the first pair, and the next two links are rejected with a warning
     assert_eq!(r.child_links, 2);
     assert_eq!(r.warnings.iter().filter(|w| w.contains("rodzic–dziecko")).count(), 2);
     let persons = db.list_persons(tree.id).unwrap();
@@ -79,7 +79,7 @@ fn zapis_do_drzewa_z_relacjami() {
     let anna = persons.iter().find(|p| p.first_name == "Anna").unwrap();
     assert_eq!(anna.gender, Gender::Female);
     assert_eq!(anna.last_name, "Wróblewski");
-    // foldery na dysku
+    // folders on disk
     assert!(tmp.path().join("Wróblewscy/Wróblewski/Wróblewski_Józef_1947/dokumenty").is_dir());
     // miejsca zamieszkania zapisane
     let jozef = persons.iter().find(|p| p.first_name == "Józef Antoni").unwrap();
@@ -97,7 +97,7 @@ fn ponowny_import_pomija_istniejace_i_nie_dubluje_relacji() {
     let r2 = commit(&db, tmp.path(), &tree, &src, &all).unwrap();
     assert_eq!((r2.added, r2.skipped_existing, r2.spouse_links), (0, 5, 0));
     assert_eq!(db.list_persons(tree.id).unwrap().len(), 5);
-    // inne drzewo: osoby powstają od nowa (dedup tylko w obrębie drzewa)
+    // another tree: people are created anew (dedup only within a tree)
     let t2 = db.create_tree("T2").unwrap();
     assert_eq!(commit(&db, tmp.path(), &t2, &src, &all).unwrap().added, 5);
 }
@@ -108,7 +108,7 @@ fn relacje_tylko_miedzy_wybranymi() {
     let tmp = tempfile::tempdir().unwrap();
     let db = Db::open_in_memory().unwrap();
     let tree = db.create_tree("T").unwrap();
-    // tylko Józef (0) i Piotr (2): bez Anny nie ma małżeństwa, jest 1 powiązanie rodzic–dziecko
+    // only Józef (0) and Piotr (2): without Anna there is no marriage, there is 1 parent–child link
     let r = commit(&db, tmp.path(), &tree, &src, &[0, 2]).unwrap();
     assert_eq!((r.added, r.spouse_links, r.child_links), (2, 0, 1));
     assert!(commit(&db, tmp.path(), &tree, &src, &[99]).is_err());
@@ -128,7 +128,7 @@ fn transakcja_cofa_przy_bledzie() {
     assert!(db.list_persons(tree.id).unwrap().is_empty());
 }
 
-/// Skala z opisu projektu: 645 osób i 199 rodzin, wszystkie cztery formaty dat.
+/// The scale of a real family file: 645 people and 199 families, all four date formats.
 #[test]
 fn skala_645_osob_199_rodzin() {
     let mut t = String::from("\u{feff}0 HEAD\r\n1 GEDC\r\n2 VERS 5.5.1\r\n1 CHAR UTF-8\r\n");
@@ -171,13 +171,13 @@ fn skala_645_osob_199_rodzin() {
 #[test]
 fn excel_szablon_i_odczyt() {
     let tmp = tempfile::tempdir().unwrap();
-    // pusty szablon wczytuje się bez osób i bez błędu
+    // an empty template loads with no people and no error
     let tpl = tmp.path().join("szablon.xlsx");
     write_template(&tpl).unwrap();
     let empty = read_xlsx(&tpl).unwrap();
     assert!(empty.persons.is_empty());
 
-    // arkusz z danymi: tekst, liczba (rok), data Excela, nagłówki w innej kolejności
+    // a sheet with data: text, a number (year), an Excel date, headers in a different order
     let path = tmp.path().join("osoby.xlsx");
     {
         use rust_xlsxwriter::{ExcelDateTime, Format, Workbook};
@@ -199,7 +199,7 @@ fn excel_szablon_i_odczyt() {
         let d = ExcelDateTime::from_ymd(1968, 2, 22).unwrap();
         ws.write_with_format(2, 3, &d, &Format::new().set_num_format("yyyy-mm-dd")).unwrap();
         ws.write(2, 6, "notatka").unwrap();
-        ws.write(3, 5, "tylko zawód").unwrap(); // bez imienia i nazwiska
+        ws.write(3, 5, "tylko zawód").unwrap(); // without a first and last name
         wb.save(&path).unwrap();
     }
     let src = read_xlsx(&path).unwrap();
@@ -215,7 +215,7 @@ fn excel_szablon_i_odczyt() {
     assert_eq!((ewa.birth_date.as_str(), ewa.gender), ("22 lutego 1968", Some(false)));
     assert_eq!(ewa.notes, vec!["notatka".to_string()]);
 
-    // brak rozpoznawalnych kolumn: czytelny błąd
+    // no recognizable columns: a readable error
     let bad = tmp.path().join("zly.xlsx");
     {
         let mut wb = rust_xlsxwriter::Workbook::new();
@@ -275,13 +275,13 @@ fn eksport_gedcom_i_ponowny_import_zgadzaja_sie() {
         ("Kowalski", "22 lutego 1900", "Lipnica", "Rakowicki")
     );
     assert_eq!(j.notes.join("\n"), "linia 1\nlinia 2");
-    // import dokłada miejsce urodzenia jako pierwsze miejsce zamieszkania; drugie to nasz RESI z ulicą i miastem
+    // the import adds the birth place as the first residence; the second is our RESI with a street and city
     assert_eq!(j.residences.len(), 2);
     assert!(j.residences.iter().any(|r| r.street == "Długa 12" && r.city == "Kraków"), "{:?}", j.residences);
-    // kobieta z nazwiskiem panieńskim wraca w tej samej postaci (nazwisko po mężu + panieńskie)
+    // a woman with a maiden name comes back in the same form (married name + maiden)
     let e = by("Ewa");
     assert_eq!((e.last_name.as_str(), e.maiden_name.as_str()), ("Kowalska", "Nowak"));
-    // rodzina: jedna FAM z mężem, żoną, dzieckiem i ślubem
+    // a family: one FAM with husband, wife, child and wedding
     assert_eq!(src.families.len(), 1);
     let f = &src.families[0];
     assert!(f.husband.is_some() && f.wife.is_some());

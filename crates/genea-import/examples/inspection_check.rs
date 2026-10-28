@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Sprawdzenie inspekcji na KOPII bazy: inspection_check <kopia.sqlite> <fragment_nazwy_drzewa> <wynik.xlsx>
-//! Tworzy arkusz, wczytuje go bez zmian (nic nie powinno się zmienić) i wypisuje liczby.
+//! Checks the inspection on a COPY of the database: inspection_check <copy.sqlite> <tree_name_fragment> <result.xlsx>
+//! Creates the sheet, reads it back unchanged (nothing should change) and prints the counts.
 use std::path::Path;
 
 use genea_db::Db;

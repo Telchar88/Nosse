@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Próbny import GEDCOM do bazy w pamięci (nic nie zapisuje na dysku poza folderami w katalogu tymczasowym).
-//! Użycie: cargo run -p genea-import --example gedcom_dryrun -- sciezka/do/pliku.ged
+//! A trial GEDCOM import into an in-memory database (writes nothing to disk except folders in a temporary directory).
+//! Usage: cargo run -p genea-import --example gedcom_dryrun -- path/to/file.ged
 
 fn main() {
     let path = std::env::args().nth(1).expect("podaj ścieżkę do pliku .ged");

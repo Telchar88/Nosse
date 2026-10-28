@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Sprawdza plik GEDCOM bez zapisu do bazy: liczy osoby, rodziny i ostrzeżenia.
-//! Użycie: cargo run -p genea-import --example gedcom_check -- sciezka/do/pliku.ged
+//! Checks a GEDCOM file without writing to the database: counts people, families and warnings.
+//! Usage: cargo run -p genea-import --example gedcom_check -- path/to/file.ged
 
 fn main() {
     let path = std::env::args().nth(1).expect("podaj ścieżkę do pliku .ged");

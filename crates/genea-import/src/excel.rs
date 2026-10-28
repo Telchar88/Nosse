@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Import z Excela (.xlsx) i szablon do wypełnienia.
+//! Import from Excel (.xlsx) and a template to fill in.
 
 use std::path::Path;
 
@@ -9,7 +9,7 @@ use rust_xlsxwriter::{Format, Workbook};
 
 use crate::model::{ImportError, ImportSource, ImportedPerson};
 
-/// Kolumny szablonu: (klucz, nagłówek, szerokość, wskazówka).
+/// Template columns: (key, header, width, hint).
 const COLUMNS: [(&str, &str, f64, &str); 15] = [
     ("last", "Nazwisko", 18.0, "nazwisko (u kobiet: aktualne, po mężu)"),
     ("first", "Imię", 18.0, "imię lub imiona"),
@@ -28,7 +28,7 @@ const COLUMNS: [(&str, &str, f64, &str); 15] = [
     ("notes", "Notatki", 40.0, ""),
 ];
 
-/// Zamienia nagłówek na klucz: małe litery, bez polskich znaków i znaków niealfanumerycznych.
+/// Turns a header into a key: lowercase, without Polish characters and non-alphanumeric characters.
 fn header_key(h: &str) -> String {
     let flat: String = h
         .to_lowercase()
@@ -67,7 +67,7 @@ fn header_key(h: &str) -> String {
     .to_string()
 }
 
-/// Dni od 1970-01-01 -> (rok, miesiąc, dzień); algorytm kalendarza gregoriańskiego.
+/// Days since 1970-01-01 -> (year, month, day); the Gregorian calendar algorithm.
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = z.div_euclid(146_097);
@@ -88,7 +88,7 @@ fn polish_date(y: i64, m: u32, d: u32) -> String {
     format!("{d} {} {y}", MONTHS_PL[(m - 1) as usize])
 }
 
-/// Komórka -> tekst. Daty Excela (liczby z formatem daty) zamieniane na „22 lutego 1968".
+/// Cell -> text. Excel dates (numbers with a date format) are turned into "22 lutego 1968".
 pub(crate) fn cell_text(c: &Data) -> String {
     match c {
         Data::Empty => String::new(),
@@ -135,7 +135,7 @@ fn parse_gender(s: &str) -> Option<bool> {
     }
 }
 
-/// Czyta pierwszy arkusz (lub „Osoby") i zwraca osoby do podglądu.
+/// Reads the first sheet (or "Osoby") and returns people for the preview.
 pub fn read_xlsx(path: &Path) -> Result<ImportSource, ImportError> {
     let mut wb = open_workbook_auto(path).map_err(|e| ImportError::Invalid(format!("Nie można otworzyć pliku Excel: {e}")))?;
     let names = wb.sheet_names();
@@ -199,12 +199,12 @@ pub fn read_xlsx(path: &Path) -> Result<ImportSource, ImportError> {
     Ok(src)
 }
 
-/// Zapisuje pusty szablon: arkusz „Osoby" (nagłówki) i „Instrukcja".
+/// Writes an empty template: an "Osoby" sheet (headers) and an "Instrukcja" sheet.
 pub fn write_template(path: &Path) -> Result<(), ImportError> {
     let xl = |e: rust_xlsxwriter::XlsxError| ImportError::Invalid(format!("Nie można zapisać szablonu: {e}"));
     let mut wb = Workbook::new();
     let head = Format::new().set_bold().set_background_color(0xDCEBE0);
-    let text = Format::new().set_num_format("@"); // zapobiega zamianie dat na liczby
+    let text = Format::new().set_num_format("@"); // prevents dates from being turned into numbers
     {
         let ws = wb.add_worksheet();
         ws.set_name("Osoby").map_err(xl)?;

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Eksport drzewa do GEDCOM 5.5.1 (UTF-8 z BOM, CRLF). Odtwarza rekordy FAM z par małżeńskich i relacji rodzic–dziecko.
-//! Zakres: osoby drzewa + powiązania, których OBA końce są w drzewie. Daty zapisywane jako nasz tekst (mogą być niepełne)
-//! bez konwersji do formatu GEDCOM — to świadome uproszczenie z wersji Windows. Nazwiska kobiet z nazwiskiem panieńskim:
-//! `NAME Imię /Panieńskie/` + `2 _MARNM Nazwisko`, czyli dokładnie to, co rozpoznaje nasz import (zamiana jednoznaczna).
+//! Exports a tree to GEDCOM 5.5.1 (UTF-8 with BOM, CRLF). Recreates FAM records from marriage pairs and parent–child relationships.
+//! Scope: the tree's people + links whose BOTH ends are in the tree. Dates are written as our text (may be incomplete)
+//! without conversion to the GEDCOM format — a deliberate simplification. Names of women with a maiden name:
+//! `NAME First /Maiden/` + `2 _MARNM Surname`, i.e. exactly what our import recognizes (an unambiguous swap).
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -11,7 +11,7 @@ use genea_core::{Gender, Person, Tree};
 use genea_db::{Db, DbError};
 use uuid::Uuid;
 
-/// Dzieli wartość na linie GEDCOM: nowe linie -> CONT, bardzo długie -> CONC (bez łamania znaku UTF-8).
+/// Splits a value into GEDCOM lines: newlines -> CONT, very long ones -> CONC (without breaking a UTF-8 character).
 fn push_value(out: &mut Vec<String>, level: u8, tag: &str, value: &str) {
     let mut lines = value.split(['\n', '\r']).filter(|_| true);
     let first = lines.next().unwrap_or("");
@@ -46,7 +46,7 @@ pub fn export_gedcom(db: &Db, tree: &Tree) -> Result<String, DbError> {
     let by_id: HashMap<Uuid, &Person> = persons.iter().map(|p| (p.id, p)).collect();
     let ptr: HashMap<Uuid, String> = persons.iter().enumerate().map(|(i, p)| (p.id, format!("@I{}@", i + 1))).collect();
 
-    // Rodziny: klucz (mąż, żona); dzieci dopisywane wg rodziców (płeć rodzica rozstrzyga mąż/żona).
+    // Families: key (husband, wife); children are added by parents (the parent's gender decides husband/wife).
     #[derive(Default)]
     struct Fam {
         husband: Option<Uuid>,

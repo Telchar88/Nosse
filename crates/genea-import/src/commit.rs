@@ -12,19 +12,19 @@ use crate::model::{ImportError, ImportSource};
 #[derive(Debug, Default, PartialEq)]
 pub struct CommitResult {
     pub added: usize,
-    /// Osoby pominięte, bo to drzewo już je zawiera (ten sam identyfikator GEDCOM).
+    /// People skipped because the tree already contains them (the same GEDCOM identifier).
     pub skipped_existing: usize,
     pub spouse_links: usize,
     pub child_links: usize,
     pub warnings: Vec<String>,
 }
 
-/// Zapisuje wybrane osoby (`selected` = indeksy w `src.persons`) do drzewa. Wywołuj w transakcji
-/// (`Db::with_transaction`): błąd w środku cofa całość.
+/// Saves the selected people (`selected` = indexes into `src.persons`) to the tree. Call it inside a transaction
+/// (`Db::with_transaction`): an error midway rolls everything back.
 ///
-/// Zasady: relacje powstają TYLKO między osobami wybranymi do importu (oraz już istniejącymi
-/// w drzewie, jeśli były wybrane); osoba o znanym identyfikatorze GEDCOM, już obecna w drzewie,
-/// jest pomijana bez nadpisywania danych, ale bierze udział w relacjach; każda osoba dostaje folder.
+/// Rules: relationships arise ONLY between people selected for import (and those already
+/// in the tree, if they were selected); a person with a known GEDCOM identifier already present in the tree
+/// is skipped without overwriting data, but takes part in relationships; every person gets a folder.
 pub fn commit(db: &Db, data_dir: &Path, tree: &Tree, src: &ImportSource, selected: &[usize]) -> Result<CommitResult, ImportError> {
     let mut res = CommitResult::default();
     let mut ids: HashMap<String, Uuid> = HashMap::new();

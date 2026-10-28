@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Własny parser GEDCOM 5.5.1 (linia po linii). Celowo bez zewnętrznej biblioteki:
-//! w wersji C# biblioteka GeneGenie okazała się zawodna.
+//! Our own GEDCOM 5.5.1 parser (line by line). Deliberately without an external library:
+//! in the earlier C# version the GeneGenie library turned out to be unreliable.
 
 use crate::model::{ImportSource, ImportedFamily, ImportedPerson, ImportedResidence};
 use crate::places::split_place;
 
-/// Zamienia bajty pliku na tekst: BOM UTF-8/UTF-16, potem UTF-8, w ostateczności Windows-1250
-/// (stare programy zapisują „ANSI"). Zwraca też nazwę użytego kodowania do ostrzeżeń.
+/// Turns file bytes into text: a UTF-8/UTF-16 BOM, then UTF-8, as a last resort Windows-1250
+/// (old programs write "ANSI"). Also returns the name of the encoding used, for warnings.
 pub fn decode_text(bytes: &[u8]) -> (String, &'static str) {
     if let Some((enc, _)) = encoding_rs::Encoding::for_bom(bytes) {
         let (t, _) = enc.decode_with_bom_removal(bytes);
@@ -53,11 +53,11 @@ fn strip_at(s: &str) -> String {
     s.trim().trim_matches('@').to_string()
 }
 
-/// Zamienia tekst na drzewo rekordów poziomu 0. Obsługuje CONC/CONT, CRLF/LF/CR i BOM.
+/// Turns text into a tree of level-0 records. Handles CONC/CONT, CRLF/LF/CR and a BOM.
 fn build_tree(text: &str, warnings: &mut Vec<String>) -> Vec<Node> {
     let text = text.trim_start_matches('\u{feff}');
     let mut roots: Vec<Node> = Vec::new();
-    // stos ścieżki: indeksy dzieci od korzenia; głębokość = poziom
+    // path stack: child indexes from the root; depth = level
     let mut path: Vec<usize> = Vec::new();
     let mut last_level: Option<u32> = None;
 
@@ -135,13 +135,13 @@ const MONTHS_EN: [&str; 12] = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", 
 const MONTHS_PL: [&str; 12] =
     ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
 
-/// Pojedyncza data bez kwalifikatorów: „22 FEB 1968", „FEB 1968", „1809", „11.11.1966r.".
+/// A single date without qualifiers: "22 FEB 1968", "FEB 1968", "1809", "11.11.1966r.".
 fn format_single(raw: &str) -> Option<String> {
     let s = raw.trim();
     if s.is_empty() {
         return None;
     }
-    // polski zapis z kropkami: d.m.rrrr, także „r." na końcu
+    // Polish dotted notation: d.m.yyyy, also with a trailing "r."
     if s.contains('.') {
         let cleaned = s.trim_end_matches(|c: char| !c.is_ascii_digit());
         let nums: Vec<&str> = cleaned.split('.').map(str::trim).collect();
@@ -170,8 +170,8 @@ fn format_single(raw: &str) -> Option<String> {
     }
 }
 
-/// Formatuje datę GEDCOM po polsku: „ABT 1918" -> „ok. 1918", „BET 1734 AND 1793" -> „między 1734 a 1793".
-/// Zapisy, których nie rozumie, zwraca bez zmian (nic nie ginie).
+/// Formats a GEDCOM date in Polish: "ABT 1918" -> "ok. 1918", "BET 1734 AND 1793" -> "między 1734 a 1793".
+/// Notations it does not understand are returned unchanged (nothing is lost).
 pub fn format_date(raw: &str) -> String {
     let s = raw.trim();
     if s.is_empty() {
@@ -206,21 +206,21 @@ pub fn format_date(raw: &str) -> String {
     single(s)
 }
 
-// ---------- osoby i rodziny ----------
+// ---------- people and families ----------
 
 #[derive(Debug, PartialEq)]
 struct Surnames {
     last: String,
     maiden: String,
-    /// Czy zostawić w uwagach wiersz „Nazwisko po mężu: …".
+    /// Whether to keep the "Nazwisko po mężu: …" line in the notes.
     keep_married_note: bool,
 }
 
-/// Jedyne źródło prawdy o nazwiskach (reguła z wersji Windows, pkt 10a). MyHeritage podaje w `NAME`
-/// nazwisko PANIEŃSKIE, a nazwisko po mężu osobno w `_MARNM`. Zamiana tylko w przypadkach
-/// jednoznacznych: kobieta, `_MARNM` niepuste i RÓŻNE od nazwiska (porównanie dosłowne, z wielkością
-/// liter i polskimi znakami), bez `/` i `(` (nie odróżnimy wariantu pisowni od drugiego małżeństwa).
-/// W przypadkach wątpliwych nic nie zmieniamy, a informacja zostaje w uwagach.
+/// The single source of truth about surnames. MyHeritage puts the MAIDEN name in `NAME`
+/// and the married name separately in `_MARNM`. We swap only in unambiguous cases:
+/// a woman, `_MARNM` non-empty and DIFFERENT from the surname (a literal comparison, case-sensitive and
+/// with Polish characters), without `/` and `(` (we cannot tell a spelling variant from a second marriage).
+/// In doubtful cases we change nothing, and the information stays in the notes.
 fn resolve_surnames(surname: &str, married: &str, female: bool) -> Surnames {
     let married = married.trim();
     let unambiguous = female && !married.is_empty() && married != surname && !married.contains('/') && !married.contains('(');
@@ -231,7 +231,7 @@ fn resolve_surnames(surname: &str, married: &str, female: bool) -> Surnames {
     }
 }
 
-/// „Imię /Nazwisko/ dopisek" -> (imię, nazwisko).
+/// "First /Surname/ suffix" -> (first name, surname).
 fn split_name(value: &str) -> (String, String) {
     match (value.find('/'), value.rfind('/')) {
         (Some(a), Some(b)) if b > a => {
@@ -243,7 +243,7 @@ fn split_name(value: &str) -> (String, String) {
 }
 
 fn address_of(n: &Node) -> (String, String, String) {
-    // (ulica, miasto, kraj) z `ADDR` i jego podrzędnych ADR1/CITY/CTRY; sama wartość ADDR to ulica
+    // (street, city, country) from `ADDR` and its subordinate ADR1/CITY/CTRY; the ADDR value itself is the street
     let mut street = n.value.lines().next().unwrap_or("").trim().to_string();
     if street.is_empty() {
         street = n.value_of("ADR1");
@@ -325,7 +325,7 @@ fn person_from(node: &Node, warnings: &mut Vec<String>) -> ImportedPerson {
     p
 }
 
-/// Czyta tekst GEDCOM. Osoby bez imienia i nazwiska są pomijane z ostrzeżeniem.
+/// Reads GEDCOM text. People without a first and last name are skipped with a warning.
 pub fn parse_gedcom(text: &str) -> ImportSource {
     let mut src = ImportSource::default();
     for node in build_tree(text, &mut src.warnings) {
@@ -370,26 +370,26 @@ mod tests {
         assert_eq!(format_date("FROM 1900 TO 1910"), "od 1900 do 1910");
         assert_eq!(format_date("ABT 3 MAR 1900"), "ok. 3 marca 1900");
         assert_eq!(format_date("  "), "");
-        // niezrozumiałe zostaje bez zmian
+        // what is not understood stays unchanged
         assert_eq!(format_date("wiosną 1900"), "wiosną 1900");
         assert_eq!(format_date("ok. 1918"), "ok. 1918");
     }
 
     #[test]
     fn nazwiska_regula_jednoznaczna() {
-        // kobieta, _MARNM inne: nazwisko po mężu staje się nazwiskiem, panieńskie z NAME
+        // a woman, a different _MARNM: the married name becomes the surname, the maiden name comes from NAME
         assert_eq!(
             resolve_surnames("Śliwa", "Nowak", true),
             Surnames { last: "Nowak".into(), maiden: "Śliwa".into(), keep_married_note: false }
         );
-        // mężczyzna: bez zmian, ale notatka
+        // a man: unchanged, but a note
         assert_eq!(resolve_surnames("Kos", "Inny", false), Surnames { last: "Kos".into(), maiden: "".into(), keep_married_note: true });
-        // wątpliwe (ukośnik, nawias): bez zmian + notatka
+        // doubtful (slash, parenthesis): unchanged + a note
         assert!(resolve_surnames("Śliwa", "Nowak/Kot", true).keep_married_note);
         assert!(resolve_surnames("Śliwa", "Nowak (2.)", true).keep_married_note);
-        // takie samo nazwisko, różnica tylko wielkości liter, to INNE nazwisko (porównanie dosłowne)
+        // the same surname differing only in case is a DIFFERENT surname (a literal comparison)
         assert_eq!(resolve_surnames("Nowak", "NOWAK", true).last, "NOWAK");
-        // identyczne: nic do zrobienia
+        // identical: nothing to do
         assert_eq!(
             resolve_surnames("Nowak", "Nowak", true),
             Surnames { last: "Nowak".into(), maiden: "".into(), keep_married_note: false }
@@ -423,7 +423,7 @@ mod tests {
 
     #[test]
     fn kodowanie_1250() {
-        let (t, enc) = decode_text(&[0x4a, 0xf3, 0x7a, 0x65, 0x66]); // „Józef" w Windows-1250
+        let (t, enc) = decode_text(&[0x4a, 0xf3, 0x7a, 0x65, 0x66]); // "Józef" in Windows-1250
         assert_eq!((t.as_str(), enc), ("Józef", "windows-1250"));
         assert_eq!(decode_text("Łódź".as_bytes()).1, "UTF-8");
     }

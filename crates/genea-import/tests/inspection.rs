@@ -18,7 +18,7 @@ fn arkusz_pokazuje_braki_a_poprawki_trafiaja_do_bazy() {
     let mut jan = Person::new("Jan", "Nowak");
     jan.birth_date = "1900".into();
     let anna = Person::new("Anna", "Nowak");
-    let bez = Person::new("Ewa", "Obca"); // bez małżeństwa i adresu
+    let bez = Person::new("Ewa", "Obca"); // without a marriage and an address
     for p in [&jan, &anna, &bez] {
         db.insert_person(p).unwrap();
         db.add_person_to_tree(tree.id, p.id, "").unwrap();
@@ -46,10 +46,10 @@ fn arkusz_pokazuje_braki_a_poprawki_trafiaja_do_bazy() {
     let path = tmp.path().join("Inspekcja_drzewa.xlsx");
     let rep = inspection_create(&db, tree.id, &path).unwrap();
     assert_eq!(rep.persons, 3);
-    // braki: Jan (ślub, zgon, adres)=3, Anna (ur, ślub, zgon, adres)=4, Ewa (ur, ślub, zgon, adres)=4
+    // gaps: Jan (wedding, death, address)=3, Anna (birth, wedding, death, address)=4, Ewa (birth, wedding, death, address)=4
     assert_eq!(rep.missing, 11);
 
-    // „użytkownik” wypełnia arkusz (ten sam układ kolumn)
+    // the "user" fills in the sheet (the same column layout)
     let corrected = tmp.path().join("poprawiony.xlsx");
     {
         let mut wb = Workbook::new();
@@ -59,7 +59,7 @@ fn arkusz_pokazuje_braki_a_poprawki_trafiaja_do_bazy() {
         let rows = [
             (jan.id, "Jan", "Nowak", "1900 zmiana?", "22 lutego 1925", "", "Kraków"), // data ur. inna → zmiana
             (anna.id, "Anna", "Nowak", "3 maja 1905", "", "1 marca 1980", ""),
-            (bez.id, "Ewa", "Obca", "", "1 maja 1930", "", "Wieliczka"), // ślub bez małżeństwa → pominięty; adres → nowy
+            (bez.id, "Ewa", "Obca", "", "1 maja 1930", "", "Wieliczka"), // a wedding without a marriage → skipped; an address → new
         ];
         for (n, (id, f, l, ur, slub, zg, adr)) in rows.iter().enumerate() {
             let r = n as u32 + 1;
@@ -85,15 +85,15 @@ fn arkusz_pokazuje_braki_a_poprawki_trafiaja_do_bazy() {
     assert_eq!(get(jan.id).fields["birth_year"].as_deref(), Some("1900"));
     assert_eq!(get(anna.id).fields["birth_date"].as_deref(), Some("3 maja 1905"));
     assert_eq!(get(anna.id).fields["death_date"].as_deref(), Some("1 marca 1980"));
-    assert_eq!(get(bez.id).fields["birth_date"].as_deref().unwrap_or(""), ""); // pusta komórka niczego nie kasuje ani nie ustawia
+    assert_eq!(get(bez.id).fields["birth_date"].as_deref().unwrap_or(""), ""); // an empty cell deletes nothing and sets nothing
     assert_eq!(live(&db, "relationships")[0].fields["date"].as_deref(), Some("22 lutego 1925"));
     let res = live(&db, "residences");
     assert!(res.iter().any(|r| r.fields["city"].as_deref() == Some("Kraków")));
     assert!(res.iter().any(|r| r.fields["city"].as_deref() == Some("Wieliczka")));
 
-    // ponowne wczytanie tego samego pliku niczego już nie zmienia
+    // reading the same file again changes nothing
     let again = inspection_apply(&db, tree.id, &corrected).unwrap();
     assert_eq!((again.persons_changed, again.marriages_changed, again.residences_created), (0, 0, 0));
-    // arkusz po wczytaniu jest odbudowany: mniej braków
+    // after reading, the sheet is rebuilt: fewer gaps
     assert!(a.sheet.missing < rep.missing);
 }

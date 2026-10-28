@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
-//! Inspekcja drzewa przez Excel (port pkt 26 wersji Windows): arkusz `Inspekcja_drzewa.xlsx` z osobami drzewa, w którym
-//! BRAKI są podświetlone na żółto, oraz wczytanie poprawek wpisanych w arkusz. Osoby identyfikuje UUID w kolumnie 1.
-//! Kolumny: ID | Imię | Nazwisko | Imię ojca (info) | Imię matki (info) | Data ur. | Data ślubu | Data zgonu | Adres.
-//! Poprawki: tylko NIEPUSTE komórki różne od bazy (nic nie kasujemy pustą komórką); data ślubu aktualizuje istniejące
-//! małżeństwo (pierwsze), adres — pierwsze miejsce zamieszkania albo tworzy nowe (powód „Unknown”).
+//! Tree inspection through Excel: an `Inspekcja_drzewa.xlsx` sheet with the tree's people in which
+//! GAPS are highlighted in yellow, and reading back the corrections typed into the sheet. People are identified by the UUID in column 1.
+//! Columns: ID | First name | Surname | Father's name (info) | Mother's name (info) | Birth date | Marriage date | Death date | Address.
+//! Corrections: only NON-EMPTY cells that differ from the database (an empty cell deletes nothing); the marriage date updates the existing
+//! (first) marriage, the address — the first residence or creates a new one (reason "Unknown").
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -25,7 +25,7 @@ const HEADERS: [&str; 9] =
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct SheetReport {
     pub persons: usize,
-    /// Liczba żółtych komórek (braków).
+    /// The number of yellow cells (gaps).
     pub missing: usize,
 }
 
@@ -36,9 +36,9 @@ pub struct ApplyReport {
     pub marriages_changed: usize,
     pub residences_changed: usize,
     pub residences_created: usize,
-    /// Wiersze z datą ślubu, ale osoba nie ma małżeństwa w bazie (pominięte).
+    /// Rows with a marriage date, but the person has no marriage in the database (skipped).
     pub marriage_skipped: usize,
-    /// Wiersze, których ID nie należy do tego drzewa (pominięte).
+    /// Rows whose ID does not belong to this tree (skipped).
     pub unknown_rows: usize,
     pub changes: Vec<String>,
     pub sheet: SheetReport,
@@ -65,10 +65,10 @@ fn year_of(date: &str) -> Option<i64> {
     })
 }
 
-/// Dane drzewa potrzebne arkuszowi, wczytane raz.
+/// The tree data the sheet needs, loaded once.
 struct TreeData {
     persons: Vec<RawRow>,
-    /// osoba -> pierwsze małżeństwo (relacja Spouse)
+    /// person -> first marriage (a Spouse relationship)
     marriage: HashMap<String, RawRow>,
     /// osoba -> pierwsze miejsce zamieszkania
     residence: HashMap<String, RawRow>,
@@ -129,7 +129,7 @@ fn load(db: &Db, tree_id: Uuid) -> Result<TreeData, ImportError> {
     Ok(TreeData { persons, marriage, residence, father, mother })
 }
 
-/// Tworzy (nadpisuje) arkusz inspekcji w `path`. Plik otwarty w Excelu daje błąd z prośbą o zamknięcie.
+/// Creates (overwrites) the inspection sheet at `path`. A file open in Excel yields an error asking to close it.
 pub fn create_sheet(db: &Db, tree_id: Uuid, path: &Path) -> Result<SheetReport, ImportError> {
     let data = load(db, tree_id)?;
     let xl =
@@ -197,7 +197,7 @@ pub fn create_sheet(db: &Db, tree_id: Uuid, path: &Path) -> Result<SheetReport, 
     Ok(report)
 }
 
-/// Wczytuje poprawki z arkusza do bazy, po czym odbudowuje arkusz (uzupełnione komórki tracą żółte tło).
+/// Reads corrections from the sheet into the database, then rebuilds the sheet (filled cells lose the yellow background).
 pub fn apply_corrections(db: &Db, tree_id: Uuid, path: &Path) -> Result<ApplyReport, ImportError> {
     let mut wb = open_workbook_auto(path).map_err(|e| err(format!("Nie można otworzyć arkusza (czy nie jest otwarty w Excelu?): {e}")))?;
     let sheet = if wb.sheet_names().iter().any(|n| n == "Inspekcja") {
@@ -209,7 +209,7 @@ pub fn apply_corrections(db: &Db, tree_id: Uuid, path: &Path) -> Result<ApplyRep
     let data = load(db, tree_id)?;
     let persons: HashMap<String, RawRow> = data.persons.iter().map(|p| (p.id.clone(), p.clone())).collect();
     let mut rep = ApplyReport::default();
-    let mut marriages: BTreeMap<String, RawRow> = BTreeMap::new(); // małżeństwo może wystąpić w dwóch wierszach
+    let mut marriages: BTreeMap<String, RawRow> = BTreeMap::new(); // a marriage can appear in two rows
     db.with_transaction(|db| {
         for (n, row) in range.rows().enumerate().skip(1) {
             let cell = |i: usize| row.get(i).map(cell_text).unwrap_or_default();
