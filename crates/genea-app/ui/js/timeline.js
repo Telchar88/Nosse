@@ -35,7 +35,7 @@ async function timelinePane(ov, person) {
   for (const r of residences) {
     add(r.date_from || (r.year_from ? String(r.year_from) : ""), t("tl.residence"),
       join(addr(r.street, r.house_number, r.flat_number), r.city, r.region, r.country),
-      lines(join(REASONS[r.reason] && r.reason !== "Unknown" ? REASONS[r.reason] : "", r.reason_details, r.date_to ? `${t("res.to")}: ${r.date_to}` : ""), r.notes));
+      lines(join(REASON_KEYS.includes(r.reason) && r.reason !== "Unknown" ? reasonLabel(r.reason) : "", r.reason_details, r.date_to ? `${t("res.to")}: ${r.date_to}` : ""), r.notes));
   }
   for (const m of family.filter((x) => x.role === "child")) {
     const c = m.person;

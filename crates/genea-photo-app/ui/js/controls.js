@@ -18,7 +18,7 @@ function syncControls(all = true) {
   document.querySelectorAll("#panelSliders .checks input").forEach((cb) => (cb.checked = !!app.S[cb.dataset.k]));
 }
 function settingsChanged() {
-  const sel = $("presetSel"); if (sel.value !== "") { app.S.name = "Własne"; sel.value = ""; }
+  const sel = $("presetSel"); if (sel.value !== "") { app.S.name = "Własne"; sel.value = ""; } // i18n-ignore: stored default preset name
   savePrefs(); scheduleRender(); syncQueueEntry();
 }
 function drawPresets(selectName) {

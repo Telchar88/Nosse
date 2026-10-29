@@ -80,7 +80,7 @@ async function registerFilesDialog(auto) {
     const r = await call("register_new_files", { treeId });
     toast(t("rf.done", { n: r.added, d: r.with_description }));
     updateTiles();
-  } catch { /* komunikat pokazał call() */ }
+  } catch { /* call() showed the message */ }
 }
 
 // ---------- tree backup to ZIP ----------
@@ -221,7 +221,7 @@ function showAbout() {
 // ---------- start ----------
 (async function shellInit() {
   applyI18n();
-  try { appInfo = await invoke("info"); } catch { /* błąd pokaże init() z start.js */ }
+  try { appInfo = await invoke("info"); } catch { /* init() in start.js will show the error */ }
   if (appInfo.startup_warning) toast(appInfo.startup_warning, true);
   updateFooter();
   updateTiles();

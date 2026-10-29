@@ -244,5 +244,5 @@ function applyBadges(ov, v) {
   set("birth", v.birth_badge); set("death", v.death_badge);
 }
 async function refreshBadges(ov, personId) {
-  try { applyBadges(ov, await invoke("list_facts", { personId })); } catch { /* znaczniki są dodatkiem, brak nie przeszkadza */ }
+  try { applyBadges(ov, await invoke("list_facts", { personId })); } catch { /* the markers are optional */ }
 }

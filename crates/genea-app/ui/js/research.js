@@ -69,7 +69,7 @@ async function questionDialog(q, person) {
 async function logDialog(entry, person, questions) {
   const base = entry ?? { id: crypto.randomUUID(), person_id: person.id, question_id: null, searched_on: todayStr(), searched_where: "", outcome: "NotFound", notes: "", source_id: null };
   let srcName = "";
-  if (base.source_id) { try { srcName = ((await invoke("list_sources")).find((x) => x.id === base.source_id) || {}).name || ""; } catch { /* nazwa się nie pokaże */ } }
+  if (base.source_id) { try { srcName = ((await invoke("list_sources")).find((x) => x.id === base.source_id) || {}).name || ""; } catch { /* the name is simply not shown */ } }
   const src = sourceField(base.source_id, srcName, person.id);
   const r = await openDialog({
     title: t(entry ? "rs.l.edit" : "rs.l.new"), wide: true,
@@ -297,6 +297,6 @@ async function addToReviewDialog(person) {
       collect: (d) => { const v = d.querySelector("#rvAddText").value.trim(); if (!v) { toast(t("rs.rv.addNeed"), true); return undefined; } return v; } }],
   });
   if (res === null || res === "no") return;
-  await call("save_review", { item: { id: crypto.randomUUID(), person_id: person.id, kind: "manual", description: res, status: "Open", origin: "ręcznie", notes: "", created_on: "", resolved_on: "" } });
+  await call("save_review", { item: { id: crypto.randomUUID(), person_id: person.id, kind: "manual", description: res, status: "Open", origin: "ręcznie" /* i18n-ignore: stored value */, notes: "", created_on: "", resolved_on: "" } });
   toast(t("rs.rv.added"));
 }

@@ -65,7 +65,7 @@ async function updateDialog(r) {
   d.body.querySelector("#upAuto").onchange = (e) => invoke("update_set_auto", { auto: e.target.checked }).catch(() => {});
   const close = { label: t("up.later"), run: d.close };
   const restart = { label: t("up.restart"), cls: "primary", run: () => invoke("update_restart").catch((e) => toast(String(e), true)) };
-  if (!r.newer) { updButtons(d, [{ label: t("close"), cls: "primary", run: d.close }]); return; }
+  if (!r.newer) { updButtons(d, [{ label: t("common.close"), cls: "primary", run: d.close }]); return; }
   if (r.prepared) { d.body.querySelector("#upText").textContent = t("up.prepared"); updButtons(d, [restart, close]); return; }
   const skip = { label: t("up.skip"), run: async () => { await invoke("update_skip", { version: r.latest }).catch(() => {}); d.close(); } };
   const install = async (withoutBackup) => {

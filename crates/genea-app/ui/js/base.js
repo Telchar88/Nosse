@@ -32,7 +32,7 @@ function openDialog({ title, bodyHtml, wide, fixed, xl, cls, buttons, onOpen }) 
     const ov = document.createElement("div");
     ov.className = "overlay";
     ov.innerHTML = `<div class="dialog ${wide ? "wide" : ""} ${fixed ? "fixed" : ""} ${xl ? "xl" : ""} ${cls || ""}" role="dialog" aria-modal="true">
-      <h3><span>${esc(title)}</span><button type="button" class="x" aria-label="${esc(typeof t === "function" ? t("close") : "Zamknij")}" title="${esc(typeof t === "function" ? t("close") : "Zamknij")}">×</button></h3><div class="body">${bodyHtml}</div><div class="actions"></div></div>`;
+      <h3><span>${esc(title)}</span><button type="button" class="x" aria-label="${esc(t("common.close"))}" title="${esc(t("common.close"))}">×</button></h3><div class="body">${bodyHtml}</div><div class="actions"></div></div>`;
     const actions = ov.querySelector(".actions");
     const close = (v) => { document.removeEventListener("keydown", onKey, true); dialogStack.splice(dialogStack.indexOf(ov), 1); ov.remove(); resolve(v); };
     const onKey = (e) => { if (e.key === "Escape" && dialogStack[dialogStack.length - 1] === ov) { e.stopPropagation(); close(null); } };
@@ -60,12 +60,12 @@ function openDialog({ title, bodyHtml, wide, fixed, xl, cls, buttons, onOpen }) 
 }
 const askText = (title, label, placeholder = "") => openDialog({
   title, bodyHtml: `<div class="field"><label>${esc(label)}</label><input id="dlgText" placeholder="${esc(placeholder)}"></div>`,
-  buttons: [{ id: "no", label: "Anuluj" }, { id: "ok", label: "OK", cls: "primary", collect: (ov) => { const v = ov.querySelector("#dlgText").value.trim(); return v || undefined; } }],
+  buttons: [{ id: "no", label: t("common.cancel") }, { id: "ok", label: t("common.ok"), cls: "primary", collect: (ov) => { const v = ov.querySelector("#dlgText").value.trim(); return v || undefined; } }],
   onOpen: (ov) => ov.querySelector("#dlgText").addEventListener("keydown", (e) => { if (e.key === "Enter") ov.querySelector('[data-id="ok"]').click(); }),
 });
-const askConfirm = (title, text, okLabel = "Tak", danger = false) => openDialog({
+const askConfirm = (title, text, okLabel = t("common.yes"), danger = false) => openDialog({
   title, bodyHtml: `<p>${text}</p>`,
-  buttons: [{ id: "no", label: "Anuluj" }, { id: "ok", label: okLabel, cls: danger ? "primary danger" : "primary" }],
+  buttons: [{ id: "no", label: t("common.cancel") }, { id: "ok", label: okLabel, cls: danger ? "primary danger" : "primary" }],
 }).then((v) => v === "ok");
 
 // Selects a row without rebuilding the table (a rebuild between clicks breaks a double click).
@@ -73,7 +73,7 @@ const markRow = (tbody, id) => tbody.querySelectorAll("tr").forEach((r) => r.cla
 const askChoice = (title, text, buttons) => openDialog({ title, bodyHtml: `<p>${text}</p>`, buttons });
 
 // ---------- surname matching (soft Polish letters) ----------
-const baseChar = (c) => c.toLowerCase().replace("ł", "l").normalize("NFD").replace(/[̀-ͯ]/g, "");
+const baseChar = (c) => c.toLowerCase().replace("ł", "l").normalize("NFD").replace(/[̀-ͯ]/g, ""); // i18n-ignore: Polish letter folding
 function matchesPrefix(text, prefix) {
   if (!prefix) return true;
   const t = Array.from(text.toLowerCase()), p = Array.from(prefix.toLowerCase());

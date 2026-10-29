@@ -11,5 +11,5 @@
     try { state.defaultTreeId = await invoke("get_default_tree"); } catch { state.defaultTreeId = null; }
     await loadTrees();
     try { const w = await invoke("welcome_info"); if (w) await welcomeDialog(w); } catch { /* the welcome is optional */ }
-  } catch (e) { toast("Nie udało się uruchomić: " + e, true); }
+  } catch (e) { toast(t("start.failed", { err: e }), true); }
 })();

@@ -79,7 +79,7 @@ const SLIDERS = [
   { group: "g.sharp", items: [["sharpen", 0, 100], ["sharpen_radius", 1, 20]] },
 ];
 const BRUSH_MODES = ["Heal", "Smooth", "Lighten", "Darken"];
-const DEFAULT_S = { name: "Własne", auto_levels: false, white_balance: false, grayscale: false, brightness: 0, contrast: 0, clarity: 0, saturation: 0, denoise: 0, despeckle: 0, crease: 0, sharpen: 0, sharpen_radius: 5 };
+const DEFAULT_S = { name: "Własne", auto_levels: false, white_balance: false, grayscale: false, brightness: 0, contrast: 0, clarity: 0, saturation: 0, denoise: 0, despeckle: 0, crease: 0, sharpen: 0, sharpen_radius: 5 }; // i18n-ignore: the stored default preset name
 const app = {
   S: { ...DEFAULT_S },
   brush: { size: 14, softness: 40, strength: 100 },

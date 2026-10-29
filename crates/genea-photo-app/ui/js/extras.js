@@ -63,7 +63,7 @@ async function scanDialog() {
       };
       const updateDpiLimit = async () => {
         const id = q("scDev").value; if (!id) return;
-        try { const max = await invoke("scan_max_dpi", { deviceId: id }); [...q("scDpi").options].forEach((o) => (o.disabled = +o.value > max)); if (+q("scDpi").value > max) q("scDpi").value = [...q("scDpi").options].filter((o) => !o.disabled).pop()?.value ?? 300; } catch { /* sterownik nie podał maksimum */ }
+        try { const max = await invoke("scan_max_dpi", { deviceId: id }); [...q("scDpi").options].forEach((o) => (o.disabled = +o.value > max)); if (+q("scDpi").value > max) q("scDpi").value = [...q("scDpi").options].filter((o) => !o.disabled).pop()?.value ?? 300; } catch { /* the driver gave no maximum */ }
       };
       q("scRefresh").onclick = loadDevices; q("scDev").onchange = updateDpiLimit;
       const opts = async () => {

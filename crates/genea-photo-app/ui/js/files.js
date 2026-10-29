@@ -138,7 +138,7 @@ async function rotate(d) {
   app.faces = []; app.faceSel = -1; renderFaceInfo();
   const o = await invoke("original_preview"); app.beforeBmp = await createImageBitmap(new Blob([o], { type: "image/jpeg" }));
   after.bmp = null; before.setBitmap(app.beforeBmp); after.setBitmap(app.beforeBmp);
-  try { await refreshOverlay(); } catch { /* brak pędzla */ }
+  try { await refreshOverlay(); } catch { /* no brush */ }
   scheduleRender(0); syncQueueEntry();
 }
 $("btnRotL").onclick = () => rotate(-90); $("btnRotR").onclick = () => rotate(90);

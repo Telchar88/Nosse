@@ -6,7 +6,7 @@
 
 // ---------- the "Tree" panel: people, faces, copying to people's folders ----------
 // Soft Polish letters as in Genea: a base letter matches both base and accented, an accented one only itself.
-const baseChar = (c) => c.toLowerCase().replace("ł", "l").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const baseChar = (c) => c.toLowerCase().replace("ł", "l").normalize("NFD").replace(/[\u0300-\u036f]/g, ""); // i18n-ignore: Polish letter folding
 function matchesPrefix(text, prefix) {
   if (!prefix) return true;
   const tt = Array.from(String(text).toLowerCase()), p = Array.from(prefix.toLowerCase());

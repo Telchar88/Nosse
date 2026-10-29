@@ -88,7 +88,7 @@ async function loadQueue() { app.queue = await invoke("queue_list").catch(() => 
 function refreshQueueButton() { $("btnQueue").textContent = app.cur && inQueue(app.cur.path) ? t("q.update") : t("q.add"); }
 function describeQ(q) {
   const p = [];
-  if (q.settings.name && q.settings.name !== "Własne") p.push(q.settings.name);
+  if (q.settings.name && q.settings.name !== "Własne") p.push(q.settings.name); // i18n-ignore: stored default preset name
   if (q.rotation) p.push(t("q.rot", { deg: q.rotation }));
   if (Math.abs(q.angle) >= 0.05) p.push(t("q.straight", { deg: q.angle.toFixed(1) }));
   if (q.crop) p.push(t("q.crop"));

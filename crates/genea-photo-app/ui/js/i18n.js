@@ -14,7 +14,7 @@ window.I18N = {
 
 function detectLang() {
   let saved = null;
-  try { saved = localStorage.getItem("genea.lang"); } catch { /* brak dostępu do localStorage */ }
+  try { saved = localStorage.getItem("genea.lang"); } catch { /* no access to localStorage */ }
   if (saved && I18N.LANGS[saved]) return saved;
   const sys = (navigator.language || "pl").slice(0, 2).toLowerCase();
   return I18N.LANGS[sys] ? sys : I18N.fallback;
