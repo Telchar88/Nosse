@@ -220,6 +220,7 @@ function showAbout() {
 
 // ---------- start ----------
 (async function shellInit() {
+  await I18N.ready;
   applyI18n();
   try { appInfo = await invoke("info"); } catch { /* init() in start.js will show the error */ }
   if (appInfo.startup_warning) toast(appInfo.startup_warning, true);

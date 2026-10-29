@@ -53,10 +53,17 @@ fn jpeg_bytes(img: &Img, q: u8) -> Res<Vec<u8>> {
     imageio::encode(img, "jpg", q, false).map_err(err)
 }
 
+/// All translations of the interface as one JSON object `{"<code>": {…}}`, see `locales/` in the repository root.
+#[tauri::command]
+fn locales() -> String {
+    genea_core::locales::bundle(genea_core::locales::GENEA_PHOTO_APP)
+}
+
 /// The list of ALL commands exposed to the UI - shared by `main()` and the IPC tests (`ipc_tests`).
 macro_rules! all_commands {
     () => {
         tauri::generate_handler![
+            $crate::locales,
             $crate::updates::update_startup,
             $crate::updates::update_settings,
             $crate::updates::update_set_auto,

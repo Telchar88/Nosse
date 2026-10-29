@@ -37,7 +37,7 @@ SPDX-FileCopyrightText: 2026 The authors of this project
 
 - Rust: `rustfmt` (konfiguracja w repozytorium), bez ostrzeżeń `clippy`. Wyjątki (`#[allow(...)]`) zawsze z krótkim uzasadnieniem w komentarzu.
 - Komentarze wyjaśniają **dlaczego**, nie **co**. Nowy kod i komentarze — po angielsku; istniejące polskie komentarze tłumaczymy stopniowo.
-- Interfejs: zwykły HTML/JS bez frameworka (`crates/*/ui/`); teksty wyłącznie przez słowniki `i18n/pl.js` i `i18n/en.js` (oba muszą mieć te same klucze).
+- Interfejs: zwykły HTML/JS bez frameworka (`crates/*/ui/`); teksty wyłącznie przez pliki `locales/<aplikacja>/<kod>.json` (angielski jest bazowy, polski musi mieć te same klucze; nowy język = nowy plik, zob. `locales/README.md`).
 - Każda poprawka błędu dostaje test, który bez niej by nie przeszedł.
 
 ## Zgłaszanie błędów

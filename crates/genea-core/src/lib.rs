@@ -5,6 +5,7 @@
 pub mod facts;
 pub mod files;
 pub mod folders;
+pub mod locales;
 pub mod model;
 pub mod research;
 pub mod services;

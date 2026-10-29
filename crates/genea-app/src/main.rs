@@ -30,6 +30,12 @@ use std::sync::Mutex;
 use genea_db::Db;
 use tauri::Manager;
 
+/// All translations of the interface as one JSON object `{"<code>": {…}}`, see `locales/` in the repository root.
+#[tauri::command]
+fn locales() -> String {
+    genea_core::locales::bundle(genea_core::locales::GENEA_APP)
+}
+
 struct AppState {
     db: Mutex<Db>,
     /// The person folders (photos, scans, documents); database paths are relative to it.
@@ -128,6 +134,7 @@ macro_rules! all_commands {
             $crate::services::open_url,
             $crate::services::default_services,
             $crate::storage::get_location,
+            $crate::locales,
             $crate::storage::welcome_info,
             $crate::storage::check_integrity,
             $crate::storage::set_location,

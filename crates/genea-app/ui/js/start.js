@@ -6,6 +6,7 @@
 
 // ---------- start ----------
 (async function init() {
+  await I18N.ready;
   try {
     const inf = await invoke("info");
     try { state.defaultTreeId = await invoke("get_default_tree"); } catch { state.defaultTreeId = null; }

@@ -25,6 +25,7 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- start ----------
 (async function init() {
+  await I18N.ready;
   try {
     const s = await invoke("get_settings");
     if (s && typeof s === "object") {

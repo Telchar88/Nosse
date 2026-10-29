@@ -77,7 +77,7 @@ Konwencje wspólne (szczegóły i skróty rekordów: [`genpak.md`](genpak.md)): 
 
 ## 4. Interfejs
 
-- `crates/*/ui/`: zwykły HTML/CSS/JS **bez frameworka**; skrypty z `index.html` ładują się po kolei w jednym zakresie globalnym (kolejność ma znaczenie, ostatni jest `start.js`). Teksty wyłącznie przez `i18n/pl.js` i `en.js` (te same klucze).
+- `crates/*/ui/`: zwykły HTML/CSS/JS **bez frameworka**; skrypty z `index.html` ładują się po kolei w jednym zakresie globalnym (kolejność ma znaczenie, ostatni jest `start.js`). Teksty wyłącznie przez pliki tłumaczeń `locales/<aplikacja>/<kod>.json` (bazowy jest angielski; osadza je `genea-core/build.rs`, UI pobiera poleceniem `locales`; nowy język = nowy plik, zob. `locales/README.md`).
 - Interfejs woła `window.__TAURI__.core.invoke("polecenie", { argumentyCamelCase })`; po stronie Rust to funkcje `#[tauri::command]` z argumentami `snake_case` (Tauri tłumaczy). Lista poleceń: makro `all_commands!` w `main.rs`.
 - Moduły poleceń Genei (`crates/genea-app/src/`): `trees`, `persons`, `checks`, `transfer`, `research`, `backups`, `services`, `storage`, `settings`, `exchange`, `import`, `family`, `facts`, `residences`, `media`, `reader`, `acts`, `updates`. Genei Foto: `files`, `editing`, `output`, `batchqueue`, `prefs`, `scancmd`, `facecmd`, `bulkfaces`, `updates`.
 - **Testy poleceń** (`ipc_tests.rs` w obu aplikacjach) wywołują je przez prawdziwy IPC Tauri (mock runtime, tymczasowa baza) i sprawdzają, że każde polecenie użyte w JS istnieje.

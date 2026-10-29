@@ -22,12 +22,12 @@
     <section id="left">
       <div class="dirbox">
         <label data-i18n="dir.src">Source folder</label>
-        <div class="pathrow"><input id="srcDir" readonly><button id="btnSrc" data-i18n-title="Choose…" title="Choose…">…</button><button id="btnScan" data-i18n="scan.button" data-i18n-title="Scan (Ctrl+K)" title="Scan (Ctrl+K)">Scan</button></div>
+        <div class="pathrow"><input id="srcDir" readonly><button id="btnSrc" data-i18n-title="dir.pick" title="Choose…">…</button><button id="btnScan" data-i18n="scan.button" data-i18n-title="scan.tip" title="Scan (Ctrl+K)">Scan</button></div>
       </div>
       <ul id="files"></ul>
       <div class="dirbox">
         <label data-i18n="dir.dest">Destination folder</label>
-        <div class="pathrow"><input id="destDir" readonly><button id="btnDest" data-i18n-title="Choose…" title="Choose…">…</button></div>
+        <div class="pathrow"><input id="destDir" readonly><button id="btnDest" data-i18n-title="dir.pick" title="Choose…">…</button></div>
       </div>
     </section>
 
@@ -37,24 +37,24 @@
         <button id="stStraight" data-i18n="st.straighten">Straighten</button>
         <button id="stCrop" data-i18n="st.crop">Crop</button>
         <button id="stUndo" data-i18n="st.undo">Undo straightening</button>
-        <button id="stClose" data-i18n-title="Close" title="Close">×</button>
+        <button id="stClose" data-i18n-title="close" title="Close">×</button>
       </div>
       <div id="views">
         <div class="vpane"><div class="vhead"><span data-i18n="view.before">SOURCE FILE</span></div><div class="vbox" id="vBefore"><canvas></canvas><div class="vempty" id="vEmpty" data-i18n="view.empty">Choose a folder with photos and click a file in the list.</div></div></div>
         <div class="vpane"><div class="vhead"><span data-i18n="view.after">AFTER RETOUCHING</span><span id="busy" class="busy" hidden>⏳</span></div><div class="vbox" id="vAfter"><canvas></canvas></div></div>
       </div>
       <div id="viewbar">
-        <button id="btnPrev" data-i18n-title="Previous file" title="Previous file">◀</button>
-        <button id="btnNext" data-i18n-title="Next file" title="Next file">▶</button>
-        <button id="btnMeta" data-i18n="meta.button" data-i18n-title="Description stored in the metadata (Ctrl+E)" title="Description stored in the metadata (Ctrl+E)">Description…</button>
-        <button id="btnRotL" data-i18n-title="Rotate left (Ctrl+L)" title="Rotate left (Ctrl+L)">↺</button>
-        <button id="btnRotR" data-i18n-title="Rotate right (Ctrl+R)" title="Rotate right (Ctrl+R)">↻</button>
+        <button id="btnPrev" data-i18n-title="nav.prev" title="Previous file">◀</button>
+        <button id="btnNext" data-i18n-title="nav.next" title="Next file">▶</button>
+        <button id="btnMeta" data-i18n="meta.button" data-i18n-title="meta.tip" title="Description stored in the metadata (Ctrl+E)">Description…</button>
+        <button id="btnRotL" data-i18n-title="view.rotL" title="Rotate left (Ctrl+L)">↺</button>
+        <button id="btnRotR" data-i18n-title="view.rotR" title="Rotate right (Ctrl+R)">↻</button>
         <button id="btnFit" data-i18n="view.fit">Fit</button>
         <button id="btn100">100%</button>
         <label class="chk"><input type="checkbox" id="chkSync"> <span data-i18n="view.sync">Link views</span></label>
         <label class="chk"><input type="checkbox" id="chkFull"> <span data-i18n="view.full">Full-resolution preview</span></label>
         <span class="spacer"></span>
-        <button id="btnHold" data-i18n="view.hold" data-i18n-title="Hold to see the original in the right pane" title="Hold to see the original in the right pane">Show original</button>
+        <button id="btnHold" data-i18n="view.hold" data-i18n-title="view.holdTip" title="Hold to see the original in the right pane">Show original</button>
         <span id="zoomInfo" class="hint"></span>
       </div>
     </section>
@@ -69,7 +69,7 @@
       <div id="toolBody">
         <div id="panelSliders" class="panel">
           <div class="field"><label data-i18n="preset.label">Preset</label>
-            <div class="pathrow"><select id="presetSel"></select><button id="btnPresetSave" data-i18n="preset.save">Save…</button><button id="btnPresetDel" data-i18n-title="Delete preset" title="Delete preset">🗑</button></div></div>
+            <div class="pathrow"><select id="presetSel"></select><button id="btnPresetSave" data-i18n="preset.save">Save…</button><button id="btnPresetDel" data-i18n-title="preset.del" title="Delete preset">🗑</button></div></div>
           <div class="checks">
             <label class="chk"><input type="checkbox" data-k="auto_levels"> <span data-i18n="s.autoLevels">Auto levels</span></label>
             <label class="chk"><input type="checkbox" data-k="white_balance"> <span data-i18n="s.whiteBalance">White balance</span></label>
@@ -129,8 +129,6 @@
 <div id="toast"></div>
 
 <script src="js/i18n.js"></script>
-<script src="i18n/pl.js"></script>
-<script src="i18n/en.js"></script>
 <script src="js/updates.js"></script>
 <script src="js/base.js"></script>
 <script src="js/viewer.js"></script>
