@@ -1689,7 +1689,7 @@ dependencies = [
 
 [[package]]
 name = "genea-app"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1713,7 +1713,7 @@ dependencies = [
 
 [[package]]
 name = "genea-core"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "serde",
  "sha2 0.10.9",
@@ -1723,7 +1723,7 @@ dependencies = [
 
 [[package]]
 name = "genea-db"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1739,7 +1739,7 @@ dependencies = [
 
 [[package]]
 name = "genea-exif"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "image",
  "serde",
@@ -1748,7 +1748,7 @@ dependencies = [
 
 [[package]]
 name = "genea-geo"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -1759,7 +1759,7 @@ dependencies = [
 
 [[package]]
 name = "genea-import"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "calamine",
  "chrono",
@@ -1775,7 +1775,7 @@ dependencies = [
 
 [[package]]
 name = "genea-launcher"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "genea-update",
  "windows",
@@ -1783,7 +1783,7 @@ dependencies = [
 
 [[package]]
 name = "genea-migrate"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "chrono",
  "genea-core",
@@ -1796,7 +1796,7 @@ dependencies = [
 
 [[package]]
 name = "genea-photo-app"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "chrono",
  "genea-core",
@@ -1819,7 +1819,7 @@ dependencies = [
 
 [[package]]
 name = "genea-photo-core"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "genea-exif",
  "image",
@@ -1834,7 +1834,7 @@ dependencies = [
 
 [[package]]
 name = "genea-publish"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "chrono",
  "genea-update",
@@ -1846,7 +1846,7 @@ dependencies = [
 
 [[package]]
 name = "genea-sync"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "chrono",
  "genea-core",
@@ -1862,7 +1862,7 @@ dependencies = [
 
 [[package]]
 name = "genea-update"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "base64 0.22.1",
  "p256",
