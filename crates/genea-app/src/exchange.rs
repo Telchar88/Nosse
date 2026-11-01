@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! The package exchange folder between computers and comparing/merging with a package.
 
+use genea_core::AppError;
 use std::path::PathBuf;
 
 use serde::Serialize;
@@ -29,7 +30,7 @@ pub fn set_exchange_dir(state: tauri::State<AppState>, path: String) -> Res<()> 
         s["exchange_dir"] = serde_json::Value::Null;
     } else {
         if !std::path::Path::new(&path).is_dir() {
-            return Err("Ten folder nie istnieje albo nie jest dostępny.".into());
+            return Err(AppError::code("exchange.folderMissing"));
         }
         s["exchange_dir"] = serde_json::Value::String(path);
     }
@@ -51,9 +52,9 @@ pub struct ExchangePack {
 /// and removes earlier packages from the same database.
 #[tauri::command]
 pub async fn exchange_publish(state: tauri::State<'_, AppState>) -> Res<ExportInfo> {
-    let dir = exchange_dir_of(&state).ok_or("Najpierw wskaż folder wymiany.")?;
+    let dir = exchange_dir_of(&state).ok_or(AppError::code("exchange.chooseFolder"))?;
     if !dir.is_dir() {
-        return Err("Folder wymiany jest niedostępny (czy udział sieciowy jest połączony?).".into());
+        return Err(AppError::code("exchange.folderOffline"));
     }
     let db = state.db.lock().map_err(err)?;
     let short: String = db.db_id().map_err(err)?.simple().to_string().chars().rev().take(8).collect();
@@ -75,7 +76,7 @@ pub async fn exchange_publish(state: tauri::State<'_, AppState>) -> Res<ExportIn
 /// Packages lying in the exchange folder, newest first.
 #[tauri::command]
 pub async fn exchange_list(state: tauri::State<'_, AppState>) -> Res<Vec<ExchangePack>> {
-    let dir = exchange_dir_of(&state).ok_or("Najpierw wskaż folder wymiany.")?;
+    let dir = exchange_dir_of(&state).ok_or(AppError::code("exchange.chooseFolder"))?;
     let my_id = state.db.lock().map_err(err)?.db_id().map_err(err)?.to_string();
     let mut out = Vec::new();
     for e in std::fs::read_dir(&dir).map_err(|e| format!("Nie można odczytać folderu wymiany: {e}"))?.flatten() {

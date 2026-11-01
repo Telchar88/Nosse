@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! Importing people from GEDCOM and Excel (preview, save, template).
 
+use genea_core::AppError;
 use std::path::PathBuf;
 
 use genea_core::Person;
@@ -49,7 +50,7 @@ pub fn load_source(path: &str, kind: &str) -> Res<(genea_import::ImportSource, S
             Ok((genea_import::parse_gedcom(&text), enc.to_string()))
         }
         "excel" => Ok((genea_import::read_xlsx(std::path::Path::new(path)).map_err(err)?, "xlsx".into())),
-        _ => Err("Nieznany rodzaj pliku.".into()),
+        _ => Err(AppError::code("import.unknownKind")),
     }
 }
 

@@ -296,5 +296,20 @@
   "about.version": "Version {v}",
   "about.text": "Retouching of old photos and scans. Part of the Genea family of programs.",
   "help.text": "1. Choose the source folder (photos) and the destination folder (where corrected files go).\n2. Click a file in the list: the original is on the left, the retouched result on the right.\n3. Choose a preset or set the sliders. The order of steps is fixed: damage first (specks, creases), then denoising, clarity, brightness and contrast, sharpening last.\n4. The brush (Ctrl+2) fixes single spots: remove a stain, smooth, lighten or darken.\n5. “Save” processes the photo at full resolution. “Process the whole folder” applies the same settings to all files.\n\nThe preview is computed on a reduced copy (speed); the cleaning effect in the saved file can differ slightly — use “Full-resolution preview” to check.\nThe original is never changed unless you point to the same folder without “_retusz” (the program warns you).",
-  "tr.yearTip": "The photo year narrows the suggestions to people alive in that year"
+  "tr.yearTip": "The photo year narrows the suggestions to people alive in that year",
+  "err.tree.missing": "No such tree.",
+  "err.person.missing": "No such person.",
+  "err.person.needName": "Enter a first name or a surname.",
+  "err.upd.notInstalled": "This program was not installed with the installer — download and install the update manually.",
+  "err.upd.checkFirst": "Check for updates first.",
+  "err.upd.noInstall": "No installation found.",
+  "err.photo.none": "No photo is open.",
+  "err.face.missing": "No such face.",
+  "err.file.noneToCopy": "There is no file to copy.",
+  "err.tree.choose": "Choose a tree.",
+  "err.queue.empty": "The queue is empty.",
+  "err.link.off": "The Genea integration is off or the database is not available.",
+  "err.queue.brush": "A photo with brush strokes cannot be put in the queue — process it directly.",
+  "err.upd.backupFailed": "The database could not be backed up before the update: {err}",
+  "err.queue.copyFailed": "Copying to people: {list}"
 }

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! Saving results (full resolution, EXIF metadata) and processing a whole directory.
 
+use genea_core::AppError;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
@@ -69,8 +70,8 @@ pub async fn save_current(
 ) -> Res<Saved> {
     let (path, src, masks, meta, faces_now, preview_dims) = {
         let s = state.session.lock().map_err(err)?;
-        let path = s.path().ok_or("Brak otwartego zdjęcia.")?.to_path_buf();
-        let src = s.full_rotated().ok_or("Brak otwartego zdjęcia.")?;
+        let path = s.path().ok_or(AppError::code("photo.none"))?.to_path_buf();
+        let src = s.full_rotated().ok_or(AppError::code("photo.none"))?;
         let masks = s.masks_for(src.w, src.h);
         let mut people: Vec<String> = s.people_tags.clone().unwrap_or_default();
         // people assigned to faces always go into the tags (no duplicates)
@@ -115,8 +116,8 @@ pub async fn save_as(
 ) -> Res<String> {
     let (src_path, src, masks, meta) = {
         let s = state.session.lock().map_err(err)?;
-        let p = s.path().ok_or("Brak otwartego zdjęcia.")?.to_path_buf();
-        let src = s.full_rotated().ok_or("Brak otwartego zdjęcia.")?;
+        let p = s.path().ok_or(AppError::code("photo.none"))?.to_path_buf();
+        let src = s.full_rotated().ok_or(AppError::code("photo.none"))?;
         let masks = s.masks_for(src.w, src.h);
         let people = s.people_tags.clone().map(|v| v.iter().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect::<Vec<_>>());
         (p, src, masks, (s.meta_edit.clone(), people))
@@ -205,7 +206,13 @@ pub fn batch_start<R: tauri::Runtime>(
             }
             let _ = app.emit(
                 "batch-progress",
-                BatchProgress { index: i + 1, total, path: job.path, ok: r.is_ok(), message: r.err().unwrap_or_default() },
+                BatchProgress {
+                    index: i + 1,
+                    total,
+                    path: job.path,
+                    ok: r.is_ok(),
+                    message: r.err().map(|e| e.to_string()).unwrap_or_default(),
+                },
             );
         }
         let _ =

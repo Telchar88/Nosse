@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! Scanning commands (WIA): the list of scanners, scan to a file, the scanner dialog.
 
+use genea_core::AppError;
 use std::path::Path;
 
 use genea_photo_core::exif::{Exif, PhotoMeta};
@@ -13,12 +14,15 @@ use crate::{err, scan, Res};
 
 #[tauri::command]
 pub async fn scan_list() -> Res<Vec<scan::ScannerInfo>> {
-    tauri::async_runtime::spawn_blocking(|| scan::on_sta(scan::list_scanners)).await.map_err(err)?
+    tauri::async_runtime::spawn_blocking(|| scan::on_sta(scan::list_scanners)).await.map_err(err)?.map_err(AppError::from)
 }
 
 #[tauri::command]
 pub async fn scan_max_dpi(device_id: String) -> Res<i32> {
-    tauri::async_runtime::spawn_blocking(move || scan::on_sta(move || scan::max_dpi(&device_id))).await.map_err(err)?
+    tauri::async_runtime::spawn_blocking(move || scan::on_sta(move || scan::max_dpi(&device_id)))
+        .await
+        .map_err(err)?
+        .map_err(AppError::from)
 }
 
 #[derive(Serialize)]
@@ -72,9 +76,9 @@ pub async fn scan_run(options: scan::ScanOptions, meta: Option<PhotoMeta>) -> Re
         let o = options.clone();
         let t2 = tmp.clone();
         let r = scan::on_sta(move || scan::scan_to_bmp(&o, &t2));
-        let out = r.and_then(|_| finish_scan(Path::new(&tmp), &options, meta));
+        let out = r.and_then(|_| finish_scan(Path::new(&tmp), &options, meta).map_err(|e| e.to_string()));
         let _ = std::fs::remove_file(&tmp);
-        out.map(|p| ScanDone { path: Some(p) })
+        out.map(|p| ScanDone { path: Some(p) }).map_err(AppError::from)
     })
     .await
     .map_err(err)?

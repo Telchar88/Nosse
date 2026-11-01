@@ -54,10 +54,11 @@ struct AppState {
     first_run: Option<genea_db::firstrun::FirstRun>,
 }
 
-type Res<T> = Result<T, String>;
+/// The result of a command. An error is either a coded message for the user (translated by the interface) or plain text.
+type Res<T> = Result<T, genea_core::AppError>;
 
-fn err<E: std::fmt::Display>(e: E) -> String {
-    e.to_string()
+fn err<E: std::fmt::Display>(e: E) -> genea_core::AppError {
+    genea_core::AppError::Raw(e.to_string())
 }
 
 /// Opens the database. A database previously opened by a NEWER version (a newer schema or a stored newer program version) opens

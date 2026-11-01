@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! Exporting and importing whole datasets: GEDCOM, a tree ZIP backup, a `.genpak` package.
 
+use genea_core::AppError;
 use std::path::PathBuf;
 
 use genea_db::Db;
@@ -15,7 +16,7 @@ use crate::{err, AppState, Res};
 #[tauri::command]
 pub async fn export_gedcom(state: tauri::State<'_, AppState>, tree_id: Uuid, path: String) -> Res<usize> {
     let db = state.db.lock().map_err(err)?;
-    let tree = db.list_trees().map_err(err)?.into_iter().find(|t| t.id == tree_id).ok_or("Nie ma takiego drzewa.")?;
+    let tree = db.list_trees().map_err(err)?.into_iter().find(|t| t.id == tree_id).ok_or(AppError::code("tree.missing"))?;
     let text = genea_import::export_gedcom(&db, &tree).map_err(err)?;
     std::fs::write(&path, text.as_bytes()).map_err(|e| format!("Nie można zapisać pliku: {e}"))?;
     Ok(text.matches(" INDI\r\n").count())
@@ -87,7 +88,7 @@ pub async fn export_genpak(state: tauri::State<'_, AppState>, path: String) -> R
 pub async fn import_genpak(state: tauri::State<'_, AppState>, path: String) -> Res<u64> {
     let mut guard = state.db.lock().map_err(err)?;
     if !guard.list_trees().map_err(err)?.is_empty() {
-        return Err("Pełny import wymaga pustej bazy (bez drzew). Scalanie z istniejącą bazą pojawi się w kolejnym etapie.".into());
+        return Err(AppError::code("pack.needEmpty"));
     }
     let path = PathBuf::from(path);
     genea_sync::read_manifest(&path).map_err(err)?;
@@ -98,7 +99,7 @@ pub async fn import_genpak(state: tauri::State<'_, AppState>, path: String) -> R
     if let Err(e) = std::fs::rename(&db_file, &backup) {
         // we must NOT stay on an in-memory database — anything written afterwards would be lost when the program closes
         *guard = Db::open(&db_file).map_err(err)?;
-        return Err(format!("Nie można odłożyć obecnej bazy (czy Genea Foto jest otwarta?): {e}"));
+        return Err(AppError::code("pack.cannotMove").with("err", e));
     }
     let result = genea_sync::import_full(&path, &state.data_dir, &state.db_dir);
     if result.is_err() {

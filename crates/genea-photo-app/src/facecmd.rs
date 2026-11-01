@@ -4,6 +4,7 @@
 //! Rules: we save ONLY embeddings confirmed by a human; hints are filtered by lifespans
 //! (a 2-year margin); people outside the family go into a separate tree and we do NOT create placeholder people for unknown faces.
 
+use genea_core::AppError;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -40,7 +41,7 @@ pub(crate) fn with_link<T>(state: &AppState, f: impl FnOnce(&Link) -> Res<T>) ->
     let g = state.link.lock().map_err(err)?;
     match g.as_ref() {
         Some(l) => f(l),
-        None => Err("Integracja z Geneą nie jest włączona albo baza jest niedostępna.".into()),
+        None => Err(AppError::code("link.off")),
     }
 }
 
@@ -58,7 +59,7 @@ pub fn link_open(state: tauri::State<AppState>) -> LinkStatus {
             models,
             db_newer: l.newer.clone(),
         },
-        Err(e) => LinkStatus { ok: false, message: e.clone(), data_dir: String::new(), trees: vec![], models, db_newer: None },
+        Err(e) => LinkStatus { ok: false, message: e.to_string(), data_dir: String::new(), trees: vec![], models, db_newer: None },
     };
     if let Ok(mut g) = state.link.lock() {
         *g = result.ok();
@@ -89,8 +90,8 @@ pub fn link_create_person(
         let tree = if outside {
             l.outside_tree()?
         } else {
-            let id = tree_id.ok_or("Wybierz drzewo.")?;
-            l.db.list_trees().map_err(err)?.into_iter().find(|t| t.id == id).ok_or("Nie ma takiego drzewa.")?
+            let id = tree_id.ok_or(AppError::code("tree.choose"))?;
+            l.db.list_trees().map_err(err)?.into_iter().find(|t| t.id == id).ok_or(AppError::code("tree.missing"))?
         };
         Ok((l.create_person(&person, tree.id)?, tree.id.to_string()))
     })
@@ -126,7 +127,7 @@ fn dto(i: usize, s: &FaceSlot) -> FaceDto {
 /// Detects faces on the current preview (after rotation). Boxes and assignments reset when the photo changes and on rotation.
 #[tauri::command]
 pub async fn faces_detect(state: tauri::State<'_, AppState>) -> Res<Vec<FaceDto>> {
-    let img = state.session.lock().map_err(err)?.preview().cloned().ok_or("Brak otwartego zdjęcia.")?;
+    let img = state.session.lock().map_err(err)?.preview().cloned().ok_or(AppError::code("photo.none"))?;
     let found = tauri::async_runtime::spawn_blocking(move || faces::detect(&img, 640, 0.6, 0.3)).await.map_err(err)??;
     let mut s = state.session.lock().map_err(err)?;
     s.faces = found.into_iter().map(|face| FaceSlot { face, embedding: None, person: None }).collect();
@@ -142,11 +143,11 @@ pub fn faces_list(state: tauri::State<AppState>) -> Res<Vec<FaceDto>> {
 fn ensure_embedding(state: &AppState, index: usize) -> Res<Vec<f32>> {
     let (img, slot) = {
         let s = state.session.lock().map_err(err)?;
-        let slot = s.faces.get(index).cloned().ok_or("Nie ma takiej twarzy.")?;
+        let slot = s.faces.get(index).cloned().ok_or(AppError::code("face.missing"))?;
         if let Some(e) = &slot.embedding {
             return Ok(e.clone());
         }
-        (s.preview().cloned().ok_or("Brak otwartego zdjęcia.")?, slot)
+        (s.preview().cloned().ok_or(AppError::code("photo.none"))?, slot)
     };
     let e = faces::embed(&img, &slot.face.landmarks)?;
     if let Some(s) = state.session.lock().map_err(err)?.faces.get_mut(index) {
@@ -228,7 +229,10 @@ pub async fn faces_assign(state: tauri::State<'_, AppState>, index: usize, perso
     let emb = ensure_embedding(&state, index)?;
     let (slot, file) = {
         let s = state.session.lock().map_err(err)?;
-        (s.faces.get(index).cloned().ok_or("Nie ma takiej twarzy.")?, s.path().map(|p| p.to_string_lossy().to_string()).unwrap_or_default())
+        (
+            s.faces.get(index).cloned().ok_or(AppError::code("face.missing"))?,
+            s.path().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+        )
     };
     let person: Person = with_link(&state, |l| {
         // do not duplicate: if the person already has an almost identical embedding from the same file, we do not add a second one
@@ -249,7 +253,7 @@ pub async fn faces_assign(state: tauri::State<'_, AppState>, index: usize, perso
             )
             .map_err(err)?;
         }
-        l.db.get_person(person_id).map_err(err)?.ok_or_else(|| "Nie ma takiej osoby.".to_string())
+        l.db.get_person(person_id).map_err(err)?.ok_or_else(|| AppError::code("person.missing"))
     })?;
     let mut s = state.session.lock().map_err(err)?;
     let label = link::person_dto(&person).tag;
@@ -263,7 +267,7 @@ pub async fn faces_assign(state: tauri::State<'_, AppState>, index: usize, perso
 #[tauri::command]
 pub fn faces_unassign(state: tauri::State<AppState>, index: usize) -> Res<FaceDto> {
     let mut s = state.session.lock().map_err(err)?;
-    let f = s.faces.get_mut(index).ok_or("Nie ma takiej twarzy.")?;
+    let f = s.faces.get_mut(index).ok_or(AppError::code("face.missing"))?;
     f.person = None;
     Ok(dto(index, &s.faces[index]))
 }
@@ -274,7 +278,10 @@ pub async fn faces_reject(state: tauri::State<'_, AppState>, index: usize, perso
     let emb = ensure_embedding(&state, index)?;
     let (slot, file) = {
         let s = state.session.lock().map_err(err)?;
-        (s.faces.get(index).cloned().ok_or("Nie ma takiej twarzy.")?, s.path().map(|p| p.to_string_lossy().to_string()).unwrap_or_default())
+        (
+            s.faces.get(index).cloned().ok_or(AppError::code("face.missing"))?,
+            s.path().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+        )
     };
     with_link(&state, |l| {
         let bx = format!("{},{},{},{}", slot.face.x, slot.face.y, slot.face.w, slot.face.h);
@@ -432,7 +439,7 @@ pub fn copy_to_tree(
         _ => outputs.first(),
     }
     .map(PathBuf::from)
-    .ok_or("Brak pliku do skopiowania.")?;
+    .ok_or(AppError::code("file.noneToCopy"))?;
     let bytes = std::fs::read(&file).map_err(err)?;
     let (len, hash) = (bytes.len() as u64, {
         use sha2::{Digest, Sha256};

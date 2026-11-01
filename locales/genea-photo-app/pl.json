@@ -296,5 +296,20 @@
   "about.version": "Wersja {v}",
   "about.text": "Retusz starych zdjęć i skanów. Część rodziny programów Genea.",
   "help.text": "1. Wybierz katalog źródłowy (zdjęcia) i docelowy (tu trafią poprawione pliki).\n2. Kliknij plik na liście: po lewej zobaczysz oryginał, po prawej wynik retuszu.\n3. Wybierz preset albo ustaw suwaki. Kolejność kroków jest stała: najpierw uszkodzenia (plamki, zagięcia), potem odszumianie, mikrokontrast, jasność i kontrast, na końcu wyostrzanie.\n4. Pędzel (Ctrl+2) poprawia pojedyncze miejsca: usuwa plamę, wygładza, rozjaśnia albo przyciemnia.\n5. „Zapisz” przetwarza zdjęcie w pełnej rozdzielczości. „Przetwórz cały katalog” stosuje te same ustawienia do wszystkich plików.\n\nPodgląd liczony jest na zmniejszonej kopii (szybkość); efekt czyszczenia w zapisanym pliku bywa nieco inny — do sprawdzenia służy „Podgląd w pełnej rozdzielczości”.\nOryginał nigdy nie jest zmieniany, chyba że wskażesz ten sam katalog bez „_retusz” (program ostrzega).",
-  "tr.yearTip": "Rok zdjęcia zawęża podpowiedzi do osób żyjących w tym roku"
+  "tr.yearTip": "Rok zdjęcia zawęża podpowiedzi do osób żyjących w tym roku",
+  "err.tree.missing": "Nie ma takiego drzewa.",
+  "err.person.missing": "Nie ma takiej osoby.",
+  "err.person.needName": "Podaj imię lub nazwisko.",
+  "err.upd.notInstalled": "Ten program nie został zainstalowany instalatorem — aktualizację pobierz i zainstaluj ręcznie.",
+  "err.upd.checkFirst": "Najpierw sprawdź dostępność aktualizacji.",
+  "err.upd.noInstall": "Brak instalacji.",
+  "err.photo.none": "Brak otwartego zdjęcia.",
+  "err.face.missing": "Nie ma takiej twarzy.",
+  "err.file.noneToCopy": "Brak pliku do skopiowania.",
+  "err.tree.choose": "Wybierz drzewo.",
+  "err.queue.empty": "Kolejka jest pusta.",
+  "err.link.off": "Integracja z Geneą nie jest włączona albo baza jest niedostępna.",
+  "err.queue.brush": "Zdjęcia z pociągnięciami pędzla nie da się dodać do kolejki — przetwórz je bezpośrednio.",
+  "err.upd.backupFailed": "Nie udało się zrobić kopii bazy przed aktualizacją: {err}",
+  "err.queue.copyFailed": "Kopiowanie do osób: {list}"
 }

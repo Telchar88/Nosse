@@ -7,7 +7,9 @@
 // Genea Foto — UI. Rust (genea-photo-core) does the image processing; here: the file list, two previews
 // (before/after) with zoom and pan, sliders, the brush, saving and batch processing.
 
-const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
+const invoke = async (cmd, args) => {
+  try { return await window.__TAURI__.core.invoke(cmd, args); } catch (e) { throw new BackendError(e); }
+};
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

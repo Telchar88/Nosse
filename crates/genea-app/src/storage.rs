@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! The database and file location: information, integrity check, changing the data directory.
 
+use genea_core::AppError;
 use std::path::PathBuf;
 
 use serde::Serialize;
@@ -68,14 +69,14 @@ pub struct LocationChange {
 }
 
 /// A full path typed by the user, or `None` for an empty text.
-fn full_path(text: &str, what: &str) -> Res<Option<PathBuf>> {
+fn full_path(text: &str, what: &'static str) -> Res<Option<PathBuf>> {
     let text = text.trim();
     if text.is_empty() {
         return Ok(None);
     }
     let p = PathBuf::from(text);
     if !p.is_absolute() {
-        return Err(format!("Podaj pełną ścieżkę do folderu {what} (np. D:\\Genea\\Dane)."));
+        return Err(AppError::code(what));
     }
     Ok(Some(p))
 }
@@ -90,8 +91,8 @@ pub async fn set_location(
     copy_data: bool,
     db_path: Option<String>,
 ) -> Res<LocationChange> {
-    let target = full_path(&path, "z plikami")?;
-    let db_target = full_path(db_path.as_deref().unwrap_or(""), "bazy")?;
+    let target = full_path(&path, "loc.needAbsolute.files")?;
+    let db_target = full_path(db_path.as_deref().unwrap_or(""), "loc.needAbsolute.db")?;
     if target.is_none() && db_target.is_none() {
         location::write_pointer(&state.default_dir, None, None).map_err(err)?;
         return Ok(LocationChange { files: 0, megabytes: 0.0 });
@@ -99,12 +100,12 @@ pub async fn set_location(
     let files_target = target.clone().unwrap_or_else(|| state.default_dir.clone());
     let db_final = db_target.clone().unwrap_or_else(|| files_target.clone());
     if files_target == state.data_dir && db_final == state.db_dir {
-        return Err("To jest już bieżące położenie danych.".into());
+        return Err(AppError::code("loc.same"));
     }
     let mut change = LocationChange { files: 0, megabytes: 0.0 };
     if copy_data {
         if db_final.join(location::DB_FILE).exists() {
-            return Err("W nowym folderze bazy jest już baza Genei. Wyłącz kopiowanie, żeby jej użyć, albo wskaż pusty folder.".into());
+            return Err(AppError::code("loc.dbExists"));
         }
         if files_target != state.data_dir {
             let report = location::copy_data_tree(&state.data_dir, &files_target)?;

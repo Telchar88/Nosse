@@ -5,6 +5,7 @@
 //! and a settings backup → downloading and checking the package → preparing `wersje/<x>`. Without a successful database backup the install STOPS,
 //! unless the user confirms working without a backup twice (the window asks, the default is "No").
 
+use genea_core::AppError;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -62,14 +63,14 @@ pub fn update_settings(state: tauri::State<AppState>) -> UpdateSettings {
 pub fn update_set_auto(state: tauri::State<AppState>, auto: bool) -> Res<()> {
     let mut s = UpdateSettings::load(&state.default_dir);
     s.auto_check = auto;
-    s.save(&state.default_dir)
+    s.save(&state.default_dir).map_err(AppError::from)
 }
 
 #[tauri::command]
 pub fn update_skip(state: tauri::State<AppState>, version: String) -> Res<()> {
     let mut s = UpdateSettings::load(&state.default_dir);
     s.skipped = version;
-    s.save(&state.default_dir)
+    s.save(&state.default_dir).map_err(AppError::from)
 }
 
 /// `force` = from the menu (errors are shown). Without `force` (at startup): at most once a day, errors silently → None.
@@ -89,7 +90,7 @@ pub async fn update_check(state: tauri::State<'_, AppState>, force: bool) -> Res
             *state.updates.manifest.lock().map_err(err)? = Some(m);
             Ok(Some(r))
         }
-        Err(e) if force => Err(e),
+        Err(e) if force => Err(AppError::from(e)),
         Err(_) => Ok(None),
     }
 }
@@ -105,9 +106,8 @@ pub struct InstallReport {
 #[tauri::command]
 pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>, without_backup: bool) -> Res<InstallReport> {
     let state = app.state::<AppState>();
-    let layout =
-        Layout::current().ok_or("Ten program nie został zainstalowany instalatorem — aktualizację pobierz i zainstaluj ręcznie.")?;
-    let m = state.updates.manifest.lock().map_err(err)?.clone().ok_or("Najpierw sprawdź dostępność aktualizacji.")?;
+    let layout = Layout::current().ok_or(AppError::code("upd.notInstalled"))?;
+    let m = state.updates.manifest.lock().map_err(err)?.clone().ok_or(AppError::code("upd.checkFirst"))?;
     let suffix = format!("przed_aktualizacja_{}", m.wersja);
     let bsettings: BackupSettings = serde_json::from_value(read_settings_at(&state.db_dir)["backup"].clone()).unwrap_or_default();
     let folder = backup_folder(&state.db_dir, &bsettings);
@@ -117,7 +117,7 @@ pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>, without
     };
     let backup = match backup_res {
         Ok(p) => Some(p.display().to_string()),
-        Err(e) if !without_backup => return Err(format!("KOPIA: Nie udało się zrobić kopii bazy przed aktualizacją: {e}")),
+        Err(e) if !without_backup => return Err(AppError::code("upd.backupFailed").with("err", e)),
         Err(_) => None,
     };
     let settings_copied =
@@ -154,7 +154,7 @@ pub fn quit_app<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
 /// Closes the program and starts the launcher, which activates the new version.
 #[tauri::command]
 pub fn update_restart<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Res<()> {
-    let layout = Layout::current().ok_or("Brak instalacji.")?;
+    let layout = Layout::current().ok_or(AppError::code("upd.noInstall"))?;
     let pass: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with("--wycofano=")).collect();
     install::restart_via_launcher(&layout, Program::Genea, &pass)?;
     app.exit(0);

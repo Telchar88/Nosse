@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! Database backups (settings, a manual backup and an automatic one at startup).
 
+use genea_core::AppError;
 use std::path::PathBuf;
 
 use genea_db::Db;
@@ -51,11 +52,11 @@ pub fn get_backup_info(state: tauri::State<AppState>) -> Res<BackupInfo> {
 #[tauri::command]
 pub fn save_backup_settings(state: tauri::State<AppState>, settings: BackupSettings) -> Res<()> {
     if settings.keep_count < 1 {
-        return Err("Liczba najnowszych kopii do zachowania musi wynosić co najmniej 1.".into());
+        return Err(AppError::code("backup.keepMin"));
     }
     let folder = settings.folder.trim();
     if !folder.is_empty() && !std::path::Path::new(folder).is_absolute() {
-        return Err("Folder kopii musi być pełną ścieżką (np. D:\\Kopie\\Genea).".into());
+        return Err(AppError::code("backup.folderAbs"));
     }
     let mut s = read_settings(&state);
     s["backup"] = serde_json::to_value(BackupSettings { folder: folder.to_string(), ..settings }).map_err(err)?;
@@ -70,7 +71,7 @@ pub async fn backup_now(state: tauri::State<'_, AppState>, suffix: Option<String
     let db = state.db.lock().map_err(err)?;
     let path = backup::run(&db, &folder, suffix.as_deref(), &settings, local_now()).map_err(err)?;
     let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-    backup::list(&folder).into_iter().find(|f| f.name == name).ok_or_else(|| "Kopia nie została zapisana.".to_string())
+    backup::list(&folder).into_iter().find(|f| f.name == name).ok_or_else(|| AppError::code("backup.notSaved"))
 }
 
 /// The automatic backup at startup (if enabled). An error does not block the start.

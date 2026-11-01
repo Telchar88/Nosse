@@ -85,8 +85,8 @@ async function updateDialog(r) {
     } catch (e) {
       const msg = String(e);
       d.body.querySelector("#upProg").hidden = true;
-      if (msg.startsWith("KOPIA:") && !withoutBackup) {
-        d.body.querySelector("#upText").textContent = msg.slice(6).trim();
+      if (e.code === "upd.backupFailed" && !withoutBackup) {
+        d.body.querySelector("#upText").textContent = msg;
         // without a database backup only after TWO deliberate confirmations (as in version 1)
         updButtons(d, [{ label: t("up.later"), cls: "primary", run: d.close }, { label: t("up.noBackupGo"), run: () => {
           updButtons(d, [{ label: t("cancel"), cls: "primary", run: d.close }, { label: t("up.noBackupSure"), run: () => install(true) }]);

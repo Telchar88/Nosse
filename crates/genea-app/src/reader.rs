@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! The record reader: books, scans, bookmarks, copying a scan to a person.
 
+use genea_core::AppError;
 use std::path::PathBuf;
 
 use base64::Engine;
@@ -23,11 +24,11 @@ pub struct OpenedBook {
 #[tauri::command]
 pub async fn scan_open_book(state: tauri::State<'_, AppState>, path: String) -> Res<OpenedBook> {
     let p = PathBuf::from(&path);
-    let folder = p.parent().ok_or("Nieprawidłowa ścieżka.")?.to_path_buf();
-    let current = p.file_name().map(|s| s.to_string_lossy().to_string()).ok_or("Nieprawidłowa ścieżka.")?;
+    let folder = p.parent().ok_or(AppError::code("reader.badPath"))?.to_path_buf();
+    let current = p.file_name().map(|s| s.to_string_lossy().to_string()).ok_or(AppError::code("reader.badPath"))?;
     let names = genea_db::list_scan_files(&folder).map_err(|e| format!("Nie można odczytać katalogu: {e}"))?;
     if !names.iter().any(|n| n.eq_ignore_ascii_case(&current)) {
-        return Err("To nie jest obsługiwany skan (JPG, PNG, TIFF, BMP, GIF, WebP).".into());
+        return Err(AppError::code("reader.unsupported"));
     }
     let current = names.iter().find(|n| n.eq_ignore_ascii_case(&current)).cloned().unwrap_or(current);
     let folder_s = folder.to_string_lossy().to_string();
@@ -47,12 +48,12 @@ pub async fn scan_image(path: String) -> Res<String> {
             "gif" => "image/gif",
             "bmp" => "image/bmp",
             "webp" => "image/webp",
-            "tif" | "tiff" => return preview::tiff_data_url(&p),
-            _ => return Err("Nieobsługiwany format skanu.".into()),
+            "tif" | "tiff" => return preview::tiff_data_url(&p).map_err(AppError::from),
+            _ => return Err(AppError::code("reader.badFormat")),
         };
         let len = std::fs::metadata(&p).map_err(|e| format!("Nie można odczytać pliku: {e}"))?.len();
         if len > 80 * 1024 * 1024 {
-            return Err("Skan jest zbyt duży (ponad 80 MB).".into());
+            return Err(AppError::code("reader.tooBig"));
         }
         let bytes = std::fs::read(&p).map_err(|e| format!("Nie można odczytać pliku: {e}"))?;
         Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))

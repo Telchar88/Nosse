@@ -40,5 +40,9 @@ The test reports keys that do not exist in English, placeholders that differ fro
 and keys used by the program that are missing from `en.json`. For languages other than English and Polish, untranslated keys are
 only listed (`cargo test -p genea-core --test locales -- --nocapture`), not treated as an error.
 
-Texts that are still Polish-only and are **not** in these files yet: the error messages produced by the Rust backend, the installer,
-the prompt for the AI chat in the records reader and the Polish month names used to recognize dates in old data.
+Error messages: when the program refuses something (for example "No such tree."), the backend sends a **code** and the interface shows the
+text of the key `err.<code>`. Keep those texts in your file like any other. Errors that come from the operating system or a library
+(a missing file, a database failure) are shown as they are, in the system's language.
+
+Not in these files yet: some messages of the lower layers (database, import, scanner access), the installer, the prompt for the AI chat
+in the records reader and the Polish month names used to recognize dates in old data.

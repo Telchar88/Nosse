@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! A person's files (photos, documents), previews and registering new files from disk.
 
+use genea_core::AppError;
 use std::path::PathBuf;
 
 use base64::Engine;
@@ -47,14 +48,14 @@ pub async fn add_media(
     certificate_type: String,
 ) -> Res<MediaFile> {
     let db = state.db.lock().map_err(err)?;
-    let person = db.get_person(person_id).map_err(err)?.ok_or("Nie ma takiej osoby.")?;
+    let person = db.get_person(person_id).map_err(err)?.ok_or(AppError::code("person.missing"))?;
     let src = PathBuf::from(src_path);
     if !src.is_file() {
-        return Err("Nie znaleziono wybranego pliku.".into());
+        return Err(AppError::code("media.srcMissing"));
     }
     let sha = files::sha256_file(&src).map_err(err)?;
     if db.list_person_media(person_id).map_err(err)?.iter().any(|m| m.sha256 == sha) {
-        return Err("Ta osoba ma już ten plik (taka sama zawartość).".into());
+        return Err(AppError::code("media.duplicate"));
     }
 
     let mut folders_list = Vec::new();
@@ -75,7 +76,7 @@ pub async fn add_media(
         folders_list.push(rel);
     }
     if folders_list.is_empty() {
-        return Err("Osoba nie należy do żadnego drzewa.".into());
+        return Err(AppError::code("person.noTree"));
     }
 
     let placed = files::place_file(&state.data_dir, &folders_list, primary, files::subfolder_for(&kind), &src).map_err(err)?;
@@ -113,9 +114,9 @@ pub fn delete_media(state: tauri::State<AppState>, id: Uuid) -> Res<()> {
 }
 
 pub fn media_abs_path(state: &AppState, id: Uuid) -> Res<PathBuf> {
-    let m = state.db.lock().map_err(err)?.get_media(id).map_err(err)?.ok_or("Nie ma takiego pliku.")?;
+    let m = state.db.lock().map_err(err)?.get_media(id).map_err(err)?.ok_or(AppError::code("media.missing"))?;
     // paths in the database are relative; we reject everything that escapes the data directory (also "C:/…")
-    files::safe_join(&state.data_dir, &m.file_path).ok_or_else(|| "Niebezpieczna ścieżka pliku.".to_string())
+    files::safe_join(&state.data_dir, &m.file_path).ok_or_else(|| AppError::code("media.unsafePath"))
 }
 
 /// A preview of an image, PDF or TIFF as a `data:` address; `None` for formats and sizes the window does not display.
@@ -147,7 +148,7 @@ pub async fn media_preview(state: tauri::State<'_, AppState>, id: Uuid) -> Res<O
             return Ok(None);
         }
         if mime == "image/tiff" {
-            return preview::tiff_data_url(&path).map(Some);
+            return preview::tiff_data_url(&path).map(Some).map_err(AppError::from);
         }
         let bytes = std::fs::read(&path).map_err(|_| "Nie można odczytać pliku (czy jest na dysku?).".to_string())?;
         Ok(Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))))
@@ -160,7 +161,7 @@ pub async fn media_preview(state: tauri::State<'_, AppState>, id: Uuid) -> Res<O
 pub fn open_media<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: tauri::State<AppState>, id: Uuid) -> Res<()> {
     let path = media_abs_path(&state, id)?;
     if !path.is_file() {
-        return Err("Pliku nie ma na dysku.".into());
+        return Err(AppError::code("media.notOnDisk"));
     }
     app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(err)
 }

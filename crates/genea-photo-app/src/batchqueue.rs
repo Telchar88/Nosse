@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! The queue of photos for bulk processing (each photo with its own settings).
 
+use genea_core::AppError;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -29,14 +30,14 @@ pub fn queue_list(state: tauri::State<AppState>) -> Vec<queue::QueueItem> {
 #[tauri::command]
 pub fn queue_put(state: tauri::State<AppState>, item: queue::QueueItem) -> Res<()> {
     if state.session.lock().map_err(err)?.has_marks() {
-        return Err("brush".into());
+        return Err(AppError::code("queue.brush"));
     }
-    state.queue.upsert(item, &now_text())
+    state.queue.upsert(item, &now_text()).map_err(AppError::from)
 }
 
 #[tauri::command]
 pub fn queue_remove(state: tauri::State<AppState>, paths: Vec<String>) -> Res<usize> {
-    state.queue.remove(&paths)
+    state.queue.remove(&paths).map_err(AppError::from)
 }
 
 /// The description typed by the user for the current photo (None = they changed nothing).
@@ -66,7 +67,7 @@ pub fn process_queue_item(state: &AppState, item: &queue::QueueItem, options: &S
         };
         let r = facecmd::copy_to_tree(state, &files, &ts, &tags_text, &[], 1, 1, 1, 1)?;
         if !r.failed.is_empty() {
-            return Err(format!("Kopiowanie do osób: {}", r.failed.join("; ")));
+            return Err(AppError::code("queue.copyFailed").with("list", r.failed.join("; ")));
         }
     }
     Ok(())
@@ -77,7 +78,7 @@ pub fn process_queue_item(state: &AppState, item: &queue::QueueItem, options: &S
 pub fn queue_run<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: tauri::State<AppState>, options: SaveOptions) -> Res<usize> {
     let items = state.queue.load_existing();
     if items.is_empty() {
-        return Err("Kolejka jest pusta.".into());
+        return Err(AppError::code("queue.empty"));
     }
     let cancel = state.batch_cancel.clone();
     cancel.store(false, Ordering::Relaxed);
@@ -98,7 +99,13 @@ pub fn queue_run<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: tauri::Stat
             }
             let _ = app.emit(
                 "batch-progress",
-                BatchProgress { index: i + 1, total, path: item.source_file.clone(), ok: r.is_ok(), message: r.err().unwrap_or_default() },
+                BatchProgress {
+                    index: i + 1,
+                    total,
+                    path: item.source_file.clone(),
+                    ok: r.is_ok(),
+                    message: r.err().map(|e| e.to_string()).unwrap_or_default(),
+                },
             );
         }
         let _ =

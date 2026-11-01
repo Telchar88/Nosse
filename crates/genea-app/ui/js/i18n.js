@@ -63,6 +63,18 @@ function applyI18n(root = document) {
   root.querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle); });
 }
 
+// An error returned by a command: either {code, args} (translated with the key "err.<code>") or plain text from the system.
+// String(e) and `${e}` give the translated text; e.code tells the code (null for plain text).
+class BackendError extends Error {
+  constructor(raw) {
+    const coded = !!raw && typeof raw === "object" && typeof raw.code === "string";
+    super(coded ? t("err." + raw.code, raw.args) : String(raw));
+    this.code = coded ? raw.code : null;
+    this.args = coded ? raw.args : {};
+  }
+  toString() { return this.message; }
+}
+
 function setLang(lang) {
   if (!I18N.LANGS[lang]) return;
   I18N.lang = lang;

@@ -114,7 +114,7 @@ async function queueAdd(silent) {
   if (!app.cur) { toast(t("save.noFile"), true); return; }
   try { await invoke("queue_put", { item: await buildQueueItem() }); }
   catch (e) {
-    if (String(e) === "brush") {
+    if (e.code === "queue.brush") {
       if (silent) return;
       if (await askConfirm(t("q.brushTitle"), esc(t("q.brushAsk")), t("q.brushGo"))) $("btnSave").click();
     } else toast(String(e), true);

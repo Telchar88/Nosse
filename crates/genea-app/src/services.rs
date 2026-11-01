@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! Online services for searching for people, and editing them.
 
+use genea_core::AppError;
 use serde::Serialize;
 use tauri_plugin_opener::OpenerExt;
 
@@ -35,10 +36,10 @@ pub fn get_services(state: tauri::State<AppState>) -> Res<Vec<SearchService>> {
 pub fn save_services(state: tauri::State<AppState>, list: Vec<SearchService>) -> Res<()> {
     for s in &list {
         if s.name.trim().is_empty() || s.url_template.trim().is_empty() {
-            return Err("Każdy serwis musi mieć nazwę i szablon adresu.".into());
+            return Err(AppError::code("svc.needNameTemplate"));
         }
         if s.category != services::CATEGORY_SEARCH && s.category != services::CATEGORY_GRAVE {
-            return Err(format!("Nieznany rodzaj serwisu „{}”.", s.category));
+            return Err(AppError::code("svc.unknownKind").with("kind", &s.category));
         }
     }
     let mut settings = read_settings(&state);
@@ -97,7 +98,7 @@ pub fn search_links(state: tauri::State<AppState>, category: String, query: Sear
 pub fn open_url<R: tauri::Runtime>(app: tauri::AppHandle<R>, url: String) -> Res<()> {
     let u = url.trim();
     if !(u.starts_with("https://") || u.starts_with("http://")) {
-        return Err("Dozwolone są tylko adresy http i https.".into());
+        return Err(AppError::code("svc.onlyHttp"));
     }
     app.opener().open_url(u, None::<&str>).map_err(err)
 }

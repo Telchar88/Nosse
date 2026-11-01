@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! Checks and reports: data consistency, files and folders, ancestor coverage, inspection through Excel.
 
+use genea_core::AppError;
 use std::path::PathBuf;
 
 use genea_db::Db;
@@ -55,7 +56,7 @@ pub fn tree_relationships(state: tauri::State<AppState>, tree_id: Uuid) -> Res<V
 }
 
 pub fn inspection_path(state: &AppState, db: &Db, tree_id: Uuid) -> Res<PathBuf> {
-    let tree = db.list_trees().map_err(err)?.into_iter().find(|t| t.id == tree_id).ok_or("Nie ma takiego drzewa.")?;
+    let tree = db.list_trees().map_err(err)?.into_iter().find(|t| t.id == tree_id).ok_or(AppError::code("tree.missing"))?;
     Ok(state.data_dir.join(&tree.folder).join(genea_import::INSPECTION_FILE))
 }
 
@@ -89,7 +90,7 @@ pub async fn inspection_apply(state: tauri::State<'_, AppState>, tree_id: Uuid) 
     let db = state.db.lock().map_err(err)?;
     let path = inspection_path(&state, &db, tree_id)?;
     if !path.is_file() {
-        return Err("Nie ma jeszcze arkusza inspekcji — najpierw utwórz go z menu.".into());
+        return Err(AppError::code("inspect.noSheet"));
     }
     backup::run(&db, &folder, Some("przed_inspekcja"), &settings, local_now())
         .map_err(|e| format!("Nie udało się wykonać kopii bazy, więc nic nie zmieniono: {e}"))?;

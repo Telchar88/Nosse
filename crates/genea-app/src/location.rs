@@ -7,6 +7,7 @@
 //! (the same one unless set separately, so that e.g. the files can sit in a cloud-synced folder and the database cannot).
 //! Paths in the database are relative, so moving the data directory changes nothing in the database.
 
+use genea_core::AppError;
 use std::path::{Path, PathBuf};
 
 use genea_db::pointer;
@@ -80,9 +81,9 @@ pub struct CopyReport {
 
 /// Copies the contents of the data directory (without the database, `cache` and the pointer) to `dst` and checks the sizes of the copied files.
 /// The caller copies the database (a consistent copy via `VACUUM INTO`). Deletes nothing in the source.
-pub fn copy_data_tree(src: &Path, dst: &Path) -> Result<CopyReport, String> {
+pub fn copy_data_tree(src: &Path, dst: &Path) -> Result<CopyReport, AppError> {
     if is_inside(dst, src) {
-        return Err("Nowy folder nie może leżeć wewnątrz obecnego katalogu danych.".into());
+        return Err(AppError::code("loc.insideCurrent"));
     }
     std::fs::create_dir_all(dst).map_err(|e| format!("Nie można utworzyć folderu „{}”: {e}", dst.display()))?;
     let mut report = CopyReport { files: 0, bytes: 0 };
@@ -90,7 +91,7 @@ pub fn copy_data_tree(src: &Path, dst: &Path) -> Result<CopyReport, String> {
     Ok(report)
 }
 
-fn copy_dir(src: &Path, dst: &Path, report: &mut CopyReport, top: bool) -> Result<(), String> {
+fn copy_dir(src: &Path, dst: &Path, report: &mut CopyReport, top: bool) -> Result<(), AppError> {
     for e in std::fs::read_dir(src).map_err(|e| format!("{}: {e}", src.display()))?.flatten() {
         let name = e.file_name().to_string_lossy().to_string();
         if top && skipped(&name) {
@@ -105,7 +106,7 @@ fn copy_dir(src: &Path, dst: &Path, report: &mut CopyReport, top: bool) -> Resul
             let n = std::fs::copy(&from, &to).map_err(|e| format!("Kopiowanie {}: {e}", from.display()))?;
             let got = std::fs::metadata(&to).map(|m| m.len()).unwrap_or(0);
             if got != n || got != e.metadata().map(|m| m.len()).unwrap_or(got) {
-                return Err(format!("Rozmiar pliku {} po skopiowaniu się nie zgadza.", to.display()));
+                return Err(AppError::code("loc.sizeMismatch").with("path", to.display()));
             }
             report.files += 1;
             report.bytes += n;

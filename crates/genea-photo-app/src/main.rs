@@ -43,10 +43,11 @@ pub struct AppState {
     updates: updates::Updates,
 }
 
-pub type Res<T> = Result<T, String>;
+/// The result of a command. An error is either a coded message for the user (translated by the interface) or plain text.
+pub type Res<T> = Result<T, genea_core::AppError>;
 
-pub fn err<E: std::fmt::Display>(e: E) -> String {
-    e.to_string()
+pub fn err<E: std::fmt::Display>(e: E) -> genea_core::AppError {
+    genea_core::AppError::Raw(e.to_string())
 }
 
 fn jpeg_bytes(img: &Img, q: u8) -> Res<Vec<u8>> {

@@ -67,7 +67,7 @@ pub struct SeedReport {
 
 /// A photo's detected faces on a preview of the same size as in the main window (so the boxes are consistent with the rest of the program).
 fn analyse(path: &Path) -> Result<Vec<(faces::Face, Vec<f32>)>, String> {
-    let img = imageio::load(path).map_err(err)?.downscaled(PREVIEW_MAX_SIDE);
+    let img = imageio::load(path).map_err(|e| e.to_string())?.downscaled(PREVIEW_MAX_SIDE);
     let mut out = Vec::new();
     for f in faces::detect(&img, 640, 0.6, 0.3)? {
         let e = faces::embed(&img, &f.landmarks)?;

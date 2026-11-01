@@ -4,6 +4,7 @@
 //! Genea Foto uses the same database as Genea (the `location.json` pointer in the `pl.genea.app` directory); when there is no database yet,
 //! it creates one in that place itself, and Genea will use it later. Paths in the database are relative to the data directory.
 
+use genea_core::AppError;
 use std::path::{Path, PathBuf};
 
 use genea_core::{extract_year, folders, Gender, Person, Tree};
@@ -98,7 +99,7 @@ pub fn person_dto(p: &Person) -> PersonDto {
 }
 
 impl Link {
-    pub fn open(foto_dir: &Path) -> Result<Link, String> {
+    pub fn open(foto_dir: &Path) -> crate::Res<Link> {
         let (data_dir, db_dir) = genea_dirs(foto_dir);
         let file = db_dir.join(DB_FILE);
         // The database shared with Genea. When there is none yet, we create it here (the same file and schema) — Genea will pick it up on its first start.
@@ -112,7 +113,7 @@ impl Link {
             Err(genea_db::DbError::NewerSchema(f, k)) => {
                 (Db::open_with(&file, true).map_err(|e| e.to_string())?, Some(format!("schemat bazy v{f}, ta wersja zna v{k}")))
             }
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(crate::err(e)),
         };
         let lowered = std::env::args().any(|a| a.starts_with("--wycofano="));
         if let Some(stored) = db.record_app_version(own, lowered).map_err(|e| e.to_string())? {
@@ -121,32 +122,32 @@ impl Link {
         Ok(Link { db, data_dir, newer: if lowered { None } else { newer } })
     }
 
-    pub fn trees(&self) -> Result<Vec<TreeDto>, String> {
+    pub fn trees(&self) -> crate::Res<Vec<TreeDto>> {
         Ok(self.db.list_trees().map_err(|e| e.to_string())?.into_iter().map(|t| TreeDto { id: t.id.to_string(), name: t.name }).collect())
     }
 
-    pub fn persons(&self, tree_id: Uuid) -> Result<Vec<PersonDto>, String> {
+    pub fn persons(&self, tree_id: Uuid) -> crate::Res<Vec<PersonDto>> {
         let mut v: Vec<PersonDto> = self.db.list_persons(tree_id).map_err(|e| e.to_string())?.iter().map(person_dto).collect();
         v.sort_by_key(|a| a.label.to_lowercase());
         Ok(v)
     }
 
     /// The "Osoby spoza rodziny" tree (neighbors, colleagues, friends from photos) — created on first use.
-    pub fn outside_tree(&self) -> Result<Tree, String> {
+    pub fn outside_tree(&self) -> crate::Res<Tree> {
         if let Some(t) = self.db.list_trees().map_err(|e| e.to_string())?.into_iter().find(|t| t.name == OUTSIDE_TREE) {
             return Ok(t);
         }
-        self.db.create_tree(OUTSIDE_TREE).map_err(|e| e.to_string())
+        self.db.create_tree(OUTSIDE_TREE).map_err(crate::err)
     }
 
     /// Creates a person in a tree: the folder (Surname/Surname_First_Year with subfolders) is created BEFORE the entry, and the path goes to the database together
     /// with the tree assignment — without this the person would be invisible in Genea or their files would split across two directories.
-    pub fn create_person(&self, np: &NewPerson, tree_id: Uuid) -> Result<PersonDto, String> {
+    pub fn create_person(&self, np: &NewPerson, tree_id: Uuid) -> crate::Res<PersonDto> {
         if np.first_name.trim().is_empty() && np.last_name.trim().is_empty() {
-            return Err("Podaj imię lub nazwisko.".into());
+            return Err(AppError::code("person.needName"));
         }
         let tree =
-            self.db.list_trees().map_err(|e| e.to_string())?.into_iter().find(|t| t.id == tree_id).ok_or("Nie ma takiego drzewa.")?;
+            self.db.list_trees().map_err(|e| e.to_string())?.into_iter().find(|t| t.id == tree_id).ok_or(AppError::code("tree.missing"))?;
         let mut p = Person::new(np.first_name.trim(), np.last_name.trim());
         p.maiden_name = np.maiden_name.trim().to_string();
         p.gender = Gender::parse(&np.gender);

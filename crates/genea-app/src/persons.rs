@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! People: list, save, delete, merging duplicates.
 
+use genea_core::AppError;
 use std::path::PathBuf;
 
 use genea_core::{extract_year, folders, Person};
@@ -66,7 +67,7 @@ pub fn get_person(state: tauri::State<AppState>, id: Uuid) -> Res<Option<Person>
 #[tauri::command]
 pub fn save_person(state: tauri::State<AppState>, tree_id: Uuid, mut person: Person, is_new: bool) -> Res<SaveResult> {
     if person.first_name.trim().is_empty() && person.last_name.trim().is_empty() {
-        return Err("Podaj imię lub nazwisko.".into());
+        return Err(AppError::code("person.needName"));
     }
     person.birth_year = extract_year(&person.birth_date).or(person.birth_year);
     let db = state.db.lock().map_err(err)?;
@@ -74,7 +75,7 @@ pub fn save_person(state: tauri::State<AppState>, tree_id: Uuid, mut person: Per
 
     if is_new {
         db.insert_person(&person).map_err(err)?;
-        let tree = db.list_trees().map_err(err)?.into_iter().find(|t| t.id == tree_id).ok_or("Nie ma takiego drzewa.")?;
+        let tree = db.list_trees().map_err(err)?.into_iter().find(|t| t.id == tree_id).ok_or(AppError::code("tree.missing"))?;
         let rel =
             match folders::create_person_folders(&state.data_dir, &tree.folder, &person.first_name, &person.last_name, person.birth_year) {
                 Ok(rel) => folders::to_db_path(&rel),

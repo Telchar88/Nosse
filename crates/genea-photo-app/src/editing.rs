@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! Editing the open photo: opening, preview, retouch, rotation, straightening and crop, a description in metadata, the brush.
 
+use genea_core::AppError;
 use std::path::PathBuf;
 
 use genea_photo_core::exif::{Exif, PhotoMeta};
@@ -49,7 +50,7 @@ impl From<RectDto> for RectRel {
 /// Whether the photo looks like a scan to straighten/crop (a proposal; changes nothing).
 #[tauri::command]
 pub async fn detect_straighten(state: tauri::State<'_, AppState>) -> Res<Option<StraightenInfo>> {
-    let full = state.session.lock().map_err(err)?.full_source().ok_or("Brak otwartego zdjęcia.")?;
+    let full = state.session.lock().map_err(err)?.full_source().ok_or(AppError::code("photo.none"))?;
     let s = tauri::async_runtime::spawn_blocking(move || straighten::detect(&full)).await.map_err(err)?;
     Ok(s.filter(|s| s.anything()).map(|s| StraightenInfo {
         angle: s.angle_deg,
@@ -65,7 +66,7 @@ pub async fn detect_straighten(state: tauri::State<'_, AppState>) -> Res<Option<
 pub async fn apply_straighten(state: tauri::State<'_, AppState>, angle: f64) -> Res<(usize, usize)> {
     let mut s = state.session.lock().map_err(err)?;
     s.straighten(angle);
-    s.preview_size().ok_or_else(|| "Brak otwartego zdjęcia.".to_string())
+    s.preview_size().ok_or_else(|| AppError::code("photo.none"))
 }
 
 /// Crops the SOURCE to a relative frame (coordinates AFTER straightening). Clears brush strokes.
@@ -73,7 +74,7 @@ pub async fn apply_straighten(state: tauri::State<'_, AppState>, angle: f64) -> 
 pub async fn apply_crop(state: tauri::State<'_, AppState>, crop: RectDto) -> Res<(usize, usize)> {
     let mut s = state.session.lock().map_err(err)?;
     s.crop(crop.into());
-    s.preview_size().ok_or_else(|| "Brak otwartego zdjęcia.".to_string())
+    s.preview_size().ok_or_else(|| AppError::code("photo.none"))
 }
 
 /// The straightening state of the current photo (for the queue and the batch): (angle, crop).
@@ -104,7 +105,7 @@ pub async fn open_image(state: tauri::State<'_, AppState>, path: String) -> Res<
 #[tauri::command]
 pub fn original_preview(state: tauri::State<AppState>) -> Res<Response> {
     let s = state.session.lock().map_err(err)?;
-    let img = s.preview().ok_or("Brak otwartego zdjęcia.")?;
+    let img = s.preview().ok_or(AppError::code("photo.none"))?;
     Ok(Response::new(jpeg_bytes(img, 92)?))
 }
 
@@ -117,9 +118,9 @@ pub async fn render(state: tauri::State<'_, AppState>, settings: RetouchSettings
         s.cancel_running();
         let flag = s.new_job();
         let src = if full_res {
-            s.full_rotated().ok_or("Brak otwartego zdjęcia.")?
+            s.full_rotated().ok_or(AppError::code("photo.none"))?
         } else {
-            s.preview().cloned().ok_or("Brak otwartego zdjęcia.")?
+            s.preview().cloned().ok_or(AppError::code("photo.none"))?
         };
         let masks = s.masks_for(src.w, src.h);
         (src, masks, flag)
@@ -140,7 +141,7 @@ pub fn get_photo_meta(state: tauri::State<AppState>) -> Res<PhotoMeta> {
     if let Some(m) = &s.meta_edit {
         return Ok(m.clone());
     }
-    let path = s.path().ok_or("Brak otwartego zdjęcia.")?;
+    let path = s.path().ok_or(AppError::code("photo.none"))?;
     Ok(Exif::from_file(path).map(|x| PhotoMeta::read(&x)).unwrap_or_default())
 }
 
@@ -193,7 +194,7 @@ pub fn brush_has_marks(state: tauri::State<AppState>) -> Res<bool> {
 #[tauri::command]
 pub fn brush_overlay(state: tauri::State<AppState>) -> Res<Response> {
     let s = state.session.lock().map_err(err)?;
-    let (w, h) = s.preview().map(|p| (p.w, p.h)).ok_or("Brak otwartego zdjęcia.")?;
+    let (w, h) = s.preview().map(|p| (p.w, p.h)).ok_or(AppError::code("photo.none"))?;
     let mut rgba = vec![0u8; w * h * 4];
     for (mode, mask) in s.masks_iter() {
         let tint = match mode {

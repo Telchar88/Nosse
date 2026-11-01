@@ -166,3 +166,30 @@ fn uzywane_klucze_istnieja_w_angielskim() {
     }
     assert!(problems.is_empty(), "keys used by the interface but missing from the base language:\n{}", problems.join("\n"));
 }
+
+/// Every error code the backend raises (`AppError::code("…")`) needs its translation `err.<code>` in the base language.
+#[test]
+fn kody_bledow_maja_tlumaczenia() {
+    let mut problems = Vec::new();
+    for (app, files) in APPS {
+        let en = load(files).remove("en").unwrap();
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(app).join("src");
+        let mut seen = 0;
+        for e in std::fs::read_dir(&src).unwrap().flatten() {
+            if e.path().extension().is_none_or(|x| x != "rs") {
+                continue;
+            }
+            let text = std::fs::read_to_string(e.path()).unwrap();
+            for (i, _) in text.match_indices("AppError::code(\"") {
+                let rest = &text[i + "AppError::code(\"".len()..];
+                let code = &rest[..rest.find('"').unwrap()];
+                seen += 1;
+                if !en.contains_key(&format!("err.{code}")) {
+                    problems.push(format!("{app}: error code \"{code}\" has no key err.{code} in en.json"));
+                }
+            }
+        }
+        assert!(seen > 5, "{app}: too few error codes found ({seen})");
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}

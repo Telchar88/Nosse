@@ -4,6 +4,7 @@
 //! `przed_aktualizacja_<x>` + a settings backup → downloading and checking the package → preparing `wersje/<x>`. One package contains both
 //! applications, so updating from one prepares the other too.
 
+use genea_core::AppError;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -66,14 +67,14 @@ pub fn update_settings(state: tauri::State<AppState>) -> UpdateSettings {
 pub fn update_set_auto(state: tauri::State<AppState>, auto: bool) -> Res<()> {
     let mut s = UpdateSettings::load(&state.app_dir);
     s.auto_check = auto;
-    s.save(&state.app_dir)
+    s.save(&state.app_dir).map_err(AppError::from)
 }
 
 #[tauri::command]
 pub fn update_skip(state: tauri::State<AppState>, version: String) -> Res<()> {
     let mut s = UpdateSettings::load(&state.app_dir);
     s.skipped = version;
-    s.save(&state.app_dir)
+    s.save(&state.app_dir).map_err(AppError::from)
 }
 
 #[tauri::command]
@@ -92,7 +93,7 @@ pub async fn update_check(state: tauri::State<'_, AppState>, force: bool) -> Res
             *state.updates.manifest.lock().map_err(err)? = Some(m);
             Ok(Some(r))
         }
-        Err(e) if force => Err(e),
+        Err(e) if force => Err(AppError::from(e)),
         Err(_) => Ok(None),
     }
 }
@@ -106,9 +107,8 @@ pub struct InstallReport {
 #[tauri::command]
 pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>, without_backup: bool) -> Res<InstallReport> {
     let state = app.state::<AppState>();
-    let layout =
-        Layout::current().ok_or("Ten program nie został zainstalowany instalatorem — aktualizację pobierz i zainstaluj ręcznie.")?;
-    let m = state.updates.manifest.lock().map_err(err)?.clone().ok_or("Najpierw sprawdź dostępność aktualizacji.")?;
+    let layout = Layout::current().ok_or(AppError::code("upd.notInstalled"))?;
+    let m = state.updates.manifest.lock().map_err(err)?.clone().ok_or(AppError::code("upd.checkFirst"))?;
     let suffix = format!("przed_aktualizacja_{}", m.wersja);
     // a backup of the SHARED database: through an open connection or by opening one for a moment
     let (_, db_dir) = link::genea_dirs(&state.app_dir);
@@ -119,13 +119,13 @@ pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>, without
             *guard = link::Link::open(&state.app_dir).ok();
         }
         match guard.as_ref() {
-            Some(l) => backup::run(&l.db, &folder, Some(&suffix), &bsettings, now()).map_err(err),
+            Some(l) => backup::run(&l.db, &folder, Some(&suffix), &bsettings, now()).map_err(|e| e.to_string()),
             None => Err("baza Genei jest niedostępna".into()),
         }
     };
     let backup = match backup_res {
         Ok(p) => Some(p.display().to_string()),
-        Err(e) if !without_backup => return Err(format!("KOPIA: Nie udało się zrobić kopii bazy przed aktualizacją: {e}")),
+        Err(e) if !without_backup => return Err(AppError::code("upd.backupFailed").with("err", e)),
         Err(_) => None,
     };
     let settings_copied =
@@ -159,7 +159,7 @@ pub fn quit_app<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
 
 #[tauri::command]
 pub fn update_restart<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Res<()> {
-    let layout = Layout::current().ok_or("Brak instalacji.")?;
+    let layout = Layout::current().ok_or(AppError::code("upd.noInstall"))?;
     let pass: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with("--wycofano=")).collect();
     install::restart_via_launcher(&layout, Program::Foto, &pass)?;
     app.exit(0);

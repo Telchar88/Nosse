@@ -3,6 +3,7 @@
 //! Miejsca zamieszkania, geokodowanie i kafelki mapy.
 
 use base64::Engine;
+use genea_core::AppError;
 use genea_core::{extract_year, Residence};
 use genea_geo::GeoHit;
 use uuid::Uuid;
@@ -17,12 +18,12 @@ pub fn list_residences(state: tauri::State<AppState>, person_id: Uuid) -> Res<Ve
 #[tauri::command]
 pub fn save_residence(state: tauri::State<AppState>, mut residence: Residence) -> Res<()> {
     if residence.city.trim().is_empty() && residence.street.trim().is_empty() {
-        return Err("Podaj miejscowość lub ulicę.".into());
+        return Err(AppError::code("res.needPlace"));
     }
     if residence.latitude.is_some_and(|v| !(-90.0..=90.0).contains(&v))
         || residence.longitude.is_some_and(|v| !(-180.0..=180.0).contains(&v))
     {
-        return Err("Współrzędne poza zakresem (szerokość −90…90, długość −180…180).".into());
+        return Err(AppError::code("res.coords"));
     }
     // Years for sorting/the map are derived from the dates when they have a year; otherwise what was there stays (e.g. from the migration).
     if let Some(y) = extract_year(&residence.date_from) {

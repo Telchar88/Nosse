@@ -4,7 +4,9 @@
 // Genea - UI. Scripts are loaded one after another in a single global scope (see index.html); the order matters.
 // Shared: DOM helpers, messages, dialogs, surname matching (Polish letters).
 
-const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
+const invoke = async (cmd, args) => {
+  try { return await window.__TAURI__.core.invoke(cmd, args); } catch (e) { throw new BackendError(e); }
+};
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
