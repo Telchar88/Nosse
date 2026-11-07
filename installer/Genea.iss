@@ -1,4 +1,8 @@
-; Instalator Genei 2 (Genea + Genea Foto) — Inno Setup 6. Wzorowany na instalatorze wersji 1.
+﻿; Instalator Genei 2 (Genea + Genea Foto) — Inno Setup 6. Wzorowany na instalatorze wersji 1.
+;
+; JĘZYKI: instalator wybiera język systemu (a gdy go nie ma — angielski, pierwszy na liście [Languages]) i pyta tylko wtedy,
+; gdy nie potrafi zdecydować. Nowy język = (1) wiersz w [Languages] z plikiem .isl z Inno Setup (compiler:Languages\*.isl),
+; (2) wiersze <kod>.<Nazwa>=... w [CustomMessages] (skopiuj blok "en." i przetłumacz). Kody takie same jak w locales/.
 ;
 ; DLACZEGO INNO SETUP: w wersji 1 własny instalator (pobierał i uruchamiał programy) Bitdefender uznał za „dropper”.
 ; Inno Setup to standardowy instalator; programy są ZAPAKOWANE W ŚRODKU, z internetu idzie najwyżej WebView2 od Microsoftu
@@ -47,13 +51,38 @@ MinVersion=10.0.17763
 CloseApplications=yes
 RestartApplications=no
 VersionInfoVersion={#AppVer}
-VersionInfoDescription=Instalator programu Genea
+VersionInfoDescription=Genea installer
 
 [Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 
+[CustomMessages]
+en.TaskDesktop=Create desktop shortcuts
+en.RunGenea=Start Genea
+en.DownloadTitle=Downloading components
+en.DownloadDesc=Downloading Microsoft WebView2…
+en.ReadyPrograms=Programs: Genea and Genea Foto %1
+en.ReadyFolder=Folder: %1
+en.ReadyWebView2=Microsoft WebView2 (it displays the program's windows) will be installed as well.
+en.ReadyData=Your data (database, photos, documents) is not in the program folder and the installation does not change it.
+en.WebView2Failed=WebView2 could not be downloaded: %1
+en.WebView2FailedHint=The program may not start — install "Microsoft Edge WebView2 Runtime" from Microsoft's website.
+en.WebView2Installing=Installing Microsoft WebView2…
+pl.TaskDesktop=Utwórz skróty na pulpicie
+pl.RunGenea=Uruchom Geneę
+pl.DownloadTitle=Pobieranie składników
+pl.DownloadDesc=Pobieranie Microsoft WebView2…
+pl.ReadyPrograms=Programy: Genea i Genea Foto %1
+pl.ReadyFolder=Katalog: %1
+pl.ReadyWebView2=Zostanie doinstalowany Microsoft WebView2 (wyświetlanie okien programu).
+pl.ReadyData=Twoje dane (baza, zdjęcia, dokumenty) nie są w katalogu programu i instalacja ich nie zmienia.
+pl.WebView2Failed=Nie udało się pobrać WebView2: %1
+pl.WebView2FailedHint=Program może nie wystartować — zainstaluj „Microsoft Edge WebView2 Runtime” ze strony Microsoftu.
+pl.WebView2Installing=Instalacja Microsoft WebView2…
+
 [Tasks]
-Name: "pulpit"; Description: "Utwórz skróty na pulpicie"
+Name: "pulpit"; Description: "{cm:TaskDesktop}"
 
 [Files]
 Source: "{#Build}\genea-launcher.exe"; DestDir: "{app}"; DestName: "Genea.exe"; Flags: ignoreversion
@@ -69,7 +98,7 @@ Name: "{autodesktop}\Genea"; Filename: "{app}\Genea.exe"; IconFilename: "{app}\g
 Name: "{autodesktop}\Genea Foto"; Filename: "{app}\GeneaFoto.exe"; IconFilename: "{app}\genea-foto.ico"; Tasks: pulpit
 
 [Run]
-Filename: "{app}\Genea.exe"; Description: "Uruchom Geneę"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\Genea.exe"; Description: "{cm:RunGenea}"; Flags: postinstall nowait skipifsilent
 
 [UninstallDelete]
 ; wersje doinstalowane przez aktualizacje, pobrane paczki i plik stanu — Inno ich „nie zna”, więc usuwamy jawnie.
@@ -97,16 +126,16 @@ end;
 
 procedure InitializeWizard;
 begin
-  DownloadPage := CreateDownloadPage('Pobieranie składników', 'Pobieranie Microsoft WebView2…', nil);
+  DownloadPage := CreateDownloadPage(CustomMessage('DownloadTitle'), CustomMessage('DownloadDesc'), nil);
 end;
 
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
 begin
-  Result := 'Programy: Genea i Genea Foto {#AppVer}' + NewLine + 'Katalog: ' + ExpandConstant('{app}') + NewLine;
+  Result := FmtMessage(CustomMessage('ReadyPrograms'), ['{#AppVer}']) + NewLine + FmtMessage(CustomMessage('ReadyFolder'), [ExpandConstant('{app}')]) + NewLine;
   if MemoTasksInfo <> '' then Result := Result + NewLine + MemoTasksInfo + NewLine;
   if not WebView2Installed() then
-    Result := Result + NewLine + 'Zostanie doinstalowany Microsoft WebView2 (wyświetlanie okien programu).' + NewLine;
-  Result := Result + NewLine + 'Twoje dane (baza, zdjęcia, dokumenty) nie są w katalogu programu i instalacja ich nie zmienia.';
+    Result := Result + NewLine + CustomMessage('ReadyWebView2') + NewLine;
+  Result := Result + NewLine + CustomMessage('ReadyData');
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -125,8 +154,8 @@ begin
         if DownloadPage.AbortedByUser then
           Result := False
         else
-          SuppressibleMsgBox('Nie udało się pobrać WebView2: ' + GetExceptionMessage + #13#10 +
-            'Program może nie wystartować — zainstaluj „Microsoft Edge WebView2 Runtime” ze strony Microsoftu.', mbError, MB_OK, IDOK);
+          SuppressibleMsgBox(FmtMessage(CustomMessage('WebView2Failed'), [GetExceptionMessage]) + #13#10 +
+            CustomMessage('WebView2FailedHint'), mbError, MB_OK, IDOK);
       end;
     finally
       DownloadPage.Hide;
@@ -170,7 +199,7 @@ begin
     WriteState(ExpandConstant('{app}'), '{#AppVer}');
     if WebView2Downloaded then
     begin
-      WizardForm.StatusLabel.Caption := 'Instalacja Microsoft WebView2…';
+      WizardForm.StatusLabel.Caption := CustomMessage('WebView2Installing');
       { ShellExec (nie Exec): gdyby pakiet wymagał administratora, Windows zapyta zamiast odmówić kodem 740 }
       ShellExec('open', ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, Rc);
     end;

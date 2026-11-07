@@ -44,5 +44,8 @@ Error messages: when the program refuses something (for example "No such tree.")
 text of the key `err.<code>`. Keep those texts in your file like any other. Errors that come from the operating system or a library
 (a missing file, a database failure) are shown as they are, in the system's language.
 
-Not in these files yet: some messages of the lower layers (database, import, scanner access), the installer, the prompt for the AI chat
+The Windows installer has its own texts in `installer/Genea.iss` (section `[CustomMessages]`, English and Polish): add a `[Languages]`
+line with one of the `.isl` files shipped with Inno Setup and copy the `en.` block under your language code.
+
+Not in these files yet: some messages of the lower layers (database, import, scanner access), the prompt for the AI chat
 in the records reader and the Polish month names used to recognize dates in old data.
