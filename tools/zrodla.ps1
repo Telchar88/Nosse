@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The authors of this project
 #
 # Pakuje źródła do jednego archiwum .tar.gz, które rozpakowuje się na Linuksie (lub gdziekolwiek) i buduje poleceniem
@@ -6,13 +6,16 @@
 # Archiwum zawiera WYŁĄCZNIE pliki śledzone przez git (ostatni commit): bez katalogu target, bez wydań, bez danych.
 # Z opcją -ZModelem dokłada model SFace (38 MB), żeby Linuks nie musiał go pobierać z internetu.
 #
-#   powershell -File tools\zrodla.ps1 [-ZModelem] [-Wyjscie C:\gdzie\zapisac]
+#   powershell -ExecutionPolicy Bypass -File tools\zrodla.ps1 [-ZModelem] [-Wyjscie C:\gdzie\zapisac]
 
 param(
     [switch]$ZModelem,
     [string]$Wyjscie = ""
 )
 $ErrorActionPreference = "Stop"
+# tar z Windowsa (bsdtar) - jawnie, bo w PATH bywa inny tar (np. z Git Bash), który nie rozumie ścieżek z dyskiem
+$tarExe = Join-Path $env:SystemRoot "System32\tar.exe"
+if (-not (Test-Path $tarExe)) { $tarExe = "tar" }
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
@@ -31,7 +34,7 @@ try {
     $tar = Join-Path $tmp "zrodla.tar"
     git archive --format=tar --prefix="$nazwa/" -o $tar HEAD
     if ($LASTEXITCODE -ne 0) { throw "git archive nie powiódł się." }
-    tar -xf $tar -C $tmp
+    & $tarExe -xf $tar -C $tmp
     Remove-Item $tar
 
     $model = Join-Path $root "models\sface_2021dec.onnx"
@@ -42,7 +45,7 @@ try {
 
     $archiwum = Join-Path $Wyjscie "$nazwa-zrodla.tar.gz"
     if (Test-Path $archiwum) { Remove-Item $archiwum }
-    tar -czf $archiwum -C $tmp $nazwa
+    & $tarExe -czf $archiwum -C $tmp $nazwa
     if ($LASTEXITCODE -ne 0) { throw "tar nie powiódł się." }
     $mb = [math]::Round((Get-Item $archiwum).Length / 1MB, 1)
     Write-Host "Gotowe: $archiwum ($mb MB)"

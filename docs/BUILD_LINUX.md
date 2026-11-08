@@ -27,7 +27,7 @@ kolejne — kilkadziesiąt sekund.
 - **Z Windowsa, jako jedno archiwum:** w katalogu projektu uruchom
 
   ```powershell
-  powershell -File tools\zrodla.ps1 -ZModelem
+  powershell -ExecutionPolicy Bypass -File tools\zrodla.ps1 -ZModelem
   ```
 
   Powstaje `dystrybucja\Genea-<wersja>-zrodla.tar.gz` (tylko pliki z ostatniego commita; z `-ZModelem` także model twarzy, więc Linuks nie potrzebuje
