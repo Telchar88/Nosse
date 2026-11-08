@@ -21,7 +21,7 @@ Everything is local, no telemetry. Network use: update checks (signed releases),
 
 ## Budowanie / Building
 
-Wymagania: Rust (stable), Windows 10/11 z WebView2 (Linux — plany). Model SFace pobierz według [models/README.md](models/README.md).
+Wymagania: Rust (stable), Windows 10/11 z WebView2 albo Linux (skrypt `tools/linux/build.sh`, patrz [docs/BUILD_LINUX.md](docs/BUILD_LINUX.md)). Model SFace pobierz według [models/README.md](models/README.md).
 
 ```bash
 cargo test --workspace

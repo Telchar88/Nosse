@@ -20,3 +20,6 @@ dystrybucja/*
 !dystrybucja/zmiany_*.txt
 # generowane przy każdym buildzie Tauri (tauri-build)
 crates/*/gen/schemas/
+
+# wynik budowania na Linuksie (tools/linux/build.sh)
+dist-linux/
