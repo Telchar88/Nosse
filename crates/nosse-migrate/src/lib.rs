@@ -22,6 +22,9 @@ type Row = Map<String, Value>;
 
 pub struct Options {
     pub copy_files: bool,
+    /// Do not copy folders whose name starts with `_` (work folders such as `_Badania`, not anybody's documents).
+    /// A file inside such a folder that the data refers to (a source, a media file) is still copied on its own.
+    pub skip_underscore_dirs: bool,
 }
 
 #[derive(Default, Debug)]
@@ -152,6 +155,10 @@ struct CopyStats {
     /// key: lowercase relative path → (sha256, size)
     index: HashMap<String, (String, u64)>,
     errors: Vec<String>,
+    /// folders left out because their name starts with `_`
+    skipped_dirs: Vec<PathBuf>,
+    /// files copied one by one from such folders because the data refers to them
+    referenced: usize,
 }
 
 fn copy_hashing(src: &Path, dst: &Path) -> std::io::Result<(String, u64)> {
@@ -178,7 +185,7 @@ fn copy_hashing(src: &Path, dst: &Path) -> std::io::Result<(String, u64)> {
     Ok((h.finalize().iter().map(|b| format!("{b:02x}")).collect(), total))
 }
 
-fn copy_tree(src: &Path, dst: &Path, rel_base: &str, stats: &mut CopyStats) {
+fn copy_tree(src: &Path, dst: &Path, rel_base: &str, skip_underscore: bool, stats: &mut CopyStats) {
     if let Err(e) = fs::create_dir_all(dst) {
         stats.errors.push(format!("{}: {e}", dst.display()));
         return;
@@ -193,7 +200,11 @@ fn copy_tree(src: &Path, dst: &Path, rel_base: &str, stats: &mut CopyStats) {
         let rel = format!("{rel_base}/{name}");
         let Ok(ty) = e.file_type() else { continue };
         if ty.is_dir() {
-            copy_tree(&e.path(), &dst.join(&name), &rel, stats);
+            if skip_underscore && name.starts_with('_') {
+                stats.skipped_dirs.push(e.path());
+                continue;
+            }
+            copy_tree(&e.path(), &dst.join(&name), &rel, skip_underscore, stats);
         } else if ty.is_file() {
             match copy_hashing(&e.path(), &dst.join(&name)) {
                 Ok((sha, size)) => {
@@ -335,7 +346,40 @@ pub fn migrate(dump: &Path, data_dir: &Path, opts: &Options) -> Result<Report, S
                 continue;
             }
             rep.info(format!("Kopiuję folder drzewa „{}” → {}", txt(t, "Name"), data_dir.join(&name).display()));
-            copy_tree(&rootp, &data_dir.join(&name), &name, &mut stats);
+            copy_tree(&rootp, &data_dir.join(&name), &name, opts.skip_underscore_dirs, &mut stats);
+        }
+        for d in &stats.skipped_dirs {
+            rep.info(format!("Pominięto katalog roboczy (nie jest kopiowany): {}", d.display()));
+        }
+        // Files the data refers to that lie in a skipped folder are copied one by one, so nothing in the database
+        // points outside the new data directory.
+        let wanted: Vec<String> = media.iter().chain(sources.iter()).map(|r| txt(r, "FilePath")).filter(|p| !p.is_empty()).collect();
+        for abs in wanted {
+            let Some(rel) = roots.rel(&abs) else { continue };
+            let key = rel.to_lowercase();
+            let src = PathBuf::from(&abs);
+            if stats.index.contains_key(&key) || !src.is_file() {
+                continue;
+            }
+            let dst = data_dir.join(&rel);
+            if let Some(parent) = dst.parent() {
+                if let Err(e) = fs::create_dir_all(parent) {
+                    stats.errors.push(format!("{}: {e}", parent.display()));
+                    continue;
+                }
+            }
+            match copy_hashing(&src, &dst) {
+                Ok((sha, size)) => {
+                    stats.files += 1;
+                    stats.referenced += 1;
+                    stats.bytes += size;
+                    stats.index.insert(key, (sha, size));
+                }
+                Err(err) => stats.errors.push(format!("{abs}: {err}")),
+            }
+        }
+        if stats.referenced > 0 {
+            rep.info(format!("Skopiowano osobno {} plików z katalogów roboczych, na które wskazują dane.", stats.referenced));
         }
         rep.info(format!("Skopiowano {} plików w {} katalogach ({:.1} MB).", stats.files, stats.dirs, stats.bytes as f64 / 1_048_576.0));
         let errors = stats.errors.clone();
@@ -461,7 +505,19 @@ pub fn migrate(dump: &Path, data_dir: &Path, opts: &Options) -> Result<Report, S
         for src in &sources {
             let id = ids.sources[&int(src, "Id").unwrap_or(0)];
             let fp = txt(src, "FilePath");
-            let path = if fp.is_empty() { String::new() } else { roots.rel(&fp).unwrap_or(fp) };
+            let path = if fp.is_empty() {
+                String::new()
+            } else {
+                match roots.rel(&fp) {
+                    Some(rel) => {
+                        if opts.copy_files && !stats.index.contains_key(&rel.to_lowercase()) {
+                            missing_files.push(rel.clone());
+                        }
+                        rel
+                    }
+                    None => fp,
+                }
+            };
             up(
                 "sources",
                 rec(
@@ -829,12 +885,19 @@ pub fn migrate(dump: &Path, data_dir: &Path, opts: &Options) -> Result<Report, S
         rep.info(format!("    {p}"));
     }
     if opts.copy_files {
+        // a media file and a source may point at the same file: count it once
+        missing_files.sort_by_key(|p| p.to_lowercase());
+        missing_files.dedup_by_key(|p| p.to_lowercase());
         rep.check(missing_files.is_empty(), format!("pliki z bazy obecne w skopiowanych folderach: brakuje {}", missing_files.len()));
         for p in missing_files.iter().take(10) {
             rep.info(format!("    {p}"));
         }
-        let src_files: usize = trees.iter().filter_map(|t| count_files(Path::new(&txt(t, "RootFolderPath")))).sum();
-        rep.check(src_files == stats.files, format!("pliki w źródle {src_files} = skopiowane {}", stats.files));
+        let skip = opts.skip_underscore_dirs;
+        let src_files: usize = trees.iter().filter_map(|t| count_files(Path::new(&txt(t, "RootFolderPath")), skip)).sum();
+        rep.check(
+            src_files + stats.referenced == stats.files,
+            format!("pliki w źródle {src_files} + wskazane z katalogów roboczych {} = skopiowane {}", stats.referenced, stats.files),
+        );
     }
 
     // Field-by-field comparison: people.
@@ -895,13 +958,16 @@ pub fn migrate(dump: &Path, data_dir: &Path, opts: &Options) -> Result<Report, S
     Ok(rep)
 }
 
-fn count_files(root: &Path) -> Option<usize> {
+fn count_files(root: &Path, skip_underscore: bool) -> Option<usize> {
     let rd = fs::read_dir(root).ok()?;
     let mut n = 0;
     for e in rd.flatten() {
         let ty = e.file_type().ok()?;
         if ty.is_dir() {
-            n += count_files(&e.path()).unwrap_or(0);
+            if skip_underscore && e.file_name().to_string_lossy().starts_with('_') {
+                continue;
+            }
+            n += count_files(&e.path(), skip_underscore).unwrap_or(0);
         } else if ty.is_file() {
             n += 1;
         }
@@ -995,7 +1061,7 @@ mod tests {
     #[test]
     fn pelna_migracja_miniaturowego_zrzutu() {
         let (_tmp, dump, out) = fixture();
-        let rep = migrate(&dump, &out, &Options { copy_files: true }).unwrap();
+        let rep = migrate(&dump, &out, &Options { copy_files: true, skip_underscore_dirs: true }).unwrap();
         assert!(rep.problems.is_empty(), "problemy: {:?}\n{}", rep.problems, rep.lines.join("\n"));
         // files and folders (also an empty one) copied under the source tree folder name
         assert_eq!(fs::read(out.join("Rodzina_Testowa/Kowalski/Kowalski_Jan_1890/dokumenty/akt.jpg")).unwrap(), b"JPEGDATA");
@@ -1073,7 +1139,7 @@ mod tests {
             "FaceEmbeddings",
             r#"[{"Id":4,"PersonId":10,"ModelName":"sface","Dim":128,"Vector":"AAAA","IsNegative":false,"Confirmed":true,"Quality":0.89,"SourceFile":"x.jpg","FaceBox":"1,2,3,4","CreatedBy":"Retusz"}]"#,
         );
-        let rep = migrate(&dump, &out, &Options { copy_files: false }).unwrap();
+        let rep = migrate(&dump, &out, &Options { copy_files: false, skip_underscore_dirs: true }).unwrap();
         assert!(
             rep.problems.is_empty() || rep.problems.iter().all(|p| p.contains("brakuje") || p.contains("pliki w źródle")),
             "{:?}",
@@ -1113,7 +1179,7 @@ mod tests {
         let (_tmp, dump, out) = fixture();
         fs::create_dir_all(&out).unwrap();
         fs::write(out.join("cos.txt"), b"x").unwrap();
-        assert!(migrate(&dump, &out, &Options { copy_files: false }).unwrap_err().contains("nie jest pusty"));
+        assert!(migrate(&dump, &out, &Options { copy_files: false, skip_underscore_dirs: true }).unwrap_err().contains("nie jest pusty"));
     }
 
     #[test]
@@ -1124,8 +1190,26 @@ mod tests {
                 .join("Kowalski/Kowalski_Jan_1890/dokumenty/akt.jpg"),
         )
         .unwrap();
-        let rep = migrate(&dump, &out, &Options { copy_files: true }).unwrap();
+        let rep = migrate(&dump, &out, &Options { copy_files: true, skip_underscore_dirs: true }).unwrap();
         assert!(rep.problems.iter().any(|p| p.contains("brakuje 1")), "{:?}", rep.problems);
+    }
+
+    #[test]
+    fn katalog_roboczy_pominiety_ale_wskazane_pliki_skopiowane() {
+        let (_tmp, dump, out) = fixture();
+        let root = PathBuf::from(txt(&load(&dump, "FamilyTrees", true).unwrap()[0], "RootFolderPath"));
+        fs::create_dir_all(root.join("_Badania/Skany")).unwrap();
+        fs::write(root.join("_Badania/notatki.md"), b"robocze").unwrap();
+        fs::write(root.join("_Badania/Skany/akt2.jpg"), b"AKT2").unwrap();
+        let abs = root.join("_Badania").join("Skany").join("akt2.jpg").to_string_lossy().replace('/', "\\").replace('\\', "\\\\");
+        write(&dump, "Sources", &format!(r#"[{{"Id":5,"Name":"Akt","Type":"Document","FilePath":"{abs}","PersonId":10}}]"#));
+        let rep = migrate(&dump, &out, &Options { copy_files: true, skip_underscore_dirs: true }).unwrap();
+        assert!(rep.problems.is_empty(), "problemy: {:?}\n{}", rep.problems, rep.lines.join("\n"));
+        assert!(!out.join("Rodzina_Testowa/_Badania/notatki.md").exists());
+        assert_eq!(fs::read(out.join("Rodzina_Testowa/_Badania/Skany/akt2.jpg")).unwrap(), b"AKT2");
+        let db = Db::open(&out.join("genea.sqlite")).unwrap();
+        let s = &db.raw_rows("sources").unwrap()[0];
+        assert_eq!(s.fields["file_path"].as_deref(), Some("Rodzina_Testowa/_Badania/Skany/akt2.jpg"));
     }
 
     #[test]
