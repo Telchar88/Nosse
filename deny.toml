@@ -11,6 +11,7 @@ ignore = [
     { id = "RUSTSEC-2026-0371", reason = "zbus_names - zależność Tauri (tylko Linux), brak bezpiecznego zamiennika" },
     { id = "RUSTSEC-2026-0370", reason = "zvariant - zależność Tauri (tylko Linux), brak bezpiecznego zamiennika" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive - zależność Tauri (tylko Linux), brak bezpiecznego zamiennika" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono - biblioteka bez opiekuna, ale bez znanej luki; brak bezpiecznego zamiennika (używana tylko do dat i czasu w bazie)" },
 ]
 
 [licenses]
