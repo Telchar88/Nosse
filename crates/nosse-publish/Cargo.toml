@@ -1,0 +1,20 @@
+[package]
+name = "nosse-publish"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Narzędzie właściciela: budowanie, podpisywanie i publikacja wydania Nosse (klucze jak w wersji 1, plik PEM zaszyfrowany hasłem)"
+
+[dependencies]
+nosse-update = { path = "../nosse-update", features = ["sign"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+rpassword = "7"
+chrono.workspace = true
+zip.workspace = true
+ureq.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,19 @@
+[package]
+name = "nosse-photo-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+nosse-exif = { path = "../nosse-exif" }
+rayon = "1"
+tiff = "0.11"
+tract-onnx = "0.23"
+image = { version = "0.25", default-features = false, features = ["tiff", "jpeg", "png", "bmp", "gif", "webp"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

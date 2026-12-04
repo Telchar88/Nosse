@@ -6,7 +6,7 @@ Dziękujemy za zainteresowanie! Projekt jest na wczesnym etapie, więc przed wi�
 
 To program do rodzinnych archiwów — czyjeś skany, zdjęcia i dziesiątki lat pracy. Dlatego:
 
-- **Zmiany schematu bazy są wyłącznie dokładające** (nowe tabele, nowe kolumny z wartością domyślną; nowy plik w `crates/genea-db/migrations/`, nigdy edycja wydanego). Dzięki temu powrót do poprzedniej wersji programu jest bezpieczny.
+- **Zmiany schematu bazy są wyłącznie dokładające** (nowe tabele, nowe kolumny z wartością domyślną; nowy plik w `crates/nosse-db/migrations/`, nigdy edycja wydanego). Dzięki temu powrót do poprzedniej wersji programu jest bezpieczny.
 - **Operacje nieodwracalne** (scalanie osób, naprawy plików, wczytywanie poprawek) robią najpierw kopię bazy i pokazują podgląd.
 - **Nigdy nie kasujemy plików użytkownika** bez jego wyraźnej zgody; usunięcie rekordu w bazie nie usuwa pliku z dysku.
 - **Testy używają wyłącznie fikcyjnych danych.** Nie dodawaj prawdziwych osób, nazwisk rodzinnych ani zdjęć, także w komentarzach i przykładach.
@@ -15,8 +15,8 @@ To program do rodzinnych archiwów — czyjeś skany, zdjęcia i dziesiątki lat
 
 ```bash
 cargo fmt --all
-cargo clippy --workspace --all-targets --features genea-update/sign -- -D warnings
-cargo test --workspace --features genea-update/sign
+cargo clippy --workspace --all-targets --features nosse-update/sign -- -D warnings
+cargo test --workspace --features nosse-update/sign
 ```
 
 Zależności sprawdza cargo deny check (licencje zgodne z GPL, znane luki, źródła; konfiguracja w deny.toml) - po dodaniu lub aktualizacji zależności uruchom je i odśwież THIRD_PARTY_NOTICES.md.
@@ -31,7 +31,7 @@ Każdy nowy plik .rs, .js, .css lub .ps1 zaczyna się od dwóch linii:
 SPDX-License-Identifier: GPL-3.0-or-later
 SPDX-FileCopyrightText: 2026 The authors of this project
 ``` 
-(w komentarzu odpowiednim dla języka: // , #  albo /* */ w CSS). Test crates/genea-core/tests/naglowki_licencji.rs pilnuje tego w CI.
+(w komentarzu odpowiednim dla języka: // , #  albo /* */ w CSS). Test crates/nosse-core/tests/naglowki_licencji.rs pilnuje tego w CI.
 
 ## Styl
 

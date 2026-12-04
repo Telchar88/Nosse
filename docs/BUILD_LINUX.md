@@ -2,7 +2,7 @@
 <!-- SPDX-FileCopyrightText: 2026 The authors of this project -->
 # Budowanie na Linuksie
 
-Genea i Genea Foto budują się na Linuksie z tych samych źródeł co w Windowsie. Całość robi jeden skrypt, który działa w katalogu ze
+Nosse i Nosse Foto budują się na Linuksie z tych samych źródeł co w Windowsie. Całość robi jeden skrypt, który działa w katalogu ze
 źródłami — może to być klon repozytorium albo zwykła kopia katalogu (np. na dysku sieciowym lub rozpakowane archiwum).
 
 > **Stan:** kod ma gałęzie dla systemów innych niż Windows (uprawnienia katalogu bazy `chmod 700`, czekanie na proces przez `/proc`,
@@ -18,7 +18,7 @@ bash tools/linux/build.sh --fetch-model      # sprawdza system, pobiera model tw
 bash tools/linux/build.sh --install          # (opcjonalnie) instaluje w ~/.local z wpisami w menu
 ```
 
-Wynik: `dist-linux/Genea-<wersja>/` z programami `genea` i `genea-foto`, katalogiem `models/` i ikonami. Pierwszy build trwa kilkanaście minut,
+Wynik: `dist-linux/Nosse-<wersja>/` z programami `nosse` i `nosse-foto`, katalogiem `models/` i ikonami. Pierwszy build trwa kilkanaście minut,
 kolejne — kilkadziesiąt sekund.
 
 ## Skąd wziąć źródła
@@ -30,8 +30,8 @@ kolejne — kilkadziesiąt sekund.
   powershell -ExecutionPolicy Bypass -File tools\zrodla.ps1 -ZModelem
   ```
 
-  Powstaje `dystrybucja\Genea-<wersja>-zrodla.tar.gz` (tylko pliki z ostatniego commita; z `-ZModelem` także model twarzy, więc Linuks nie potrzebuje
-  internetu do modelu). Na Linuksie: `tar -xzf Genea-<wersja>-zrodla.tar.gz && cd Genea-<wersja>`.
+  Powstaje `dystrybucja\Nosse-<wersja>-zrodla.tar.gz` (tylko pliki z ostatniego commita; z `-ZModelem` także model twarzy, więc Linuks nie potrzebuje
+  internetu do modelu). Na Linuksie: `tar -xzf Nosse-<wersja>-zrodla.tar.gz && cd Nosse-<wersja>`.
 - **Zwykła kopia katalogu** też wystarczy, o ile nie zabrakło plików (skrypt sprawdza `Cargo.toml` i modele). Katalogu `target/` nie kopiuj —
   zbudowane pliki z Windowsa niczemu nie służą.
 
@@ -55,23 +55,23 @@ Fedora, Arch i openSUSE — polecenie wypisze skrypt. Pełna lista wymagań Taur
 | `--check` | tylko sprawdza wymagania |
 | `--fetch-model` | pobiera model SFace z OpenCV Zoo i **sprawdza jego sumę SHA-256** (zapisaną w `models/README.md`); niezgodny plik jest kasowany |
 | `--test` | przed budową uruchamia testy (`cargo test --workspace`, bez narzędzia wydań) |
-| `--install` | kopiuje wynik do `~/.local/share/genea`, dodaje `genea` i `genea-foto` do `~/.local/bin` oraz wpisy `.desktop` w menu aplikacji |
+| `--install` | kopiuje wynik do `~/.local/share/nosse`, dodaje `nosse` i `nosse-foto` do `~/.local/bin` oraz wpisy `.desktop` w menu aplikacji |
 
-Bez modelu SFace Genea Foto działa, ale nie rozpoznaje twarzy (wykrywanie YuNet jest w repozytorium).
+Bez modelu SFace Nosse Foto działa, ale nie rozpoznaje twarzy (wykrywanie YuNet jest w repozytorium).
 
 ## Gdzie są dane
 
 Tak jak w Windowsie, osobno dla każdego konta, ale w lokalizacjach Linuksa:
 
-- wskaźnik położenia i ustawienia: `~/.local/share/pl.genea.app/`
-- baza: `~/.genea/<konto>/` (katalog z uprawnieniami `700`)
-- pliki osób (zdjęcia, skany): `~/Dokumenty/Genea` lub `~/Documents/Genea` (wg ustawień systemu)
+- wskaźnik położenia i ustawienia: `~/.local/share/pl.nosse.app/`
+- baza: `~/.nosse/<konto>/` (katalog z uprawnieniami `700`)
+- pliki osób (zdjęcia, skany): `~/Dokumenty/Nosse` lub `~/Documents/Nosse` (wg ustawień systemu)
 
 Wszystko zmienisz w programie: *Opcje → Baza danych i położenie plików*. Odinstalowanie (komenda wypisywana po `--install`) nie rusza danych.
 
 ## Znane ograniczenia
 
 - Skanowanie ze skanera (WIA) działa tylko w Windowsie; w Linuksie przycisk zgłosi błąd. Skan można zrobić innym programem i otworzyć plik.
-- Aktualizacje „z poziomu programu” i instalator są dla Windowsa. Program startowy `genea-launcher` nie jest tu potrzebny.
+- Aktualizacje „z poziomu programu” i instalator są dla Windowsa. Program startowy `nosse-launcher` nie jest tu potrzebny.
 - Jeśli okno zostaje puste lub rzuca błąd GPU w niektórych środowiskach (Wayland + stare sterowniki), spróbuj
-  `WEBKIT_DISABLE_DMABUF_RENDERER=1 ~/.local/bin/genea`.
+  `WEBKIT_DISABLE_DMABUF_RENDERER=1 ~/.local/bin/nosse`.

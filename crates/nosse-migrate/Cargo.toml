@@ -1,0 +1,18 @@
+[package]
+name = "nosse-migrate"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Jednorazowa migracja danych z aplikacji Windows (zrzut MSSQL w JSON) do bazy SQLite Nosse"
+
+[dependencies]
+nosse-core = { path = "../nosse-core" }
+nosse-db = { path = "../nosse-db" }
+serde_json.workspace = true
+uuid.workspace = true
+sha2.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

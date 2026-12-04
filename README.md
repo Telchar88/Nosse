@@ -1,11 +1,13 @@
-# Genea
+# Nosse
+
+*Nossë* to w quenya, języku elfów Tolkiena, „ród, rodzina, dom” (w znaczeniu rodu). „Historia rodu” to *Quentalë Nossëo*. / *Nossë* is Quenya (Tolkien's Elvish) for “kindred, family, house” — as in a family line.
 
 **PL** — Program do prowadzenia drzew genealogicznych na własnym komputerze, bez chmury i bez kont. Dane (baza SQLite, zdjęcia, skany, dokumenty) leżą w folderze, który wskażesz. Dwie aplikacje w jednym projekcie:
 
-- **Genea** — drzewa, osoby, rodziny, fakty ze źródłami, zdjęcia i dokumenty, import GEDCOM/Excel, czytnik aktów (księgi parafialne), mapa pokrycia przodków, kontrola danych, scalanie duplikatów, kopie zapasowe, synchronizacja paczkami.
-- **Genea Foto** — retusz i prostowanie starych zdjęć i skanów, rozpoznawanie twarzy (lokalnie), opis w metadanych, skanowanie (WIA), kolejka obróbki. Pracuje na tej samej bazie co Genea.
+- **Nosse** — drzewa, osoby, rodziny, fakty ze źródłami, zdjęcia i dokumenty, import GEDCOM/Excel, czytnik aktów (księgi parafialne), mapa pokrycia przodków, kontrola danych, scalanie duplikatów, kopie zapasowe, synchronizacja paczkami.
+- **Nosse Foto** — retusz i prostowanie starych zdjęć i skanów, rozpoznawanie twarzy (lokalnie), opis w metadanych, skanowanie (WIA), kolejka obróbki. Pracuje na tej samej bazie co Nosse.
 
-**EN** — A desktop program for keeping family trees on your own computer: no cloud, no accounts. Your data (SQLite database, photos, scans, documents) lives in a folder you choose. Two applications share one project: *Genea* (trees, people, sources, documents, GEDCOM/Excel import, record reader, data checks, backups) and *Genea Foto* (photo restoration, local face recognition, metadata, scanning).
+**EN** — A desktop program for keeping family trees on your own computer: no cloud, no accounts. Your data (SQLite database, photos, scans, documents) lives in a folder you choose. Two applications share one project: *Nosse* (trees, people, sources, documents, GEDCOM/Excel import, record reader, data checks, backups) and *Nosse Foto* (photo restoration, local face recognition, metadata, scanning).
 
 ## Status / Stan
 
@@ -25,10 +27,10 @@ Wymagania: Rust (stable), Windows 10/11 z WebView2 albo Linux (skrypt `tools/lin
 
 ```bash
 cargo test --workspace
-cargo build --release -p genea-app -p genea-photo-app -p genea-launcher
+cargo build --release -p nosse-app -p nosse-photo-app -p nosse-launcher
 ```
 
-Struktura (`crates/`): `genea-core` (model, daty, foldery), `genea-db` (SQLite, migracje, kopie), `genea-sync` (paczki `.genpak`, kopie drzew), `genea-import` (GEDCOM, Excel, inspekcja), `genea-geo`, `genea-exif`, `genea-photo-core` (obróbka obrazu w czystym Ruście), `genea-update` (bezpieczne aktualizacje), `genea-launcher`, `genea-publish` (narzędzie wydań), `genea-app` i `genea-photo-app` (okna, Tauri 2). Dokumentacja: [architektura](docs/ARCHITECTURE.md), [formaty plików](docs/FORMATS.md), [paczka `.genpak`](docs/genpak.md), [plan prac](docs/ROADMAP.md).
+Struktura (`crates/`): `nosse-core` (model, daty, foldery), `nosse-db` (SQLite, migracje, kopie), `nosse-sync` (paczki `.genpak`, kopie drzew), `nosse-import` (GEDCOM, Excel, inspekcja), `nosse-geo`, `nosse-exif`, `nosse-photo-core` (obróbka obrazu w czystym Ruście), `nosse-update` (bezpieczne aktualizacje), `nosse-launcher`, `nosse-publish` (narzędzie wydań), `nosse-app` i `nosse-photo-app` (okna, Tauri 2). Dokumentacja: [architektura](docs/ARCHITECTURE.md), [formaty plików](docs/FORMATS.md), [paczka `.genpak`](docs/genpak.md), [plan prac](docs/ROADMAP.md).
 
 Zasada nadrzędna: **dane użytkownika są najważniejsze** — zmiany schematu bazy są wyłącznie dokładające, a ryzykowne operacje poprzedza kopia.
 

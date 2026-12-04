@@ -13,7 +13,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Out
 )
 $ErrorActionPreference = "Stop"
-$cs = "Server=$Server;Database=$Database;Trusted_Connection=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly;Application Name=Genea-migracja-odczyt"
+$cs = "Server=$Server;Database=$Database;Trusted_Connection=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly;Application Name=Nosse-migracja-odczyt"
 $conn = New-Object System.Data.SqlClient.SqlConnection $cs
 $conn.Open()
 New-Item -ItemType Directory -Force -Path $Out | Out-Null

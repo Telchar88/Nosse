@@ -1,0 +1,33 @@
+[package]
+name = "nosse-update"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Bezpieczne aktualizacje Nosse: podpisany opis wydania, paczka z kontrolą SHA-256, katalogi wersji i powrót do poprzedniej"
+
+[features]
+default = ["net"]
+# Pobieranie (aplikacje). Program startowy go nie potrzebuje.
+net = ["dep:ureq"]
+# Podpisywanie (tylko narzędzie publikacji): odczyt zaszyfrowanego klucza prywatnego PKCS#8.
+sign = ["p256/pkcs8", "pkcs8/encryption", "pkcs8/pem"]
+
+[dependencies]
+p256 = { version = "0.14", features = ["ecdsa", "pkcs8"] }
+pkcs8 = { version = "0.11", features = ["alloc"] }
+base64.workspace = true
+sha2.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ureq = { workspace = true, optional = true }
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+p256 = { version = "0.14", features = ["ecdsa", "pkcs8", "pem"] }
+pkcs8 = { version = "0.11", features = ["alloc", "encryption", "pem", "std"] }
+
+[[test]]
+name = "przebieg"
+required-features = ["sign", "net"]

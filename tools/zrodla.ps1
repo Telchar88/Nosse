@@ -27,8 +27,8 @@ New-Item -ItemType Directory -Force -Path $Wyjscie | Out-Null
 $brudne = git status --porcelain
 if ($brudne) { Write-Warning "Są niezacommitowane zmiany - w archiwum trafi stan z ostatniego commita, bez nich." }
 
-$nazwa = "Genea-$wersja"
-$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("genea_zrodla_" + [guid]::NewGuid().ToString("N"))
+$nazwa = "Nosse-$wersja"
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("nosse_zrodla_" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
     $tar = Join-Path $tmp "zrodla.tar"

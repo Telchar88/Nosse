@@ -23,9 +23,9 @@ jobs:
       - name: Formatowanie
         run: cargo fmt --all -- --check
       - name: Clippy
-        run: cargo clippy --workspace --all-targets --features genea-update/sign -- -D warnings
+        run: cargo clippy --workspace --all-targets --features nosse-update/sign -- -D warnings
       - name: Testy
-        run: cargo test --workspace --features genea-update/sign
+        run: cargo test --workspace --features nosse-update/sign
 
   supply-chain:
     name: Licencje i luki w zależnościach

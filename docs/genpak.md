@@ -1,7 +1,7 @@
 # Format paczki `.genpak` (wersja 1)
 
 Wspólny dla wersji Linux (Rust) i Windows (C#). Ten dokument jest źródłem prawdy dla obu stron;
-kod odniesienia: `crates/genea-sync`, schemat: `crates/genea-db/migrations/*.sql`.
+kod odniesienia: `crates/nosse-sync`, schemat: `crates/nosse-db/migrations/*.sql`.
 
 ## Zawartość
 
@@ -10,7 +10,7 @@ kod odniesienia: `crates/genea-sync`, schemat: `crates/genea-db/migrations/*.sql
 | Wpis | Opis |
 |---|---|
 | `manifest.json` | `format` = `"genpak"`, `format_version` (1), `schema_version` (= `PRAGMA user_version` bazy), `created_at` (RFC 3339, UTC), `source_db_id`, `source_app`, `source_platform`, `file_count` |
-| `dane.sqlite` | cała baza w schemacie Genei (SQLite) |
+| `dane.sqlite` | cała baza w schemacie Nosse (SQLite) |
 | `pliki/<ścieżka>` | pliki osób; `<ścieżka>` = `media_files.file_path` (względna do katalogu danych) |
 
 Czytnik odrzuca paczkę, gdy `format_version` lub `schema_version` jest nowsze niż zna.
@@ -24,7 +24,7 @@ Wpisy ze ścieżką zawierającą `..`, `\`, ścieżkę bezwzględną lub pustą
 - **Ścieżki plików:** względne, `/` jako separator, bez `..`. Nazwy elementów bezpieczne w Windows i Linuksie (bez `\ / : * ? " < > |`, bez kropki/spacji na końcu, bez nazw `CON`, `NUL`, `COM1`… — patrz `folders::sanitize`).
 - **Skrót pliku:** SHA-256 zawartości, szesnastkowo, małymi literami (`media_files.sha256`).
 - **Daty osób:** wolny tekst. `birth_year` to osobna liczba wyliczona z daty (pierwsze 4 cyfry 1000–2199).
-- **Skrót rekordu (`hash`):** SHA-256 z pól rekordu w ustalonej kolejności, każde pole UTF-8 zakończone bajtem `0x00`. Dla `persons` kolejność: first_name, last_name, maiden_name, gender, birth_date, birth_year (jako tekst, puste gdy brak), birth_place, birth_country, birth_voivodeship, death_date, death_place, death_country, death_voivodeship, death_cemetery, notes. Dla innych tabel: patrz `crates/genea-db/src/repo.rs`. Zmiana kolejności lub pól = nowa wersja formatu.
+- **Skrót rekordu (`hash`):** SHA-256 z pól rekordu w ustalonej kolejności, każde pole UTF-8 zakończone bajtem `0x00`. Dla `persons` kolejność: first_name, last_name, maiden_name, gender, birth_date, birth_year (jako tekst, puste gdy brak), birth_place, birth_country, birth_voivodeship, death_date, death_place, death_country, death_voivodeship, death_cemetery, notes. Dla innych tabel: patrz `crates/nosse-db/src/repo.rs`. Zmiana kolejności lub pól = nowa wersja formatu.
 - **Wyliczenia** (tekst): `gender` Male/Female/Unknown; `relationships.kind` ParentChild/Spouse/Sibling/Other (ParentChild: osoba 1 = rodzic, osoba 2 = dziecko; Spouse: osoba 1 = mąż, osoba 2 = żona).
 
 ## Manifest: pola dodane do synchronizacji (wszystkie opcjonalne dla starych paczek)
@@ -41,7 +41,7 @@ Wpisy ze ścieżką zawierającą `..`, `\`, ścieżkę bezwzględną lub pustą
 
 ### Algorytm scalania (obie strony muszą go stosować tak samo)
 
-- Rekord = wiersz tabeli o danym UUID; jego treść to pola z `TABLES` w `crates/genea-db/src/rawsync.rs` (bez `id`, `created_at`, `modified_at`, `hash`) plus pseudopole `deleted` („1", gdy `deleted_at` jest ustawione). Kolumna `hash` NIE bierze udziału w porównywaniu: różnice liczymy z samych pól. Liczby porównujemy jako tekst w postaci najkrótszej (np. `50.06`).
+- Rekord = wiersz tabeli o danym UUID; jego treść to pola z `TABLES` w `crates/nosse-db/src/rawsync.rs` (bez `id`, `created_at`, `modified_at`, `hash`) plus pseudopole `deleted` („1", gdy `deleted_at` jest ustawione). Kolumna `hash` NIE bierze udziału w porównywaniu: różnice liczymy z samych pól. Liczby porównujemy jako tekst w postaci najkrótszej (np. `50.06`).
 - Wersje: **lokalna** (L), **z paczki** (R), **bazowa** (B = to, co partner miał przy ostatnim scaleniu; zapamiętane pola w `sync_state`, a przy pierwszej wymianie ze stanu z `origin_export_id`).
 - Dla każdego pola: L = R → bez zmian; L = B → przyjmij R; R = B → zostaw L; inaczej konflikt. Bez wersji bazowej każda różnica jest konfliktem.
 - Rekord tylko w paczce → nowy (chyba że lokalnie jest już to samo powiązanie pod innym UUID: `tree_persons` po (drzewo, osoba), `relationships` po (rodzaj, para; małżeństwo bez względu na kolejność), `media_files` po (osoba, `sha256`); wtedy duplikat jest pomijany). Rekord tylko lokalny → bez zmian.

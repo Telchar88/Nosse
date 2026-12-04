@@ -3,9 +3,9 @@
 Formaty, które program zapisuje lub czyta poza własną bazą. Paczka wymiany `.genpak` ma osobny dokument: [`genpak.md`](genpak.md).
 Wszystkie pliki tekstowe są w UTF-8. Przykłady używają fikcyjnych danych.
 
-## 1. Kopia drzewa (ZIP) — `genea-tree`
+## 1. Kopia drzewa (ZIP) — `nosse-tree`
 
-Menu *Drzewa → Utwórz kopię…*. Kod: `crates/genea-sync/src/treepack.rs`. Zwykły ZIP (deflate), wpisy z `/`:
+Menu *Drzewa → Utwórz kopię…*. Kod: `crates/nosse-sync/src/treepack.rs`. Zwykły ZIP (deflate), wpisy z `/`:
 
 | Wpis | Zawartość |
 |---|---|
@@ -14,7 +14,7 @@ Menu *Drzewa → Utwórz kopię…*. Kod: `crates/genea-sync/src/treepack.rs`. Z
 
 ```json
 {
-  "format": "genea-tree",
+  "format": "nosse-tree",
   "format_version": 1,
   "schema_version": 9,
   "created_at": "2026-10-28T10:00:00+00:00",
@@ -32,16 +32,16 @@ Menu *Drzewa → Utwórz kopię…*. Kod: `crates/genea-sync/src/treepack.rs`. Z
 - Pliki sprawdzane SHA-256 (z `media_files.sha256`); ścieżki z `..`, `\` lub bezwzględne są odrzucane.
 - Kopia z nowszym `format_version` lub `schema_version` niż zna program jest odrzucana.
 
-## 2. Opis wydania — `genea.json` + `genea.json.sig`
+## 2. Opis wydania — `nosse.json` + `nosse.json.sig`
 
-Kod: `crates/genea-update`. Publikowany razem z paczką w wydaniu; adres domyślny: `…/releases/latest/download/genea.json`.
+Kod: `crates/nosse-update`. Publikowany razem z paczką w wydaniu; adres domyślny: `…/releases/latest/download/nosse.json`.
 
 ```json
 {
   "format": 2,
-  "program": "Genea",
+  "program": "Nosse",
   "wersja": "2.0.3",
-  "paczka": "https://…/Genea_2.0.3.zip",
+  "paczka": "https://…/Nosse_2.0.3.zip",
   "rozmiar": 52000000,
   "sha256": "A1B2…(64 znaki)",
   "zmiany": "- co nowego…",
@@ -49,10 +49,10 @@ Kod: `crates/genea-update`. Publikowany razem z paczką w wydaniu; adres domyśl
 }
 ```
 
-- **Podpis:** ECDSA P-256 + SHA-256 po *dokładnych bajtach* pliku `genea.json`, format IEEE P1363 (r‖s, 64 bajty), zapisany w Base64 w `genea.json.sig`. Program sprawdza go kluczami publicznymi wbudowanymi w plik wykonywalny (`klucze_aktualizacji.json`: główny i zapasowy) **zanim** użyje jakiejkolwiek wartości z opisu.
-- **Paczka** (`Genea_<wersja>.zip`) zawiera: `wersja.txt` (musi równać się `wersja`), `genea-app.exe`, `genea-photo-app.exe`, `genea-launcher.exe`, `models/*.onnx`. Adres paczki musi być `https://` (lub `http://127.0.0.1` w testach); rozmiar i SHA-256 są sprawdzane podczas pobierania.
-- Nazwa `genea.json` (a nie `aktualizacja.json`) jest celowa: starsze programy (C#) pytają o inny plik i nie widzą nowych paczek.
-- Klucz prywatny nie jest w repozytorium. Klucz testowy `crates/genea-update/tests/fixtures/` służy wyłącznie testom.
+- **Podpis:** ECDSA P-256 + SHA-256 po *dokładnych bajtach* pliku `nosse.json`, format IEEE P1363 (r‖s, 64 bajty), zapisany w Base64 w `nosse.json.sig`. Program sprawdza go kluczami publicznymi wbudowanymi w plik wykonywalny (`klucze_aktualizacji.json`: główny i zapasowy) **zanim** użyje jakiejkolwiek wartości z opisu.
+- **Paczka** (`Nosse_<wersja>.zip`) zawiera: `wersja.txt` (musi równać się `wersja`), `nosse-app.exe`, `nosse-photo-app.exe`, `nosse-launcher.exe`, `models/*.onnx`. Adres paczki musi być `https://` (lub `http://127.0.0.1` w testach); rozmiar i SHA-256 są sprawdzane podczas pobierania.
+- Nazwa `nosse.json` (a nie `aktualizacja.json`) jest celowa: starsze programy (C#) pytają o inny plik i nie widzą nowych paczek.
+- Klucz prywatny nie jest w repozytorium. Klucz testowy `crates/nosse-update/tests/fixtures/` służy wyłącznie testom.
 
 ## 3. Stan instalacji — `stan.txt`
 
@@ -73,16 +73,16 @@ Zasada powrotu: gdy `confirmed=0` i `attempts≥1`, a `previous` istnieje, progr
 
 | Plik | Gdzie | Zawartość |
 |---|---|---|
-| `location.json` | `%APPDATA%\pl.genea.app` | `{"data_dir": "<ścieżka>"}` — wskaźnik na katalog danych; brak pliku = katalog domyślny |
+| `location.json` | `%APPDATA%\pl.nosse.app` | `{"data_dir": "<ścieżka>"}` — wskaźnik na katalog danych; brak pliku = katalog domyślny |
 | `settings.json` | katalog danych | `backup` (włączone, folder, ile kopii/dni/miesięcy), `services` + `services_seed` (serwisy wyszukiwania), `default_tree_id`, `exchange_dir` |
-| `aktualizacje.json` | `%APPDATA%\pl.genea.app`, `…\pl.genea.foto` | `auto_check`, `last_check`, `skipped`, `manifest_url` |
-| `ustawienia.json`, `presety.json`, `kolejka.json` | `%APPDATA%\pl.genea.foto` | ustawienia i presety retuszu, kolejka zdjęć |
+| `aktualizacje.json` | `%APPDATA%\pl.nosse.app`, `…\pl.nosse.foto` | `auto_check`, `last_check`, `skipped`, `manifest_url` |
+| `ustawienia.json`, `presety.json`, `kolejka.json` | `%APPDATA%\pl.nosse.foto` | ustawienia i presety retuszu, kolejka zdjęć |
 
 Pliki są odczytywane tolerancyjnie (nieznane klucze ignorowane, brakujące — domyślne), więc starsza wersja czyta ustawienia zapisane przez nowszą.
 
 ## 5. Kopie zapasowe bazy
 
-`<katalog danych>\kopie\` (lub folder z ustawień). Nazwa: `Genea_rrrrMMdd_ggmmss.sqlite` — kopia **automatyczna** podlega rotacji; `Genea_rrrrMMdd_ggmmss_<dopisek>.sqlite` (np. `_przed_scalaniem`, `_przed_aktualizacja_2.0.3`) to kopia **ręczna**, której rotacja nigdy nie usuwa. Rotacja zostawia sumę: N najnowszych + najnowsza z każdego z ostatnich D dni + najnowsza z każdego z ostatnich M miesięcy (domyślnie 10 / 14 / 12). Czas kopii brany jest z nazwy, nie z daty pliku.
+`<katalog danych>\kopie\` (lub folder z ustawień). Nazwa: `Nosse_rrrrMMdd_ggmmss.sqlite` — kopia **automatyczna** podlega rotacji; `Nosse_rrrrMMdd_ggmmss_<dopisek>.sqlite` (np. `_przed_scalaniem`, `_przed_aktualizacja_2.0.3`) to kopia **ręczna**, której rotacja nigdy nie usuwa. Rotacja zostawia sumę: N najnowszych + najnowsza z każdego z ostatnich D dni + najnowsza z każdego z ostatnich M miesięcy (domyślnie 10 / 14 / 12). Czas kopii brany jest z nazwy, nie z daty pliku.
 
 ## 6. GEDCOM i Excel
 

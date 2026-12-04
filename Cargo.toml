@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
-members = ["crates/genea-core", "crates/genea-db", "crates/genea-sync", "crates/genea-geo", "crates/genea-import", "crates/genea-migrate", "crates/genea-app", "crates/genea-exif", "crates/genea-photo-core", "crates/genea-photo-app", "crates/genea-update", "crates/genea-launcher", "crates/genea-publish"]
+members = ["crates/nosse-core", "crates/nosse-db", "crates/nosse-sync", "crates/nosse-geo", "crates/nosse-import", "crates/nosse-migrate", "crates/nosse-app", "crates/nosse-exif", "crates/nosse-photo-core", "crates/nosse-photo-app", "crates/nosse-update", "crates/nosse-launcher", "crates/nosse-publish", "crates/nosse-publish-app"]
 
 [workspace.package]
 license = "GPL-3.0-or-later"
-repository = "https://github.com/CHANGE-ME/CHANGE-ME"
+repository = "https://github.com/Telchar88/Nosse"
 version = "2.0.6"
 edition = "2021"
 
@@ -28,5 +28,5 @@ encoding_rs = "0.8"
 [profile.dev.package."*"]
 opt-level = 3
 
-[profile.dev.package.genea-photo-core]
+[profile.dev.package.nosse-photo-core]
 opt-level = 3

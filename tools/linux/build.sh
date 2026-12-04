@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The authors of this project
 #
-# Builds Genea and Genea Foto on Linux from the directory that holds the sources (a git clone or a plain copy).
+# Builds Nosse and Nosse Foto on Linux from the directory that holds the sources (a git clone or a plain copy).
 #
 #   bash tools/linux/build.sh               check the system, build, stage the result in dist-linux/
 #   bash tools/linux/build.sh --fetch-model download the face-recognition model (38 MB, SHA-256 is verified)
@@ -36,7 +36,7 @@ die()  { printf '\033[31mxx %s\033[0m\n' "$*" >&2; exit 1; }
 
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
 [ -n "$VERSION" ] || die "Cannot read the version from Cargo.toml - is $ROOT the source directory?"
-say "Genea $VERSION, sources in $ROOT"
+say "Nosse $VERSION, sources in $ROOT"
 
 # ---------- 1. Rust ----------
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
@@ -103,7 +103,7 @@ if [ -f "$SFACE" ]; then
   fi
   say "Models: OK"
 else
-  warn "No $SFACE - Genea Foto will work, but without recognizing faces. Add it with:  bash tools/linux/build.sh --fetch-model"
+  warn "No $SFACE - Nosse Foto will work, but without recognizing faces. Add it with:  bash tools/linux/build.sh --fetch-model"
 fi
 
 [ "$CHECK_ONLY" = 1 ] && { say "Prerequisites checked."; exit 0; }
@@ -113,32 +113,32 @@ LOCKED=()
 [ -f Cargo.lock ] && LOCKED=(--locked)
 if [ "$RUN_TESTS" = 1 ]; then
   say "Tests (this takes a few minutes the first time)"
-  cargo test --workspace --exclude genea-publish "${LOCKED[@]}"
+  cargo test --workspace --exclude nosse-publish "${LOCKED[@]}"
 fi
 say "Building (release) - the first build takes 10-20 minutes"
-cargo build --release "${LOCKED[@]}" -p genea-app -p genea-photo-app
+cargo build --release "${LOCKED[@]}" -p nosse-app -p nosse-photo-app
 
 # ---------- 5. stage ----------
-OUT="$ROOT/dist-linux/Genea-$VERSION"
+OUT="$ROOT/dist-linux/Nosse-$VERSION"
 rm -rf "$OUT"; mkdir -p "$OUT/models"
-install -m 755 target/release/genea-app "$OUT/genea"
-install -m 755 target/release/genea-photo-app "$OUT/genea-foto"
+install -m 755 target/release/nosse-app "$OUT/nosse"
+install -m 755 target/release/nosse-photo-app "$OUT/nosse-foto"
 cp -f models/*.onnx "$OUT/models/" 2>/dev/null || true
-install -m 644 crates/genea-app/icons/icon.png "$OUT/genea.png"
-install -m 644 crates/genea-photo-app/icons/icon.png "$OUT/genea-foto.png"
+install -m 644 crates/nosse-app/icons/icon.png "$OUT/nosse.png"
+install -m 644 crates/nosse-photo-app/icons/icon.png "$OUT/nosse-foto.png"
 echo "$VERSION" > "$OUT/wersja.txt"
 say "Ready: $OUT"
 
 # ---------- 6. optional installation for the current user ----------
 if [ "$INSTALL" = 1 ]; then
-  DEST="${XDG_DATA_HOME:-$HOME/.local/share}/genea"
+  DEST="${XDG_DATA_HOME:-$HOME/.local/share}/nosse"
   BIN="$HOME/.local/bin"; APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
   say "Installing to $DEST"
   rm -rf "$DEST"; mkdir -p "$DEST" "$BIN" "$APPS"
   cp -r "$OUT"/. "$DEST"/
-  ln -sf "$DEST/genea" "$BIN/genea"
-  ln -sf "$DEST/genea-foto" "$BIN/genea-foto"
-  for pair in "genea:Genea:Genealogy" "genea-foto:Genea Foto:Photo retouching"; do
+  ln -sf "$DEST/nosse" "$BIN/nosse"
+  ln -sf "$DEST/nosse-foto" "$BIN/nosse-foto"
+  for pair in "nosse:Nosse:Genealogy" "nosse-foto:Nosse Foto:Photo retouching"; do
     IFS=: read -r id name comment <<<"$pair"
     cat > "$APPS/$id.desktop" <<EOF
 [Desktop Entry]
@@ -152,6 +152,6 @@ Categories=Office;Graphics;
 EOF
   done
   command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS" 2>/dev/null || true
-  say "Installed. Start from the application menu, or run: genea / genea-foto (make sure ~/.local/bin is in PATH)."
-  say "Uninstall: rm -rf '$DEST' '$BIN/genea' '$BIN/genea-foto' '$APPS/genea.desktop' '$APPS/genea-foto.desktop'  (your data is not touched)"
+  say "Installed. Start from the application menu, or run: nosse / nosse-foto (make sure ~/.local/bin is in PATH)."
+  say "Uninstall: rm -rf '$DEST' '$BIN/nosse' '$BIN/nosse-foto' '$APPS/nosse.desktop' '$APPS/nosse-foto.desktop'  (your data is not touched)"
 fi

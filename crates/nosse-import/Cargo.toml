@@ -1,0 +1,20 @@
+[package]
+name = "nosse-import"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+nosse-core = { path = "../nosse-core" }
+nosse-db = { path = "../nosse-db" }
+uuid.workspace = true
+chrono.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+calamine.workspace = true
+rust_xlsxwriter.workspace = true
+encoding_rs.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

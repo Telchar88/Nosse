@@ -6,16 +6,16 @@ target/
 *.genpak
 *.genpak.part
 *.ged
-!crates/genea-import/tests/fixtures/*.ged
+!crates/nosse-import/tests/fixtures/*.ged
 
 # klucze prywatne podpisu wydań (w repozytorium jest tylko klucz TESTOWY do testów)
 *.pem
-!crates/genea-update/tests/fixtures/klucz_testowy_dotnet.pem
+!crates/nosse-update/tests/fixtures/klucz_testowy_dotnet.pem
 
 # model rozpoznawania twarzy (38 MB) — dołączany do wydań, nie do repozytorium (patrz models/README.md)
 models/sface_2021dec.onnx
 
-# wydania (paczki, instalatory, podpisy) — budowane narzędziem genea-publish; listy zmian zostają w repozytorium
+# wydania (paczki, instalatory, podpisy) — budowane narzędziem nosse-publish; listy zmian zostają w repozytorium
 dystrybucja/*
 !dystrybucja/zmiany_*.txt
 # generowane przy każdym buildzie Tauri (tauri-build)

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Nosse – publikacja wydania</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Nosse — publikacja wydania</h1>
+    <div class="sub">Wersja <b id="ver">…</b> · wydanie <b id="tag">…</b> · repozytorium <b id="repo">…</b></div>
+  </div>
+  <button id="btnRefresh" title="Przeczytaj stan projektu od nowa">Odśwież</button>
+</header>
+
+<main>
+  <section id="left">
+    <div class="card">
+      <h2>Gotowość</h2>
+      <ul id="checks"></ul>
+    </div>
+
+    <div class="card">
+      <h2>Lista zmian <span class="hint" id="notesPath"></span></h2>
+      <pre id="notes" class="notes"></pre>
+      <button id="btnNotes">Edytuj listę zmian…</button>
+      <span class="hint">Po zapisaniu w Notatniku kliknij „Odśwież”.</span>
+    </div>
+
+    <div class="card">
+      <h2>Klucz podpisu</h2>
+      <div class="row"><input id="keyPath" spellcheck="false"><button id="btnKey">Wybierz…</button></div>
+      <div class="row">
+        <input id="password" type="password" placeholder="Hasło do klucza (można wkleić)" autocomplete="off">
+        <button id="btnCheck">Sprawdź hasło</button>
+      </div>
+      <div id="keyInfo" class="hint">Hasło zostaje tylko w tym oknie — nie jest nigdzie zapisywane.</div>
+    </div>
+
+    <div class="card">
+      <h2>Kroki</h2>
+      <ol class="steps">
+        <li><button data-step="programy">Zbuduj programy</button><span class="hint">cargo build --release (kilka minut)</span></li>
+        <li><button data-step="instalator">Zbuduj instalator</button><span class="hint">Inno Setup; instalatora nie uruchamiam</span></li>
+        <li><button data-step="wydanie" data-needs-key>Przygotuj i podpisz wydanie</button><span class="hint">paczka + opis + podpis</span></li>
+        <li><button id="btnUpload" class="danger">Wgraj na GitHuba…</button><span class="hint">PUBLICZNIE — najpierw pokażę plan</span></li>
+        <li><button data-step="sprawdz">Sprawdź opublikowane</button><span class="hint">to, co serwer naprawdę podaje programom</span></li>
+      </ol>
+      <div class="row">
+        <button id="btnAll">Kroki 1–3 po kolei</button>
+        <button id="btnFolder">Otwórz katalog wydania</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="right">
+    <div class="loghead"><h2>Dziennik</h2><span id="busy" class="hint"></span><button id="btnClear">Wyczyść</button></div>
+    <pre id="log"></pre>
+  </section>
+</main>
+
+<dialog id="planDlg">
+  <h2>Wgranie na GitHuba — sprawdź plan</h2>
+  <div id="planBody"></div>
+  <p class="warn">Pliki i lista zmian staną się <b>publiczne</b>. Programy u użytkowników zobaczą to wydanie jako aktualizację.</p>
+  <div class="row right">
+    <button id="planNo" autofocus>Nie</button>
+    <button id="planYes" class="danger">Tak, wgraj publicznie</button>
+  </div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

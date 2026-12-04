@@ -1647,195 +1647,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "genea-app"
-version = "2.0.6"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "genea-core",
- "genea-db",
- "genea-exif",
- "genea-geo",
- "genea-import",
- "genea-sync",
- "genea-update",
- "image",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-opener",
- "tempfile",
- "uuid",
-]
-
-[[package]]
-name = "genea-core"
-version = "2.0.6"
-dependencies = [
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "uuid",
-]
-
-[[package]]
-name = "genea-db"
-version = "2.0.6"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "genea-core",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.21",
- "uuid",
-]
-
-[[package]]
-name = "genea-exif"
-version = "2.0.6"
-dependencies = [
- "image",
- "serde",
- "tiff",
-]
-
-[[package]]
-name = "genea-geo"
-version = "2.0.6"
-dependencies = [
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "ureq",
-]
-
-[[package]]
-name = "genea-import"
-version = "2.0.6"
-dependencies = [
- "calamine",
- "chrono",
- "encoding_rs",
- "genea-core",
- "genea-db",
- "rust_xlsxwriter",
- "serde",
- "tempfile",
- "thiserror 2.0.21",
- "uuid",
-]
-
-[[package]]
-name = "genea-launcher"
-version = "2.0.6"
-dependencies = [
- "genea-update",
- "windows",
-]
-
-[[package]]
-name = "genea-migrate"
-version = "2.0.6"
-dependencies = [
- "chrono",
- "genea-core",
- "genea-db",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "uuid",
-]
-
-[[package]]
-name = "genea-photo-app"
-version = "2.0.6"
-dependencies = [
- "chrono",
- "genea-core",
- "genea-db",
- "genea-photo-core",
- "genea-update",
- "image",
- "rayon",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-opener",
- "tempfile",
- "uuid",
- "windows",
-]
-
-[[package]]
-name = "genea-photo-core"
-version = "2.0.6"
-dependencies = [
- "genea-exif",
- "image",
- "rayon",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tiff",
- "tract-onnx",
-]
-
-[[package]]
-name = "genea-publish"
-version = "2.0.6"
-dependencies = [
- "chrono",
- "genea-update",
- "rpassword",
- "serde_json",
- "sha2 0.10.9",
- "zip",
-]
-
-[[package]]
-name = "genea-sync"
-version = "2.0.6"
-dependencies = [
- "chrono",
- "genea-core",
- "genea-db",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.21",
- "uuid",
- "zip",
-]
-
-[[package]]
-name = "genea-update"
-version = "2.0.6"
-dependencies = [
- "base64 0.22.1",
- "p256",
- "pkcs8",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "ureq",
- "zip",
-]
-
-[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3049,6 +2860,210 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2de2bc5b451bfedaef92c90b8939a8fff5770bdcc1fafd6239d086aab8fa6b29"
 dependencies = [
  "nom",
+]
+
+[[package]]
+name = "nosse-app"
+version = "2.0.6"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "image",
+ "nosse-core",
+ "nosse-db",
+ "nosse-exif",
+ "nosse-geo",
+ "nosse-import",
+ "nosse-sync",
+ "nosse-update",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-opener",
+ "tempfile",
+ "uuid",
+]
+
+[[package]]
+name = "nosse-core"
+version = "2.0.6"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "uuid",
+]
+
+[[package]]
+name = "nosse-db"
+version = "2.0.6"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "nosse-core",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
+name = "nosse-exif"
+version = "2.0.6"
+dependencies = [
+ "image",
+ "serde",
+ "tiff",
+]
+
+[[package]]
+name = "nosse-geo"
+version = "2.0.6"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "ureq",
+]
+
+[[package]]
+name = "nosse-import"
+version = "2.0.6"
+dependencies = [
+ "calamine",
+ "chrono",
+ "encoding_rs",
+ "nosse-core",
+ "nosse-db",
+ "rust_xlsxwriter",
+ "serde",
+ "tempfile",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
+name = "nosse-launcher"
+version = "2.0.6"
+dependencies = [
+ "nosse-update",
+ "windows",
+]
+
+[[package]]
+name = "nosse-migrate"
+version = "2.0.6"
+dependencies = [
+ "chrono",
+ "nosse-core",
+ "nosse-db",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "uuid",
+]
+
+[[package]]
+name = "nosse-photo-app"
+version = "2.0.6"
+dependencies = [
+ "chrono",
+ "image",
+ "nosse-core",
+ "nosse-db",
+ "nosse-photo-core",
+ "nosse-update",
+ "rayon",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-opener",
+ "tempfile",
+ "uuid",
+ "windows",
+]
+
+[[package]]
+name = "nosse-photo-core"
+version = "2.0.6"
+dependencies = [
+ "image",
+ "nosse-exif",
+ "rayon",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tiff",
+ "tract-onnx",
+]
+
+[[package]]
+name = "nosse-publish"
+version = "2.0.6"
+dependencies = [
+ "chrono",
+ "nosse-update",
+ "rpassword",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "ureq",
+ "zip",
+]
+
+[[package]]
+name = "nosse-publish-app"
+version = "2.0.6"
+dependencies = [
+ "nosse-publish",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+]
+
+[[package]]
+name = "nosse-sync"
+version = "2.0.6"
+dependencies = [
+ "chrono",
+ "nosse-core",
+ "nosse-db",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "uuid",
+ "zip",
+]
+
+[[package]]
+name = "nosse-update"
+version = "2.0.6"
+dependencies = [
+ "base64 0.22.1",
+ "p256",
+ "pkcs8",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "ureq",
+ "zip",
 ]
 
 [[package]]

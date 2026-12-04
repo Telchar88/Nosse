@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nosse</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <nav id="sidebar">
+    <button data-menu="trees" data-i18n-title="side.trees" title="Trees">
+      <svg viewBox="0 0 24 24"><path d="M12 21v-7"/><path d="M12 14c-4 0-6-2.5-6-5.5 0-2.2 1.6-3.8 3.5-3.8.4-1.6 1.4-2.700 2.500-2.700s2.100 1.100 2.500 2.700c1.900 0 3.500 1.600 3.500 3.800 0 3-2 5.500-6 5.500z"/><path d="M12 17l-3-2M12 17l3-2"/></svg>
+    </button>
+    <button data-menu="people" data-i18n-title="side.people" title="People">
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.200"/><path d="M3 20c0-3.300 2.700-6 6-6s6 2.700 6 6"/><circle cx="17" cy="9" r="2.500"/><path d="M17 14c2.400 0 4 1.900 4 4.500"/></svg>
+    </button>
+    <button data-menu="options" data-i18n-title="side.options" title="Options">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.400 15a1.700 1.700 0 0 0 .3 1.800l.1.1a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.1a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.1a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.1a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/></svg>
+    </button>
+    <button data-menu="acts" data-i18n-title="side.acts" title="Records">
+      <svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg>
+    </button>
+    <span class="gap"></span>
+    <button data-menu="help" data-i18n-title="side.help" title="Help">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.400-1 .9-1 1.700"/><path d="M12 17.200h.01"/></svg>
+    </button>
+  </nav>
+
+  <aside>
+    <header><h2 data-i18n="side.trees">Trees</h2></header>
+    <ul id="trees"></ul>
+    <footer>
+      <button id="btnNewTree" class="primary" data-i18n="btn.newTree">New tree</button>
+      <button id="btnDelTree" class="danger" data-i18n="btn.delTreeShort" disabled>Delete</button>
+    </footer>
+  </aside>
+
+  <main>
+    <div class="tiles">
+      <div class="tile"><div class="v" id="tilePeople">–</div><div class="l" data-i18n="tile.people">People</div></div>
+      <div class="tile warn"><div class="v" id="tileMissing">–</div><div class="l" data-i18n="tile.missing">Missing birth dates</div></div>
+      <div class="tile good"><div class="v" id="tileActs">–</div><div class="l" data-i18n="tile.acts">Records (unique files)</div></div>
+      <div class="tile"><div class="v" id="tilePhotos">–</div><div class="l" data-i18n="tile.photos">Photos</div></div>
+      <div class="tile"><div class="v" id="tileDocs">–</div><div class="l" data-i18n="tile.docs">Documents</div></div>
+    </div>
+    <div class="toolbar">
+      <h1 id="treeTitle">Choose a tree</h1>
+      <input id="qLast" class="search" data-i18n-ph="search.last" placeholder="Search surname" disabled>
+      <input id="qFirst" class="search" data-i18n-ph="search.first" placeholder="First name" disabled>
+      <span class="spacer"></span>
+      <button id="btnAdd" class="primary" data-i18n="btn.add" disabled>Add person</button>
+      <button id="btnEdit" data-i18n="btn.edit" disabled>Edit</button>
+      <button id="btnDel" class="danger" data-i18n="btn.del" disabled>Delete person</button>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th data-i18n="col.name">Surname and first name</th><th data-i18n="col.maiden">Maiden name</th><th data-i18n="col.father">Father's first name</th><th data-i18n="col.mother">Mother's first name</th>
+          <th data-i18n="col.birth">Born</th><th data-i18n="col.death">Died</th><th data-i18n="col.gender">Sex</th>
+        </tr></thead>
+        <tbody id="persons"></tbody>
+      </table>
+      <div id="empty" class="empty"></div>
+    </div>
+  </main>
+
+  <!-- Commands available from the sidebar menu (the scripts attach to these buttons) -->
+  <div id="actions" hidden>
+    <button id="btnExport" data-i18n="btn.export" data-i18n-title="tip.export">Export package…</button>
+    <button id="btnImport" data-i18n="btn.import" data-i18n-title="tip.import">Import package…</button>
+    <button id="btnSync" data-i18n="btn.sync" data-i18n-title="tip.sync">Compare with package…</button>
+    <button id="btnExchange" data-i18n="btn.exchange" data-i18n-title="tip.exchange">Exchange (shared folder)…</button>
+    <button id="btnImportPeople" data-i18n="btn.importPeople" data-i18n-title="tip.importPeople">Import people…</button>
+    <button id="btnTemplate" data-i18n="btn.template" data-i18n-title="tip.template">Excel template…</button>
+  </div>
+
+  <div id="status"></div>
+  <div id="menu" class="ctx"></div>
+  <div id="ctx" class="ctx"></div>
+  <div id="toast"></div>
+
+<script src="vendor/leaflet.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/dateentry.js"></script>
+<script src="js/base.js"></script>
+<script src="js/trees.js"></script>
+<script src="js/import.js"></script>
+<script src="js/persons.js"></script>
+<script src="js/media.js"></script>
+<script src="js/family.js"></script>
+<script src="js/start.js"></script>
+<script src="js/facts.js"></script>
+<script src="js/timeline.js"></script>
+<script src="js/search.js"></script>
+<script src="js/check.js"></script>
+<script src="js/duplicates.js"></script>
+<script src="js/places.js"></script>
+<script src="js/coverage.js"></script>
+<script src="js/research.js"></script>
+<script src="js/graph.js"></script>
+<script src="js/reader.js"></script>
+<script src="js/options.js"></script>
+<script src="js/updates.js"></script>
+<script src="js/shell.js"></script>
+</body>
+</html>

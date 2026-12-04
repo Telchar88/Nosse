@@ -6,15 +6,15 @@ All text of the user interface lives here, one JSON file per language and applic
 
 ```
 locales/
-  genea-app/        the main program
+  nosse-app/        the main program
     en.json         English – the BASE language (defines the keys, is the fallback)
     pl.json         Polish
-  genea-photo-app/  the photo retouching program
+  nosse-photo-app/  the photo retouching program
     en.json
     pl.json
 ```
 
-The files are embedded into the programs at build time (`crates/genea-core/build.rs`). Adding a language needs **no code change**:
+The files are embedded into the programs at build time (`crates/nosse-core/build.rs`). Adding a language needs **no code change**:
 copy `en.json`, translate the values, save it as `<code>.json` (a two-letter ISO 639-1 code such as `de`, `uk`, `cs`) and rebuild.
 The program offers every language it finds in *Options → Language* and starts in the language of the system if it is available.
 
@@ -28,23 +28,23 @@ The program offers every language it finds in *Options → Language* and starts 
 - Plurals: keys ending in `_one`, `_few`, `_many`, `_other` are chosen with the plural rules of the language (`Intl.PluralRules`).
   Provide the forms your language needs; `_other` is always required.
 - A key you do not translate simply falls back to English, so a partial translation is fine and can be completed later.
-- Do not translate file extensions, program names (`Genea`, `GEDCOM`, `.genpak`) or data values that are stored in the database.
+- Do not translate file extensions, program names (`Nosse`, `GEDCOM`, `.genpak`) or data values that are stored in the database.
 
 ## Checking your file
 
 ```
-cargo test -p genea-core --test locales
+cargo test -p nosse-core --test locales
 ```
 
 The test reports keys that do not exist in English, placeholders that differ from the English text, arrays of a different length
 and keys used by the program that are missing from `en.json`. For languages other than English and Polish, untranslated keys are
-only listed (`cargo test -p genea-core --test locales -- --nocapture`), not treated as an error.
+only listed (`cargo test -p nosse-core --test locales -- --nocapture`), not treated as an error.
 
 Error messages: when the program refuses something (for example "No such tree."), the backend sends a **code** and the interface shows the
 text of the key `err.<code>`. Keep those texts in your file like any other. Errors that come from the operating system or a library
 (a missing file, a database failure) are shown as they are, in the system's language.
 
-The Windows installer has its own texts in `installer/Genea.iss` (section `[CustomMessages]`, English and Polish): add a `[Languages]`
+The Windows installer has its own texts in `installer/Nosse.iss` (section `[CustomMessages]`, English and Polish): add a `[Languages]`
 line with one of the `.isl` files shipped with Inno Setup and copy the `en.` block under your language code.
 
 Not in these files yet: some messages of the lower layers (database, import, scanner access), the prompt for the AI chat
