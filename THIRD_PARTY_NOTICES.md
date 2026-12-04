@@ -1,6 +1,6 @@
 # Składniki zewnętrzne / Third-party components
 
-Genea jest wydawana na licencji GPL-3.0-or-later (plik `LICENSE`). Program korzysta z poniższych bibliotek Rust na ich własnych licencjach
+Nosse jest wydawany na licencji GPL-3.0-or-later (plik `LICENSE`). Program korzysta z poniższych bibliotek Rust na ich własnych licencjach
 (wszystkie zgodne z GPL-3.0; kontrolowane `cargo deny check licenses`, konfiguracja w `deny.toml`). Lista obejmuje cały graf zależności,
 także składniki używane tylko na innych platformach. Plik jest generowany poleceniem opisanym w `CONTRIBUTING.md` — nie edytuj ręcznie.
 

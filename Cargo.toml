@@ -5,7 +5,7 @@ members = ["crates/nosse-core", "crates/nosse-db", "crates/nosse-sync", "crates/
 [workspace.package]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Telchar88/Nosse"
-version = "2.0.6"
+version = "2.0.7"
 edition = "2021"
 
 [workspace.dependencies]
