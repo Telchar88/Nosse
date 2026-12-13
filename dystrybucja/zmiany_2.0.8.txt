@@ -1,0 +1,27 @@
+Nosse 2.0.8
+
+New:
+- German in both programs (Nosse and Nosse Foto) and in the installer. It is chosen automatically when Windows is set to German.
+- Horizontal layout of the family tree — a "Layout: vertical / horizontal" switch (generations run from left to right).
+- Ancestor fan chart (up to 10 generations): full circle, 3/4 or half circle; coloured by the four grandparent lines, the two parent lines, or by gender. Unknown ancestors are shown as gaps still to be found, with a legend naming the lines. SVG export and printing work as for the ordinary tree.
+
+Fixed:
+- Scanning in Nosse Foto: the file now stores the scan resolution (e.g. 600 DPI). Until now it was missing, so Windows showed 96 DPI although the image had the full resolution. When the scanner driver does not accept the chosen resolution, the program says so clearly. The message after saving shows the file's resolution.
+- Retouching a scanned photo keeps its resolution.
+
+Other:
+- Updated libraries (among them Tauri 2.13.1 and rustls 0.23.49) — bug and security fixes.
+
+---
+
+Nowe:
+- Język niemiecki w obu programach (Nosse i Nosse Foto) oraz w instalatorze. Program wybiera go sam, gdy Windows jest po niemiecku.
+- Drzewo graficzne w układzie poziomym — przełącznik „Układ: pionowy / poziomy” (pokolenia biegną od lewej do prawej).
+- Wykres kołowy przodków (do 10 pokoleń): pełne koło, 3/4 albo półkole; kolory według czterech linii dziadków, dwóch linii rodziców albo według płci. Nieznani przodkowie widoczni jako luki do odnalezienia, legenda z nazwiskami linii. Eksport do SVG i druk jak w zwykłym drzewie.
+
+Poprawione:
+- Skanowanie w Nosse Foto: plik zapisuje teraz rozdzielczość skanu (np. 600 DPI). Dotąd brakowało jej w pliku, więc Windows pokazywał 96 DPI, choć obraz miał pełną rozdzielczość. Gdy sterownik skanera nie przyjmie wybranej rozdzielczości, program wyraźnie to zgłasza. Komunikat po zapisie podaje rozdzielczość pliku.
+- Retusz zeskanowanego zdjęcia zachowuje jego rozdzielczość.
+
+Inne:
+- Aktualizacje bibliotek (m.in. Tauri 2.13.1, rustls 0.23.49) — poprawki błędów i bezpieczeństwa.

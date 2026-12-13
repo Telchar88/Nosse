@@ -1,3 +1,19 @@
+Nosse 2.0.7 — first public release
+
+Nosse (Quenya: nossë — kin, family, house) is a genealogy application for Windows, open source under the GPL-3.0 licence.
+
+- Nosse: family trees, people, facts and sources, places of residence with a map, a record reader, research and leads, GEDCOM and Excel import, data checks, duplicate search.
+- Nosse Foto: retouching, straightening and cropping photos, face recognition, a photo queue, scanning, photo descriptions in the metadata.
+- The database is a single file (SQLite) — no database server to install.
+- Database backups are made automatically; before every update the program makes a backup, and if the new version does not start, it offers to go back to the previous one.
+- Updates are downloaded from this repository and checked with a digital signature before installation.
+
+For those who had the earlier version named "Genea": on its first start Nosse moves its data and settings over by itself, and the old backups remain visible. The old Genea can then be uninstalled in "Apps & features".
+
+The installer is not signed with a certificate, so Windows (SmartScreen) may show a warning on the first run — then choose "More info" → "Run anyway".
+
+---
+
 Nosse 2.0.7 — pierwsze publiczne wydanie
 
 Nosse (z quenya: nossë — ród, rodzina, dom) to aplikacja genealogiczna na Windows, z kodem otwartym na licencji GPL-3.0.
