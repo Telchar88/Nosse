@@ -48,8 +48,8 @@ fi
 say "Rust: $(rustc --version)"
 
 # ---------- 2. system packages ----------
-. /etc/os-release 2>/dev/null || true
-FAMILY="${ID:-unknown} ${ID_LIKE:-}"
+# read os-release in a subshell: it defines VERSION too, which would overwrite Nosse's version used below
+FAMILY="$( . /etc/os-release 2>/dev/null; echo "${ID:-unknown} ${ID_LIKE:-}" )"
 install_hint() {
   case "$FAMILY" in
     *debian*|*ubuntu*|*mint*)

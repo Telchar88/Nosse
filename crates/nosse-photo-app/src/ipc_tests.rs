@@ -15,6 +15,14 @@ use tauri::webview::InvokeRequest;
 use crate::session::Session;
 use crate::{queue, updates, AppState};
 
+/// The origin the bundled UI is served from. Tauri treats requests from any other origin as remote and rejects
+/// app commands for them, so the tests must use the platform's own scheme: WebView2 serves `http://tauri.localhost`,
+/// WebKitGTK and WKWebView use the `tauri://` custom protocol.
+#[cfg(windows)]
+const LOCAL_ORIGIN: &str = "http://tauri.localhost";
+#[cfg(not(windows))]
+const LOCAL_ORIGIN: &str = "tauri://localhost";
+
 struct Harness {
     _app: tauri::App<tauri::test::MockRuntime>,
     webview: tauri::WebviewWindow<tauri::test::MockRuntime>,
@@ -45,7 +53,7 @@ impl Harness {
             cmd: cmd.into(),
             callback: CallbackFn(0),
             error: CallbackFn(1),
-            url: "http://tauri.localhost".parse().unwrap(),
+            url: LOCAL_ORIGIN.parse().unwrap(),
             body: InvokeBody::Json(args),
             headers: Default::default(),
             invoke_key: INVOKE_KEY.to_string(),

@@ -4,5 +4,7 @@
 *.ps1 text eol=crlf
 # Plik wzorcowy GEDCOM musi zachować BOM i CRLF bajt w bajt (test parsera).
 *.ged -text
+# Signed update manifest: the signature covers the exact bytes (CRLF, as written on Windows).
+crates/nosse-update/tests/fixtures/v1_aktualizacja.json -text
 *.genpak binary
 *.xlsx binary

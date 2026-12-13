@@ -33,7 +33,12 @@ pub fn guess_kind(file_name: &str) -> &'static str {
 /// drive letter, leading slash or `\`). Paths in the database may come from someone else's package, and "open file" runs a program.
 pub fn safe_join(data_dir: &Path, rel: &str) -> Option<PathBuf> {
     let p = Path::new(rel);
-    let ok = !rel.trim().is_empty() && !rel.contains('\\') && p.components().all(|c| matches!(c, std::path::Component::Normal(_)));
+    // `:` is checked by hand because outside Windows `C:/x` parses as plain components; the app never writes it
+    // (`safe_file_name` replaces it), so a path containing it comes from elsewhere - a drive letter or an NTFS stream.
+    let ok = !rel.trim().is_empty()
+        && !rel.contains('\\')
+        && !rel.contains(':')
+        && p.components().all(|c| matches!(c, std::path::Component::Normal(_)));
     ok.then(|| data_dir.join(p))
 }
 pub fn sha256_file(path: &Path) -> io::Result<String> {

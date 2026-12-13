@@ -109,6 +109,16 @@ fn norm(p: &str) -> String {
     p.replace('\\', "/").trim_end_matches('/').to_string()
 }
 
+/// A path from the dump as a path on this disk. The dump comes from Windows and uses `\`, which is an ordinary
+/// character in a file name elsewhere, so outside Windows it has to become `/` or no folder would ever be found.
+fn disk_path(p: &str) -> PathBuf {
+    if cfg!(windows) {
+        PathBuf::from(p)
+    } else {
+        PathBuf::from(p.replace('\\', "/"))
+    }
+}
+
 struct Roots {
     /// (source directory without a trailing slash, lowercase version, folder name in Nosse)
     items: Vec<(String, String, String)>,
@@ -339,7 +349,7 @@ pub fn migrate(dump: &Path, data_dir: &Path, opts: &Options) -> Result<Report, S
             if root.is_empty() {
                 continue;
             }
-            let rootp = PathBuf::from(&root);
+            let rootp = disk_path(&root);
             let name = roots.rel(&root).unwrap_or_default();
             if !rootp.is_dir() {
                 rep.info(format!("Uwaga: folder drzewa „{}” nie istnieje na dysku: {root}", txt(t, "Name")));
@@ -357,7 +367,7 @@ pub fn migrate(dump: &Path, data_dir: &Path, opts: &Options) -> Result<Report, S
         for abs in wanted {
             let Some(rel) = roots.rel(&abs) else { continue };
             let key = rel.to_lowercase();
-            let src = PathBuf::from(&abs);
+            let src = disk_path(&abs);
             if stats.index.contains_key(&key) || !src.is_file() {
                 continue;
             }
@@ -893,7 +903,7 @@ pub fn migrate(dump: &Path, data_dir: &Path, opts: &Options) -> Result<Report, S
             rep.info(format!("    {p}"));
         }
         let skip = opts.skip_underscore_dirs;
-        let src_files: usize = trees.iter().filter_map(|t| count_files(Path::new(&txt(t, "RootFolderPath")), skip)).sum();
+        let src_files: usize = trees.iter().filter_map(|t| count_files(&disk_path(&txt(t, "RootFolderPath")), skip)).sum();
         rep.check(
             src_files + stats.referenced == stats.files,
             format!("pliki w źródle {src_files} + wskazane z katalogów roboczych {} = skopiowane {}", stats.referenced, stats.files),
@@ -1186,7 +1196,7 @@ mod tests {
     fn plik_z_bazy_bez_pliku_na_dysku_jest_zglaszany() {
         let (_tmp, dump, out) = fixture();
         fs::remove_file(
-            PathBuf::from(txt(&load(&dump, "FamilyTrees", true).unwrap()[0], "RootFolderPath"))
+            disk_path(&txt(&load(&dump, "FamilyTrees", true).unwrap()[0], "RootFolderPath"))
                 .join("Kowalski/Kowalski_Jan_1890/dokumenty/akt.jpg"),
         )
         .unwrap();
@@ -1197,7 +1207,7 @@ mod tests {
     #[test]
     fn katalog_roboczy_pominiety_ale_wskazane_pliki_skopiowane() {
         let (_tmp, dump, out) = fixture();
-        let root = PathBuf::from(txt(&load(&dump, "FamilyTrees", true).unwrap()[0], "RootFolderPath"));
+        let root = disk_path(&txt(&load(&dump, "FamilyTrees", true).unwrap()[0], "RootFolderPath"));
         fs::create_dir_all(root.join("_Badania/Skany")).unwrap();
         fs::write(root.join("_Badania/notatki.md"), b"robocze").unwrap();
         fs::write(root.join("_Badania/Skany/akt2.jpg"), b"AKT2").unwrap();
