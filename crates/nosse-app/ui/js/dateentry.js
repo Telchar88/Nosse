@@ -60,7 +60,7 @@ const DateEntry = (() => {
         if (low.includes(r.gen[i].toLowerCase()) || low.includes(r.nom[i].toLowerCase())) { out.month = i + 1; break month; }
       }
     }
-    const dm = /^(\d{1,2})\s/.exec(s);
+    const dm = /^(\d{1,2})\.?\s/.exec(s);
     if (dm && +dm[1] >= 1 && +dm[1] <= 31) out.day = +dm[1];
     return out;
   }
@@ -69,7 +69,8 @@ const DateEntry = (() => {
   function compose({ q, day, month, year }) {
     const c = cur();
     const parts = [];
-    if (day) parts.push(String(day));
+    // "22 lutego 1968", "22 February 1968", but "22. Februar 1968": the day's notation comes from the dictionary
+    if (day) parts.push(t("date.dayFormat", { d: day }));
     if (month) parts.push(c.gen[month - 1]);
     const y = String(year || "").trim();
     if (y) parts.push(y);

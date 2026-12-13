@@ -11,7 +11,7 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-const COMPLETE: [&str; 2] = ["en", "pl"];
+const COMPLETE: [&str; 3] = ["en", "pl", "de"];
 const APPS: [(&str, &[(&str, &str)]); 2] =
     [("nosse-app", nosse_core::locales::NOSSE_APP), ("nosse-photo-app", nosse_core::locales::NOSSE_PHOTO_APP)];
 

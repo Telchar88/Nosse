@@ -56,6 +56,7 @@ VersionInfoDescription=Nosse installer
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 
 [CustomMessages]
 en.TaskDesktop=Create desktop shortcuts
@@ -80,6 +81,17 @@ pl.ReadyData=Twoje dane (baza, zdjęcia, dokumenty) nie są w katalogu programu 
 pl.WebView2Failed=Nie udało się pobrać WebView2: %1
 pl.WebView2FailedHint=Program może nie wystartować — zainstaluj „Microsoft Edge WebView2 Runtime” ze strony Microsoftu.
 pl.WebView2Installing=Instalacja Microsoft WebView2…
+de.TaskDesktop=Verknüpfungen auf dem Desktop erstellen
+de.RunNosse=Nosse starten
+de.DownloadTitle=Komponenten werden heruntergeladen
+de.DownloadDesc=Microsoft WebView2 wird heruntergeladen…
+de.ReadyPrograms=Programme: Nosse und Nosse Foto %1
+de.ReadyFolder=Ordner: %1
+de.ReadyWebView2=Microsoft WebView2 (es zeigt die Fenster des Programms an) wird ebenfalls installiert.
+de.ReadyData=Ihre Daten (Datenbank, Fotos, Dokumente) liegen nicht im Programmordner und werden durch die Installation nicht verändert.
+de.WebView2Failed=WebView2 konnte nicht heruntergeladen werden: %1
+de.WebView2FailedHint=Das Programm startet möglicherweise nicht – installieren Sie die „Microsoft Edge WebView2 Runtime“ von der Website von Microsoft.
+de.WebView2Installing=Microsoft WebView2 wird installiert…
 
 [Tasks]
 Name: "pulpit"; Description: "{cm:TaskDesktop}"

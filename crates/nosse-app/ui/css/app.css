@@ -125,6 +125,12 @@
   .gmarr line { stroke: var(--marr); stroke-width: 1.8; } .gmarr text { font: 600 10px system-ui, sans-serif; fill: var(--marr); }
   .gbox.sel rect:first-child { stroke: var(--accent); stroke-opacity: 1; stroke-width: 3; fill: var(--sel); }
   .gbox { cursor: pointer; }
+  .gfan path, .gfan circle { stroke: var(--panel); stroke-width: 1; }
+  .gfan-gap { fill: none; stroke: var(--muted); stroke-dasharray: 4 3; }
+  .gfan-n { font: 600 11px system-ui, sans-serif; fill: #222; text-anchor: middle; pointer-events: none; }
+  .gfan-y { font: 10px system-ui, sans-serif; fill: #444; text-anchor: middle; pointer-events: none; }
+  .gfan-legend text, .gfan-legend-t { font: 12px system-ui, sans-serif; fill: var(--text); } .gfan-legend-t { font-weight: 600; }
+  .gfan.sel path, .gfan.sel circle { stroke: var(--accent); stroke-width: 3; }
   @media print {
     body.print-graph > *:not(.overlay) { display: none !important; }
     body.print-graph .overlay { position: static; background: none; display: block; }
@@ -132,7 +138,7 @@
     body.print-graph .dialog h3, body.print-graph .dialog .actions, body.print-graph .graph-toolbar { display: none; }
     body.print-graph .graph-view { border: 0; overflow: visible; }
     body.print-graph #gSvg { width: 100%; height: auto; max-height: 95vh; }
-    body.print-graph .gbox rect:first-child { fill: #fff; stroke: #333; } body.print-graph .gname { fill: #000; } body.print-graph .gyears { fill: #444; } body.print-graph .glines { stroke: #555; }
+    body.print-graph .gbox rect:first-child { fill: #fff; stroke: #333; } body.print-graph .gname { fill: #000; } body.print-graph .gyears { fill: #444; } body.print-graph .glines { stroke: #555; } body.print-graph .gfan-legend text, body.print-graph .gfan-legend-t { fill: #000; } body.print-graph .gfan path, body.print-graph .gfan circle { stroke: #fff; }
   }
   .dateentry { display: flex; gap: 6px; }
   .dateentry select, .dateentry input { width: auto; min-width: 0; padding: 6px 6px; }

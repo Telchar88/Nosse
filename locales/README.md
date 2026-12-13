@@ -9,9 +9,11 @@ locales/
   nosse-app/        the main program
     en.json         English – the BASE language (defines the keys, is the fallback)
     pl.json         Polish
+    de.json         German
   nosse-photo-app/  the photo retouching program
     en.json
     pl.json
+    de.json
 ```
 
 The files are embedded into the programs at build time (`crates/nosse-core/build.rs`). Adding a language needs **no code change**:
