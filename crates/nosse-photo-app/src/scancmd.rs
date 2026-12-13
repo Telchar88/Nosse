@@ -25,12 +25,19 @@ pub async fn scan_max_dpi(device_id: String) -> Res<i32> {
         .map_err(AppError::from)
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Default)]
 pub struct ScanDone {
     path: Option<String>,
+    /// the resolution written into the file (`None` = unknown, nothing written)
+    dpi: Option<i32>,
 }
 
-pub fn finish_scan(bmp: &Path, o: &scan::ScanOptions, meta: Option<PhotoMeta>) -> Res<String> {
+/// Writes the scan to its target file. `reported_dpi` — what the driver said it used; the BMP header written by WIA wins,
+/// because it describes the pixels we actually got. Returns the path and the resolution stored in the file.
+pub fn finish_scan(bmp: &Path, o: &scan::ScanOptions, meta: Option<PhotoMeta>, reported_dpi: Option<i32>) -> Res<(String, Option<i32>)> {
+    let raw = std::fs::read(bmp).map_err(err)?;
+    let dpi = scan::bmp_dpi(&raw).or(reported_dpi);
+    drop(raw);
     let img = imageio::load(bmp).map_err(err)?;
     let ext = scan::extension_of(&o.format);
     let target = scan::next_file_path(
@@ -45,9 +52,12 @@ pub fn finish_scan(bmp: &Path, o: &scan::ScanOptions, meta: Option<PhotoMeta>) -
         m.apply(&mut exif);
     }
     exif.set_ascii(nosse_photo_core::exif::TAG_SOFTWARE, &format!("Nosse Foto {}", env!("CARGO_PKG_VERSION")));
+    if let Some(d) = dpi {
+        exif.set_resolution(d as u32);
+    }
     let bytes = imageio::encode_with_exif(&img, ext, o.jpeg_quality, o.tiff_lzw, Some(&exif)).map_err(err)?;
     imageio::write_atomic(&target, &bytes).map_err(err)?;
-    Ok(target.to_string_lossy().to_string())
+    Ok((target.to_string_lossy().to_string(), dpi))
 }
 
 pub fn temp_bmp() -> String {
@@ -76,9 +86,9 @@ pub async fn scan_run(options: scan::ScanOptions, meta: Option<PhotoMeta>) -> Re
         let o = options.clone();
         let t2 = tmp.clone();
         let r = scan::on_sta(move || scan::scan_to_bmp(&o, &t2));
-        let out = r.and_then(|_| finish_scan(Path::new(&tmp), &options, meta).map_err(|e| e.to_string()));
+        let out = r.and_then(|used| finish_scan(Path::new(&tmp), &options, meta, used).map_err(|e| e.to_string()));
         let _ = std::fs::remove_file(&tmp);
-        out.map(|p| ScanDone { path: Some(p) }).map_err(AppError::from)
+        out.map(|(p, dpi)| ScanDone { path: Some(p), dpi }).map_err(AppError::from)
     })
     .await
     .map_err(err)?
@@ -92,11 +102,12 @@ pub async fn scan_dialog(options: scan::ScanOptions, meta: Option<PhotoMeta>) ->
         let t2 = tmp.clone();
         let got = scan::on_sta(move || scan::scan_with_windows_dialog(&t2))?;
         if !got {
-            return Ok(ScanDone { path: None });
+            return Ok(ScanDone::default());
         }
-        let out = finish_scan(Path::new(&tmp), &options, meta);
+        // the Windows dialog has its own resolution setting — only the BMP header can tell what it was
+        let out = finish_scan(Path::new(&tmp), &options, meta, None);
         let _ = std::fs::remove_file(&tmp);
-        out.map(|p| ScanDone { path: Some(p) })
+        out.map(|(p, dpi)| ScanDone { path: Some(p), dpi })
     })
     .await
     .map_err(err)?

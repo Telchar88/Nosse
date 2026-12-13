@@ -79,7 +79,14 @@ async function scanDialog() {
         ov.querySelectorAll("button").forEach((b) => (b.disabled = true)); info(t("scan.working"));
         try {
           const r = await invoke(cmd, { options: o, meta });
-          if (r.path) { scanned.push(r.path); info(t("scan.saved", { name: r.path.split(/[\\/]/).pop() })); await loadDir(app.srcDir); }
+          if (r.path) {
+            scanned.push(r.path);
+            const name = r.path.split(/[\\/]/).pop();
+            // the driver may silently refuse the chosen resolution — say so loudly, the original may not be at hand again
+            if (cmd === "scan_run" && r.dpi && r.dpi !== o.dpi) { const m = t("scan.dpiMismatch", { want: o.dpi, got: r.dpi, name }); info(m); toast(m, true); }
+            else info(r.dpi ? t("scan.savedDpi", { name, dpi: r.dpi }) : t("scan.saved", { name }));
+            await loadDir(app.srcDir);
+          }
           else info(t("scan.cancelled"));
         } catch (e) { info(String(e)); toast(String(e), true); }
         finally { ov.querySelectorAll("button").forEach((b) => (b.disabled = false)); }

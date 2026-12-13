@@ -67,6 +67,10 @@ pub fn encode_with_exif(img: &Img, ext: &str, jpeg_quality: u8, tiff_lzw: bool, 
     match ext.to_lowercase().as_str() {
         "jpg" | "jpeg" => {
             let mut e = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, jpeg_quality.clamp(1, 100));
+            if let Some(dpi) = exif.and_then(|x| x.resolution_dpi()) {
+                // the JFIF header too: some programs read only that one (without it Windows shows 96 DPI)
+                e.set_pixel_density(image::codecs::jpeg::PixelDensity::dpi(dpi.min(u16::MAX as u32) as u16));
+            }
             e.encode(&img.data, img.w as u32, img.h as u32, image::ExtendedColorType::Rgb8).map_err(|x| enc(&x))?;
             if let Some(x) = exif.filter(|x| !x.is_empty()) {
                 out = x.write_into_jpeg(&out);
@@ -76,6 +80,9 @@ pub fn encode_with_exif(img: &Img, ext: &str, jpeg_quality: u8, tiff_lzw: bool, 
             let e = image::codecs::png::PngEncoder::new(&mut out);
             image::ImageEncoder::write_image(e, &img.data, img.w as u32, img.h as u32, image::ExtendedColorType::Rgb8)
                 .map_err(|x| enc(&x))?;
+            if let Some(dpi) = exif.and_then(|x| x.resolution_dpi()) {
+                out = png_with_phys(&out, dpi);
+            }
         }
         "tif" | "tiff" => {
             let mut cur = Cursor::new(Vec::new());
@@ -123,6 +130,37 @@ pub fn encode_with_exif(img: &Img, ext: &str, jpeg_quality: u8, tiff_lzw: bool, 
         other => return Err(ImageIoError::Encode(format!("Nieobsługiwany format zapisu: .{other}"))),
     }
     Ok(out)
+}
+
+/// Inserts a `pHYs` chunk (pixels per metre) right after `IHDR` — PNG has no EXIF here, so this is where the resolution goes.
+fn png_with_phys(png: &[u8], dpi: u32) -> Vec<u8> {
+    // signature (8) + IHDR chunk (4 length + 4 type + 13 data + 4 CRC)
+    const AFTER_IHDR: usize = 8 + 25;
+    if png.len() < AFTER_IHDR || &png[12..16] != b"IHDR" {
+        return png.to_vec();
+    }
+    let ppm = (dpi as f64 / 0.0254).round() as u32;
+    let mut body = b"pHYs".to_vec();
+    body.extend_from_slice(&ppm.to_be_bytes());
+    body.extend_from_slice(&ppm.to_be_bytes());
+    body.push(1); // unit: metre
+    let mut out = png[..AFTER_IHDR].to_vec();
+    out.extend_from_slice(&9u32.to_be_bytes());
+    out.extend_from_slice(&body);
+    out.extend_from_slice(&crc32(&body).to_be_bytes());
+    out.extend_from_slice(&png[AFTER_IHDR..]);
+    out
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut c = 0xFFFF_FFFFu32;
+    for &b in data {
+        c ^= b as u32;
+        for _ in 0..8 {
+            c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+        }
+    }
+    !c
 }
 
 pub fn save(img: &Img, path: &Path, jpeg_quality: u8, tiff_lzw: bool) -> Result<(), ImageIoError> {
@@ -233,5 +271,36 @@ mod tests {
         save(&sample(), &p, 90, true).unwrap();
         save(&Img::filled(5, 5, [1, 2, 3]), &p, 90, true).unwrap();
         assert_eq!(load(&p).unwrap().w, 5);
+    }
+    #[test]
+    fn rozdzielczosc_skanu_trafia_do_pliku_w_kazdym_formacie() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut x = Exif::default();
+        x.set_resolution(600);
+        for ext in ["jpg", "tif", "png"] {
+            let bytes = encode_with_exif(&sample(), ext, 90, true, Some(&x)).unwrap();
+            let p = dir.path().join(format!("a.{ext}"));
+            write_atomic(&p, &bytes).unwrap();
+            assert_eq!(load(&p).unwrap().w, 40, "format {ext} must still decode");
+            match ext {
+                "png" => {
+                    let at = bytes.windows(4).position(|w| w == b"pHYs").expect("pHYs");
+                    let ppm = u32::from_be_bytes(bytes[at + 4..at + 8].try_into().unwrap());
+                    assert_eq!((ppm as f64 * 0.0254).round() as u32, 600);
+                }
+                _ => assert_eq!(Exif::from_file(&p).and_then(|e| e.resolution_dpi()), Some(600), "format {ext}"),
+            }
+            if ext == "jpg" {
+                // JFIF APP0: units = 1 (dpi), Xdensity = 600
+                assert_eq!(&bytes[6..11], b"JFIF\0");
+                assert_eq!(bytes[13], 1);
+                assert_eq!(u16::from_be_bytes([bytes[14], bytes[15]]), 600);
+            }
+        }
+        // retouching a scan keeps its resolution
+        let src = dir.path().join("a.jpg");
+        let out = dir.path().join("b.jpg");
+        save_with_metadata(&sample(), &src, std::slice::from_ref(&out), 90, true, |_| {}).unwrap();
+        assert_eq!(Exif::from_file(&out).and_then(|e| e.resolution_dpi()), Some(600));
     }
 }

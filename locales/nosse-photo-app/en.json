@@ -218,6 +218,8 @@
   "scan.noDevice": "Choose a scanner.",
   "scan.working": "Scanning… (usually a few seconds, do not close the window)",
   "scan.saved": "Saved: {name}. You can scan the next photo.",
+  "scan.savedDpi": "Saved: {name} ({dpi} DPI). You can scan the next photo.",
+  "scan.dpiMismatch": "Warning: the scanner did not accept {want} DPI and scanned at {got} DPI. The file {name} is saved — check the scanner settings before the next photo.",
   "scan.cancelled": "Cancelled — nothing saved.",
   "scan.go": "Scan",
   "scan.windowsDialog": "Scan through the Windows dialog…",

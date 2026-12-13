@@ -218,6 +218,8 @@
   "scan.noDevice": "Wählen Sie einen Scanner.",
   "scan.working": "Scanvorgang läuft… (dauert meist einige Sekunden, schließen Sie das Fenster nicht)",
   "scan.saved": "Gespeichert: {name}. Sie können das nächste Foto scannen.",
+  "scan.savedDpi": "Gespeichert: {name} ({dpi} DPI). Sie können das nächste Foto scannen.",
+  "scan.dpiMismatch": "Achtung: Der Scanner hat {want} DPI nicht übernommen und mit {got} DPI gescannt. Die Datei {name} ist gespeichert — prüfen Sie die Scannereinstellungen vor dem nächsten Foto.",
   "scan.cancelled": "Abgebrochen – nichts gespeichert.",
   "scan.go": "Scannen",
   "scan.windowsDialog": "Über den Windows-Dialog scannen…",

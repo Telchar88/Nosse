@@ -78,6 +78,16 @@ pub fn extension_of(format: &str) -> &'static str {
     }
 }
 
+/// The resolution WIA wrote into the BMP header (BITMAPINFOHEADER biXPelsPerMeter), in dots per inch; `None` when it is absent.
+pub fn bmp_dpi(bmp: &[u8]) -> Option<i32> {
+    if bmp.len() < 46 || &bmp[0..2] != b"BM" || u32::from_le_bytes(bmp[14..18].try_into().ok()?) < 40 {
+        return None;
+    }
+    let ppm = i32::from_le_bytes(bmp[38..42].try_into().ok()?);
+    let dpi = (ppm as f64 * 0.0254).round() as i32;
+    (10..=100_000).contains(&dpi).then_some(dpi)
+}
+
 #[cfg(windows)]
 mod com {
     use super::*;
@@ -240,6 +250,18 @@ mod com {
         }
     }
 
+    /// The current value of a property — after `try_set` this is what the driver ACCEPTED (it may silently refuse a value).
+    fn prop_value(props: &Disp, id: i32) -> Option<i32> {
+        for i in 1..=props.count() {
+            let Ok(p) = props.item(i) else { continue };
+            if p.get("PropertyID").ok().and_then(|v| i32::try_from(&v).ok()) != Some(id) {
+                continue;
+            }
+            return p.get("Value").ok().and_then(|v| i32::try_from(&v).ok());
+        }
+        None
+    }
+
     fn sub_type_max(props: &Disp, id: i32) -> Option<i32> {
         for i in 1..=props.count() {
             let Ok(p) = props.item(i) else { continue };
@@ -256,13 +278,14 @@ mod com {
         Ok(sub_type_max(&item.obj("Properties")?, PROP_X_RES).unwrap_or(600))
     }
 
-    /// Scans to a BMP file at `temp_bmp`.
-    pub fn scan_to_bmp(o: &ScanOptions, temp_bmp: &str) -> Result<(), String> {
+    /// Scans to a BMP file at `temp_bmp`; returns the resolution the driver actually used (it may differ from the requested one).
+    pub fn scan_to_bmp(o: &ScanOptions, temp_bmp: &str) -> Result<Option<i32>, String> {
         let item = connect_item(&o.device_id)?;
         let props = item.obj("Properties")?;
         try_set(&props, PROP_DATA_TYPE, o.color);
         try_set(&props, PROP_X_RES, o.dpi);
         try_set(&props, PROP_Y_RES, o.dpi);
+        let used_dpi = prop_value(&props, PROP_X_RES).filter(|&d| d > 0);
         try_set(&props, PROP_X_POS, 0);
         try_set(&props, PROP_Y_POS, 0);
         // the area AFTER the DPI change; the driver recomputes the maxima itself — hence reading SubTypeMax
@@ -278,7 +301,7 @@ mod com {
         }
         let image = to_disp(item.call("Transfer", &[VARIANT::from(BSTR::from(FORMAT_BMP))])?)?;
         image.call("SaveFile", &[VARIANT::from(BSTR::from(temp_bmp))])?;
-        Ok(())
+        Ok(used_dpi)
     }
 
     /// Scanning through the standard Windows dialog (the user picks the settings and sees a preview). `None` = cancelled.
@@ -317,7 +340,7 @@ mod com {
     pub fn max_dpi(_: &str) -> Result<i32, String> {
         Err(NO.into())
     }
-    pub fn scan_to_bmp(_: &ScanOptions, _: &str) -> Result<(), String> {
+    pub fn scan_to_bmp(_: &ScanOptions, _: &str) -> Result<Option<i32>, String> {
         Err(NO.into())
     }
     pub fn scan_with_windows_dialog(_: &str) -> Result<bool, String> {
@@ -344,6 +367,18 @@ mod tests {
         assert_eq!(default_prefix("2026-10-25"), "skan_2026-10-25");
     }
 
+    #[test]
+    fn rozdzielczosc_z_naglowka_bmp() {
+        let mut b = vec![0u8; 54];
+        b[0..2].copy_from_slice(b"BM");
+        b[14..18].copy_from_slice(&40u32.to_le_bytes());
+        b[38..42].copy_from_slice(&23622i32.to_le_bytes()); // 600 DPI
+        assert_eq!(bmp_dpi(&b), Some(600));
+        b[38..42].copy_from_slice(&0i32.to_le_bytes());
+        assert_eq!(bmp_dpi(&b), None);
+        assert_eq!(bmp_dpi(b"xx"), None);
+    }
+
     /// A connection to a real scanner (if present): reading the maximum resolution — without scanning, the head does not move.
     #[test]
     fn maksymalna_rozdzielczosc_pierwszego_skanera() {
@@ -368,7 +403,8 @@ mod tests {
         let tmp = std::env::temp_dir().join("nosse_skan_probny.bmp").to_string_lossy().to_string();
         let (o2, t2) = (o.clone(), tmp.clone());
         let t0 = std::time::Instant::now();
-        on_sta(move || scan_to_bmp(&o2, &t2)).unwrap();
+        let used = on_sta(move || scan_to_bmp(&o2, &t2)).unwrap();
+        eprintln!("sterownik przyjął DPI: {used:?}, nagłówek BMP: {:?}", bmp_dpi(&std::fs::read(&tmp).unwrap()));
         let meta = std::fs::metadata(&tmp).unwrap();
         eprintln!("skan próbny: {} B w {:?}", meta.len(), t0.elapsed());
         let img = image::open(&tmp).unwrap();

@@ -218,6 +218,8 @@
   "scan.noDevice": "Wybierz skaner.",
   "scan.working": "Skanuję… (zwykle kilkanaście sekund, nie zamykaj okna)",
   "scan.saved": "Zapisano: {name}. Możesz skanować kolejne zdjęcie.",
+  "scan.savedDpi": "Zapisano: {name} ({dpi} DPI). Możesz skanować kolejne zdjęcie.",
+  "scan.dpiMismatch": "Uwaga: skaner nie przyjął {want} DPI i zeskanował w {got} DPI. Plik {name} jest zapisany — sprawdź ustawienia skanera przed następnym zdjęciem.",
   "scan.cancelled": "Przerwano — nic nie zapisano.",
   "scan.go": "Skanuj",
   "scan.windowsDialog": "Skanuj przez okno Windows…",

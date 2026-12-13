@@ -15,6 +15,9 @@ use tiff::encoder::{DirectoryEncoder, Rational, SRational};
 use tiff::tags::Tag;
 
 pub const TAG_IMAGE_DESCRIPTION: u16 = 0x010E;
+pub const TAG_X_RESOLUTION: u16 = 0x011A;
+pub const TAG_Y_RESOLUTION: u16 = 0x011B;
+pub const TAG_RESOLUTION_UNIT: u16 = 0x0128;
 pub const TAG_SOFTWARE: u16 = 0x0131;
 pub const TAG_DATE_TIME: u16 = 0x0132;
 pub const TAG_ARTIST: u16 = 0x013B;
@@ -188,6 +191,38 @@ impl Exif {
     pub fn remove(&mut self, tag: u16) {
         self.ifd0.retain(|e| e.tag != tag);
         self.exif.retain(|e| e.tag != tag);
+    }
+
+    /// The resolution in dots per inch (XResolution/YResolution as RATIONAL dpi/1, ResolutionUnit = 2 "inch").
+    /// Without it Windows shows 96 DPI and a print shop has to guess the photo's physical size.
+    pub fn set_resolution(&mut self, dpi: u32) {
+        let rational = [dpi.to_le_bytes(), 1u32.to_le_bytes()].concat();
+        Exif::put(&mut self.ifd0, Entry { tag: TAG_X_RESOLUTION, typ: 5, count: 1, data: rational.clone() });
+        Exif::put(&mut self.ifd0, Entry { tag: TAG_Y_RESOLUTION, typ: 5, count: 1, data: rational });
+        Exif::put(&mut self.ifd0, Entry { tag: TAG_RESOLUTION_UNIT, typ: 3, count: 1, data: 2u16.to_le_bytes().to_vec() });
+    }
+
+    /// The horizontal resolution in dots per inch, if the file states one in a real unit (inch or centimetre).
+    pub fn resolution_dpi(&self) -> Option<u32> {
+        let x = self.ifd0.iter().find(|e| e.tag == TAG_X_RESOLUTION && e.typ == 5 && e.data.len() >= 8)?;
+        let n = u32::from_le_bytes(x.data[0..4].try_into().ok()?) as f64;
+        let d = u32::from_le_bytes(x.data[4..8].try_into().ok()?) as f64;
+        if d == 0.0 || n == 0.0 {
+            return None;
+        }
+        let unit = self
+            .ifd0
+            .iter()
+            .find(|e| e.tag == TAG_RESOLUTION_UNIT && e.data.len() >= 2)
+            .map(|e| u16::from_le_bytes([e.data[0], e.data[1]]))
+            .unwrap_or(2); // TIFF default: inch
+        let per_inch = match unit {
+            2 => n / d,
+            3 => n / d * 2.54,
+            _ => return None, // 1 = no unit (aspect ratio only)
+        };
+        let dpi = per_inch.round();
+        (1.0..=100_000.0).contains(&dpi).then_some(dpi as u32)
     }
 
     pub fn get_ascii(&self, tag: u16) -> Option<String> {
