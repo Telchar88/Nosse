@@ -150,8 +150,8 @@ fn main() {
             let app_dir = nosse_db::legacy::adopt(&app.path().app_data_dir()?, nosse_db::legacy::OLD_FOTO_ID);
             std::fs::create_dir_all(&app_dir)?;
             // whichever program starts first on a fresh account chooses the default places; Nosse shows the welcome
-            let documents = app.path().document_dir().unwrap_or_else(|_| app_dir.clone());
-            nosse_db::firstrun::apply_defaults(&link::nosse_default_dir(&app_dir), &documents);
+            let (nosse_dir, documents) = link::first_run_dirs(&app_dir, app.path().document_dir().ok());
+            nosse_db::firstrun::apply_defaults(&nosse_dir, &documents);
             app.manage(AppState {
                 session: Mutex::new(Session::default()),
                 link: Mutex::new(None),

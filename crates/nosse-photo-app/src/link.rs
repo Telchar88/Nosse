@@ -71,6 +71,15 @@ pub fn nosse_default_dir(foto_dir: &Path) -> PathBuf {
     nosse_db::legacy::adopt(&dir, nosse_db::legacy::OLD_APP_ID)
 }
 
+/// The places for the first-run defaults: `(Nosse's application directory, the folder that receives `Nosse/` with the
+/// person files)`. Without a known Documents folder (on Linux without `xdg-user-dirs`) the files go where Nosse itself would
+/// put them, into its own directory - never into Nosse Foto's, which holds only this program's state.
+pub fn first_run_dirs(foto_dir: &Path, documents: Option<PathBuf>) -> (PathBuf, PathBuf) {
+    let nosse_dir = nosse_default_dir(foto_dir);
+    let documents = documents.unwrap_or_else(|| nosse_dir.clone());
+    (nosse_dir, documents)
+}
+
 pub fn person_dto(p: &Person) -> PersonDto {
     let mut label = format!("{} {}", p.last_name, p.first_name).trim().to_string();
     let mut extra = Vec::new();
@@ -193,6 +202,21 @@ mod tests {
         assert!(nosse.join("genea.sqlite").is_file());
         // the second opening sees the same
         assert_eq!(Link::open(&foto).unwrap().trees().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn pierwsze_uruchomienie_bez_dokumentow_kladzie_pliki_u_nosse() {
+        let tmp = tempfile::tempdir().unwrap();
+        let foto = tmp.path().join("pl.nosse.foto");
+        let nosse = tmp.path().join("pl.nosse.app");
+        let (nosse_dir, documents) = first_run_dirs(&foto, None);
+        assert_eq!((&nosse_dir, &documents), (&nosse, &nosse));
+        let r = nosse_db::firstrun::apply(&nosse_dir, &documents, &tmp.path().join("baza"), "Jan").unwrap();
+        assert_eq!(r.data_dir, nosse.join("Nosse"));
+        assert!(!foto.join("Nosse").exists());
+        // a known Documents folder wins
+        let docs = tmp.path().join("Dokumenty");
+        assert_eq!(first_run_dirs(&foto, Some(docs.clone())), (nosse, docs));
     }
 
     #[test]
