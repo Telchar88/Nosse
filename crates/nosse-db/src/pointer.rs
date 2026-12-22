@@ -62,6 +62,35 @@ pub fn dirs(default_dir: &Path) -> (PathBuf, PathBuf) {
     (data, db)
 }
 
+/// Remembers that this account already has a database, so that its later absence is not taken for a first start.
+pub const MARK_FILE: &str = "database.json";
+const DB_FILE: &str = "genea.sqlite";
+
+/// Called after the database was opened successfully.
+pub fn mark_database(default_dir: &Path) {
+    let file = default_dir.join(MARK_FILE);
+    if !file.exists() {
+        let _ = std::fs::write(file, "{}");
+    }
+}
+
+/// The user deliberately starts in a place without a database (it will be created there).
+pub fn forget_database(default_dir: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(default_dir.join(MARK_FILE)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// The database that should be there but is not: this account already had one, or its configured folder is gone (a disconnected
+/// drive, a renamed folder). Then no program may quietly create an empty one in its place.
+pub fn missing_database(default_dir: &Path) -> Option<PathBuf> {
+    let db_dir = dirs(default_dir).1;
+    let file = db_dir.join(DB_FILE);
+    let folder_gone = db_dir != default_dir && !db_dir.is_dir();
+    (!file.exists() && (default_dir.join(MARK_FILE).exists() || folder_gone)).then_some(file)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -92,6 +121,29 @@ mod tests {
         std::fs::write(t.path().join(POINTER_FILE), r#"{"data_dir":"D:\\Nosse\\Dane"}"#).unwrap();
         let (d, b) = dirs(t.path());
         assert_eq!((d.clone(), b), (PathBuf::from("D:\\Nosse\\Dane"), d));
+    }
+
+    #[test]
+    fn a_missing_database_is_not_a_first_start() {
+        let t = tempfile::tempdir().unwrap();
+        let (app, db) = (t.path().join("app"), t.path().join("baza"));
+        std::fs::create_dir_all(&app).unwrap();
+        assert_eq!(missing_database(&app), None); // nothing yet: the database will be created
+        write(&app, &Pointer { data_dir: None, db_dir: Some(db.clone()) }).unwrap();
+        assert_eq!(missing_database(&app), Some(db.join(DB_FILE))); // the configured folder is gone
+        std::fs::create_dir_all(&db).unwrap();
+        assert_eq!(missing_database(&app), None); // a chosen, still empty folder
+        std::fs::write(db.join(DB_FILE), b"x").unwrap();
+        mark_database(&app);
+        assert_eq!(missing_database(&app), None);
+        std::fs::remove_file(db.join(DB_FILE)).unwrap();
+        assert_eq!(missing_database(&app), Some(db.join(DB_FILE)));
+        // also when the pointer itself got lost
+        write(&app, &Pointer::default()).unwrap();
+        assert!(missing_database(&app).is_some() && !crate::firstrun::is_fresh(&app));
+        forget_database(&app).unwrap();
+        forget_database(&app).unwrap();
+        assert_eq!(missing_database(&app), None);
     }
 
     #[test]

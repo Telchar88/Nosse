@@ -16,7 +16,7 @@ pub const DB_FILE: &str = "genea.sqlite";
 /// Entries of the data directory that we do NOT copy to the new place (the database is copied separately with a consistent write).
 fn skipped(name: &str) -> bool {
     let n = name.to_lowercase();
-    n == "cache" || n == "location.json" || n.starts_with(DB_FILE) || n == "settings.json.tmp"
+    n == "cache" || n == "location.json" || n == pointer::MARK_FILE || n.starts_with(DB_FILE) || n == "settings.json.tmp"
 }
 
 /// Chooses the directories from `location.json`: the person folders and the database folder (by default the same one).

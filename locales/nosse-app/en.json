@@ -1026,5 +1026,13 @@
   "err.pack.cannotMove": "The current database cannot be set aside (is Nosse Foto open?): {err}",
   "err.upd.backupFailed": "The database could not be backed up before the update: {err}",
   "err.backup.notSaved": "The backup was not saved.",
-  "err.media.unsafePath": "Unsafe file path."
+  "err.media.unsafePath": "Unsafe file path.",
+  "err.loc.noDbThere": "There is no Nosse database (the file genea.sqlite) in the folder “{path}”.",
+  "nodb.title": "Database not found",
+  "nodb.text": "Your database is not where it was last time:",
+  "nodb.hint": "The drive may be disconnected or the folder renamed. Connect the drive and try again, or point to the folder where the database is now. The program has not created or changed anything.",
+  "nodb.retry": "Try again",
+  "nodb.pick": "Choose the database folder…",
+  "nodb.new": "New empty database…",
+  "nodb.newAsk": "A new database without any trees or people will be created in the folder you choose. The previous one will not be deleted, but the program will stop using it. Continue?"
 }

@@ -52,6 +52,9 @@ struct AppState {
     updates: updates::Updates,
     /// Set when this start chose the default places on a fresh installation (the window shows a welcome).
     first_run: Option<nosse_db::firstrun::FirstRun>,
+    /// The database file that should be there but is not. Then `db` is an empty one in memory, and the window shows only the
+    /// screen for finding the database.
+    missing_db: Option<PathBuf>,
 }
 
 /// The result of a command. An error is either a coded message for the user (translated by the interface) or plain text.
@@ -139,6 +142,8 @@ macro_rules! all_commands {
             $crate::storage::welcome_info,
             $crate::storage::check_integrity,
             $crate::storage::set_location,
+            $crate::storage::startup_problem,
+            $crate::storage::use_database_folder,
             $crate::storage::restart_app,
             $crate::trees::list_trees,
             $crate::trees::create_tree,
@@ -217,12 +222,21 @@ fn main() {
             std::fs::create_dir_all(&default_dir)?;
             let documents = app.path().document_dir().unwrap_or_else(|_| default_dir.clone());
             let first_run = nosse_db::firstrun::apply_defaults(&default_dir, &documents);
-            let (data_dir, db_dir, mut startup_warning) = location::resolve_dirs(&default_dir);
             let rolled_back = std::env::args().find_map(|a| a.strip_prefix("--wycofano=").map(String::from));
-            let (db, db_newer) = open_database(&db_dir.join(location::DB_FILE), rolled_back.is_some())?;
-            if let Some(w) = backups::auto_backup(&db, &db_dir) {
-                startup_warning = Some(startup_warning.map(|x| format!("{x} {w}")).unwrap_or(w));
-            }
+            let missing_db = nosse_db::pointer::missing_database(&default_dir);
+            let (data_dir, db_dir, db, db_newer, startup_warning) = if missing_db.is_some() {
+                // nothing is created and no backup is made (an empty one would push out the good ones)
+                let (data_dir, db_dir) = nosse_db::pointer::dirs(&default_dir);
+                (data_dir, db_dir, Db::open_in_memory()?, None, None)
+            } else {
+                let (data_dir, db_dir, mut warning) = location::resolve_dirs(&default_dir);
+                let (db, db_newer) = open_database(&db_dir.join(location::DB_FILE), rolled_back.is_some())?;
+                nosse_db::pointer::mark_database(&default_dir);
+                if let Some(w) = backups::auto_backup(&db, &db_dir) {
+                    warning = Some(warning.map(|x| format!("{x} {w}")).unwrap_or(w));
+                }
+                (data_dir, db_dir, db, db_newer, warning)
+            };
             app.manage(AppState {
                 db: Mutex::new(db),
                 data_dir,
@@ -233,6 +247,7 @@ fn main() {
                 rolled_back,
                 updates: updates::Updates::default(),
                 first_run,
+                missing_db,
             });
             Ok(())
         })

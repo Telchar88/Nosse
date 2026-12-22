@@ -29,7 +29,7 @@ pub struct FaceSlot {
 #[derive(Serialize)]
 pub struct LinkStatus {
     pub ok: bool,
-    pub message: String,
+    pub message: Option<AppError>,
     pub data_dir: String,
     pub trees: Vec<TreeDto>,
     pub models: bool,
@@ -53,13 +53,13 @@ pub fn link_open(state: tauri::State<AppState>) -> LinkStatus {
     let status = match &result {
         Ok(l) => LinkStatus {
             ok: true,
-            message: String::new(),
+            message: None,
             data_dir: l.data_dir.to_string_lossy().to_string(),
             trees: l.trees().unwrap_or_default(),
             models,
             db_newer: l.newer.clone(),
         },
-        Err(e) => LinkStatus { ok: false, message: e.to_string(), data_dir: String::new(), trees: vec![], models, db_newer: None },
+        Err(e) => LinkStatus { ok: false, message: Some(e.clone()), data_dir: String::new(), trees: vec![], models, db_newer: None },
     };
     if let Ok(mut g) = state.link.lock() {
         *g = result.ok();

@@ -29,13 +29,17 @@ struct Harness {
 
 impl Harness {
     fn new() -> Harness {
+        Harness::with(|_| {})
+    }
+
+    fn with(change: impl FnOnce(&mut AppState)) -> Harness {
         let dir = tempfile::tempdir().unwrap();
         let data_dir = dir.path().join("dane");
         let default_dir = dir.path().join("app");
         std::fs::create_dir_all(&data_dir).unwrap();
         std::fs::create_dir_all(&default_dir).unwrap();
         let db = nosse_db::Db::open(&data_dir.join("genea.sqlite")).unwrap();
-        let state = AppState {
+        let mut state = AppState {
             db: std::sync::Mutex::new(db),
             db_dir: data_dir.clone(),
             data_dir,
@@ -45,7 +49,9 @@ impl Harness {
             rolled_back: None,
             updates: updates::Updates::default(),
             first_run: None,
+            missing_db: None,
         };
+        change(&mut state);
         let app = mock_builder().invoke_handler(all_commands!()).manage(state).build(mock_context(noop_assets())).unwrap();
         let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default()).build().unwrap();
         Harness { _app: app, webview, dir }
@@ -415,4 +421,32 @@ fn zabezpieczenia_interfejsu() {
     let args = json!({ "title": "", "fileName": "x.bat", "filterName": "", "extension": "bat", "text": "x" });
     assert!(h.call("save_text_file", args).is_err());
     assert!(!target.exists());
+}
+
+#[test]
+fn brak_bazy_nie_tworzy_po_cichu_pustej() {
+    let h = Harness::with(|s| s.missing_db = Some(s.db_dir.join("zniknela").join("genea.sqlite")));
+    let app = h.dir.path().join("app");
+    let (old, new, empty) = (h.dir.path().join("stare"), h.dir.path().join("nowe"), h.dir.path().join("puste"));
+    std::fs::create_dir_all(&new).unwrap();
+    std::fs::create_dir_all(&empty).unwrap();
+    std::fs::write(new.join("genea.sqlite"), b"x").unwrap();
+    nosse_db::pointer::write(&app, &nosse_db::pointer::Pointer { data_dir: Some(old), db_dir: None }).unwrap();
+    nosse_db::pointer::mark_database(&app);
+    assert!(h.ok("startup_problem", json!({})).as_str().unwrap().contains("zniknela"));
+    let set =
+        |dir: &std::path::Path, create: bool| h.call("use_database_folder", json!({ "path": dir.to_string_lossy(), "create": create }));
+    assert_eq!(set(&empty, false).unwrap_err()["code"], "loc.noDbThere");
+    assert_eq!(set(&new, true).unwrap_err()["code"], "loc.dbExists");
+    // the files moved together with the database
+    set(&new, false).unwrap();
+    assert_eq!(nosse_db::pointer::dirs(&app), (new.clone(), new.clone()));
+    assert_eq!(nosse_db::pointer::missing_database(&app), None);
+    // a new empty database only in the folder that the user pointed at
+    set(&empty, true).unwrap();
+    assert_eq!(nosse_db::pointer::dirs(&app), (new, empty));
+    assert_eq!(nosse_db::pointer::missing_database(&app), None);
+    // normally the command is refused
+    assert_eq!(Harness::new().ok("startup_problem", json!({})), Value::Null);
+    assert!(Harness::new().call("use_database_folder", json!({ "path": "C:/x", "create": true })).is_err());
 }

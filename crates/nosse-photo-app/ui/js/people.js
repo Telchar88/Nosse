@@ -16,7 +16,7 @@ async function ensureLink(force) {
   if (app.link?.ok && !force) return true;
   const st = await invoke("link_open");
   app.link = st;
-  $("linkStatus").innerHTML = st.ok ? (st.models ? "" : esc(t("tr.noModels"))) : `${esc(st.message)} <button id="btnRelink">${esc(t("tr.retry"))}</button>`;
+  $("linkStatus").innerHTML = st.ok ? (st.models ? "" : esc(t("tr.noModels"))) : `${esc(new BackendError(st.message))} <button id="btnRelink">${esc(t("tr.retry"))}</button>`;
   $("btnRelink")?.addEventListener("click", () => ensureLink(true));
   $("linkBody").hidden = !st.ok; $("treeCopyBox").hidden = !st.ok;
   if (!st.ok) return false;

@@ -6,7 +6,7 @@ use nosse_core::AppError;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
-use nosse_photo_core::exif::PhotoMeta;
+use nosse_photo_core::exif::{Exif, PhotoMeta};
 use nosse_photo_core::imageio;
 use nosse_photo_core::pipeline;
 use nosse_photo_core::settings::{BrushSettings, RetouchSettings};
@@ -40,23 +40,63 @@ pub type MetaEdits = (Option<PhotoMeta>, Option<Vec<String>>);
 pub fn write_outputs(src_path: &Path, result: &Img, o: &SaveOptions, meta: &MetaEdits) -> Res<Vec<String>> {
     let names = OutputNames::build(src_path, Path::new(&o.dest_dir), o.add_suffix, o.also_jpeg);
     std::fs::create_dir_all(&o.dest_dir).map_err(|e| format!("Nie można utworzyć katalogu docelowego: {e}"))?;
-    // the source's EXIF metadata always carries over to the result (also when we overwrite the original); dimensions and orientation do not
-    imageio::save_with_metadata(result, src_path, &names.files, o.jpeg_quality, o.tiff_lzw, |x| {
-        if let Some(m) = &meta.0 {
-            m.apply(x);
-        }
-        if let Some(people) = &meta.1 {
-            let joined = people.iter().map(|p| p.trim()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("; ");
-            if joined.is_empty() {
-                x.remove(nosse_photo_core::exif::TAG_XP_KEYWORDS)
-            } else {
-                x.set_xp(nosse_photo_core::exif::TAG_XP_KEYWORDS, &joined)
+    let targets: Vec<PathBuf> = names.files.iter().map(|t| free_target(src_path, t)).collect();
+    // The source's EXIF metadata always carries over to the result (also when we overwrite the original); dimensions and
+    // orientation do not. The first target may be the source itself, so it is written last.
+    for target in targets.iter().rev() {
+        imageio::save_with_metadata(result, src_path, std::slice::from_ref(target), o.jpeg_quality, o.tiff_lzw, |x| {
+            if let Some(m) = &meta.0 {
+                m.apply(x);
             }
+            if let Some(people) = &meta.1 {
+                let joined = people.iter().map(|p| p.trim()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("; ");
+                if joined.is_empty() {
+                    x.remove(nosse_photo_core::exif::TAG_XP_KEYWORDS)
+                } else {
+                    x.set_xp(nosse_photo_core::exif::TAG_XP_KEYWORDS, &joined)
+                }
+            }
+            let mark = if ext_of(target) == ext_of(src_path) { String::new() } else { format!("{CONVERTED}{})", ext_of(src_path)) };
+            x.set_ascii(nosse_photo_core::exif::TAG_SOFTWARE, &format!("Nosse Foto {}{mark}", env!("CARGO_PKG_VERSION")));
+        })
+        .map_err(err)?;
+    }
+    Ok(targets.iter().map(|t| t.to_string_lossy().to_string()).collect())
+}
+
+/// Ends the `Software` tag of a result saved in another format than its source: `Nosse Foto 2.0.8 (from .tif)`.
+const CONVERTED: &str = " (from .";
+
+fn ext_of(p: &Path) -> String {
+    p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
+}
+
+/// The source format of a result that we saved in another format (`None` = any other file).
+fn converted_from(file: &Path) -> Option<String> {
+    let software = Exif::from_file(file)?.get_ascii(nosse_photo_core::exif::TAG_SOFTWARE)?;
+    let (_, ext) = software.strip_prefix("Nosse Foto ")?.split_once(CONVERTED)?;
+    Some(ext.trim_end_matches(')').to_string())
+}
+
+/// `scan.tif` and `scan.jpg` are two photos, but the JPG copy of the first has the name of the second. A result in another
+/// format than the source replaces only our own earlier copy made from the same format; a result in the source's format does
+/// not replace such a copy. Otherwise it gets a number: `scan_2.jpg`.
+fn free_target(source: &Path, wanted: &Path) -> PathBuf {
+    let same_file = |t: &Path| matches!((t.canonicalize(), source.canonicalize()), (Ok(a), Ok(b)) if a == b);
+    let usable = |t: &Path| {
+        if !t.exists() || same_file(t) {
+            return true;
         }
-        x.set_ascii(nosse_photo_core::exif::TAG_SOFTWARE, &format!("Nosse Foto {}", env!("CARGO_PKG_VERSION")));
-    })
-    .map_err(err)?;
-    Ok(names.files.iter().map(|t| t.to_string_lossy().to_string()).collect())
+        let from = converted_from(t);
+        if ext_of(t) == ext_of(source) {
+            from.is_none()
+        } else {
+            from == Some(ext_of(source))
+        }
+    };
+    let stem = wanted.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let numbered = |n: u32| wanted.with_file_name(format!("{stem}_{n}.{}", ext_of(wanted)));
+    std::iter::once(wanted.to_path_buf()).chain((2..).map(numbered)).find(|t| usable(t)).unwrap_or_else(|| wanted.to_path_buf())
 }
 
 /// Saves the current photo at full resolution (rotation, brush and retouch).
@@ -224,4 +264,45 @@ pub fn batch_start<R: tauri::Runtime>(
 #[tauri::command]
 pub fn batch_cancel(state: tauri::State<AppState>) {
     state.batch_cancel.store(true, Ordering::Relaxed);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kopia_jpg_nie_nadpisuje_innego_zdjecia_o_tej_samej_nazwie() {
+        let dir = tempfile::tempdir().unwrap();
+        let img = Img::new(16, 12);
+        let (tif, jpg) = (dir.path().join("skan.tif"), dir.path().join("skan.jpg"));
+        imageio::save(&img, &tif, 90, true).unwrap();
+        imageio::save(&img, &jpg, 90, true).unwrap();
+        let foreign = std::fs::read(&jpg).unwrap();
+        let options = |dest: &Path, add_suffix| SaveOptions {
+            dest_dir: dest.to_string_lossy().to_string(),
+            add_suffix,
+            also_jpeg: true,
+            jpeg_quality: 90,
+            tiff_lzw: true,
+        };
+        let save = |src: &Path, dest: &Path, suffix| -> Vec<String> {
+            let files = write_outputs(src, &img, &options(dest, suffix), &(None, None)).unwrap();
+            files.iter().map(|f| Path::new(f).file_name().unwrap().to_string_lossy().to_string()).collect()
+        };
+        // saving again replaces our own copy instead of multiplying files
+        for _ in 0..2 {
+            assert_eq!(save(&tif, dir.path(), false), ["skan.tif", "skan_2.jpg"]);
+        }
+        assert_eq!(std::fs::read(&jpg).unwrap(), foreign);
+        // a shared output directory: the results of both photos stay, whichever goes first
+        let (one, two) = (dir.path().join("a"), dir.path().join("b"));
+        for _ in 0..2 {
+            assert_eq!(save(&tif, &one, true), ["skan_retusz.tif", "skan_retusz.jpg"]);
+            assert_eq!(save(&jpg, &one, true), ["skan_retusz_2.jpg"]);
+            assert_eq!(save(&jpg, &two, true), ["skan_retusz.jpg"]);
+            assert_eq!(save(&tif, &two, true), ["skan_retusz.tif", "skan_retusz_2.jpg"]);
+        }
+        // overwriting the original on request still works
+        assert_eq!(save(&jpg, dir.path(), false), ["skan.jpg"]);
+    }
 }

@@ -23,7 +23,7 @@ pub fn now_text() -> String {
 
 #[tauri::command]
 pub fn queue_list(state: tauri::State<AppState>) -> Vec<queue::QueueItem> {
-    state.queue.load_existing()
+    state.queue.load_checked()
 }
 
 /// Adds or updates a queue entry. A photo with brush strokes does NOT go into the queue (masks do not fit in JSON).
@@ -76,7 +76,7 @@ pub fn process_queue_item(state: &AppState, item: &queue::QueueItem, options: &S
 /// Processes the whole queue in the background (each photo with its own settings); progress as in a normal batch.
 #[tauri::command]
 pub fn queue_run<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: tauri::State<AppState>, options: SaveOptions) -> Res<usize> {
-    let items = state.queue.load_existing();
+    let items = state.queue.load_checked();
     if items.is_empty() {
         return Err(AppError::code("queue.empty"));
     }

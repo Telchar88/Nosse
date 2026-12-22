@@ -111,7 +111,11 @@ pub fn person_dto(p: &Person) -> PersonDto {
 
 impl Link {
     pub fn open(foto_dir: &Path) -> crate::Res<Link> {
-        let (data_dir, db_dir) = nosse_dirs(foto_dir);
+        let nosse_dir = nosse_default_dir(foto_dir);
+        if let Some(file) = nosse_db::pointer::missing_database(&nosse_dir) {
+            return Err(AppError::code("link.dbMissing").with("path", file.display()));
+        }
+        let (data_dir, db_dir) = nosse_db::pointer::dirs(&nosse_dir);
         let file = db_dir.join(DB_FILE);
         // The database shared with Nosse. When there is none yet, we create it here (the same file and schema) — Nosse will pick it up on its first start.
         for dir in [&data_dir, &db_dir] {
@@ -126,6 +130,7 @@ impl Link {
             }
             Err(e) => return Err(crate::err(e)),
         };
+        nosse_db::pointer::mark_database(&nosse_dir);
         let lowered = std::env::args().any(|a| a.starts_with("--wycofano="));
         if let Some(stored) = db.record_app_version(own, lowered).map_err(|e| e.to_string())? {
             newer = Some(format!("ostatnio otwierała ją wersja {stored}, a ta to {own}"));
@@ -237,9 +242,17 @@ mod tests {
         )
         .unwrap();
         assert_eq!(nosse_dirs(&foto), (custom, db.clone()));
+        // the configured database folder is gone: no empty database appears in its place
+        assert_eq!(Link::open(&foto).err().unwrap().code_of(), Some("link.dbMissing"));
+        assert!(!db.exists());
+        std::fs::create_dir_all(&db).unwrap();
         let link = Link::open(&foto).unwrap();
         assert!(db.join("genea.sqlite").is_file(), "the database is created in the database folder");
         assert!(!link.data_dir.join("genea.sqlite").exists());
+        drop(link);
+        // the same when only the file disappears
+        std::fs::remove_file(db.join("genea.sqlite")).unwrap();
+        assert_eq!(Link::open(&foto).err().unwrap().code_of(), Some("link.dbMissing"));
     }
 
     #[test]

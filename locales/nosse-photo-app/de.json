@@ -313,5 +313,7 @@
   "err.link.off": "Die Nosse-Integration ist ausgeschaltet oder die Datenbank ist nicht verfügbar.",
   "err.queue.brush": "Ein Foto mit Pinselstrichen kann nicht in die Warteschlange gestellt werden – verarbeiten Sie es direkt.",
   "err.upd.backupFailed": "Die Datenbank konnte vor dem Update nicht gesichert werden: {err}",
-  "err.queue.copyFailed": "Kopieren zu den Personen: {list}"
+  "err.queue.copyFailed": "Kopieren zu den Personen: {list}",
+  "err.link.dbMissing": "Die Nosse-Datenbank wurde nicht gefunden: {path}. Schließen Sie das Laufwerk mit der Datenbank an oder starten Sie Nosse und zeigen Sie den neuen Ort.",
+  "q.missing": "Datei nicht verfügbar – Einstellungen bleiben erhalten"
 }

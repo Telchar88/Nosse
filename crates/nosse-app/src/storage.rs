@@ -94,6 +94,7 @@ pub async fn set_location(
     let target = full_path(&path, "loc.needAbsolute.files")?;
     let db_target = full_path(db_path.as_deref().unwrap_or(""), "loc.needAbsolute.db")?;
     if target.is_none() && db_target.is_none() {
+        nosse_db::pointer::forget_database(&state.default_dir).map_err(err)?;
         location::write_pointer(&state.default_dir, None, None).map_err(err)?;
         return Ok(LocationChange { files: 0, megabytes: 0.0 });
     }
@@ -123,8 +124,42 @@ pub async fn set_location(
         std::fs::create_dir_all(&files_target).map_err(|e| format!("Nie można utworzyć folderu: {e}"))?;
         std::fs::create_dir_all(&db_final).map_err(|e| format!("Nie można utworzyć folderu bazy: {e}"))?;
     }
+    // the chosen place may be empty on purpose: the next start may create a database there
+    nosse_db::pointer::forget_database(&state.default_dir).map_err(err)?;
     location::write_pointer(&state.default_dir, target.as_deref(), db_target.as_deref()).map_err(err)?;
     Ok(change)
+}
+
+/// The path of the database that should be there but is not (the window then shows only the screen for finding it).
+#[tauri::command]
+pub fn startup_problem(state: tauri::State<AppState>) -> Option<String> {
+    state.missing_db.as_ref().map(|p| p.display().to_string())
+}
+
+/// The answer to `startup_problem`: the folder where the database is now, or (`create`) where a new, empty one is to be made.
+/// Takes effect after a restart.
+#[tauri::command]
+pub fn use_database_folder(state: tauri::State<AppState>, path: String, create: bool) -> Res<()> {
+    if state.missing_db.is_none() {
+        return Err(AppError::code("loc.dbExists"));
+    }
+    let dir = full_path(&path, "loc.needAbsolute.db")?.ok_or(AppError::code("loc.needAbsolute.db"))?;
+    match (dir.join(location::DB_FILE).is_file(), create) {
+        (false, false) => return Err(AppError::code("loc.noDbThere").with("path", dir.display())),
+        (true, true) => return Err(AppError::code("loc.dbExists")),
+        _ => {}
+    }
+    let mut p = nosse_db::pointer::read(&state.default_dir);
+    // the files lay together with the database and moved with it (another drive letter, a renamed folder)
+    if !create && p.db_dir.is_none() && p.data_dir.as_ref().is_some_and(|d| !d.is_dir()) {
+        p.data_dir = Some(dir);
+    } else {
+        p.db_dir = Some(dir);
+    }
+    if create {
+        nosse_db::pointer::forget_database(&state.default_dir).map_err(err)?;
+    }
+    nosse_db::pointer::write(&state.default_dir, &p).map_err(err)
 }
 
 #[tauri::command]

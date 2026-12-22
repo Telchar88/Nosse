@@ -1026,5 +1026,13 @@
   "err.pack.cannotMove": "Die aktuelle Datenbank kann nicht beiseitegelegt werden (ist Nosse Foto geöffnet?): {err}",
   "err.upd.backupFailed": "Die Datenbank konnte vor dem Update nicht gesichert werden: {err}",
   "err.backup.notSaved": "Die Sicherung wurde nicht gespeichert.",
-  "err.media.unsafePath": "Unsicherer Dateipfad."
+  "err.media.unsafePath": "Unsicherer Dateipfad.",
+  "err.loc.noDbThere": "Im Ordner „{path}“ gibt es keine Nosse-Datenbank (Datei genea.sqlite).",
+  "nodb.title": "Datenbank nicht gefunden",
+  "nodb.text": "Ihre Datenbank ist nicht dort, wo sie zuletzt war:",
+  "nodb.hint": "Vielleicht ist das Laufwerk getrennt oder der Ordner umbenannt. Schließen Sie das Laufwerk an und versuchen Sie es erneut, oder zeigen Sie den Ordner, in dem die Datenbank jetzt liegt. Das Programm hat nichts erstellt oder geändert.",
+  "nodb.retry": "Erneut versuchen",
+  "nodb.pick": "Ordner der Datenbank wählen…",
+  "nodb.new": "Neue leere Datenbank…",
+  "nodb.newAsk": "Im gewählten Ordner entsteht eine neue Datenbank ohne Bäume und Personen. Die bisherige wird nicht gelöscht, aber das Programm verwendet sie nicht mehr. Fortfahren?"
 }

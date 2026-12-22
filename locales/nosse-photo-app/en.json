@@ -313,5 +313,7 @@
   "err.link.off": "The Nosse integration is off or the database is not available.",
   "err.queue.brush": "A photo with brush strokes cannot be put in the queue — process it directly.",
   "err.upd.backupFailed": "The database could not be backed up before the update: {err}",
-  "err.queue.copyFailed": "Copying to people: {list}"
+  "err.queue.copyFailed": "Copying to people: {list}",
+  "err.link.dbMissing": "The Nosse database was not found: {path}. Connect the drive with the database, or start Nosse and point to its new place.",
+  "q.missing": "File not available — settings kept"
 }

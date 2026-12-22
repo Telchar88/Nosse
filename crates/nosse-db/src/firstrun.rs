@@ -29,9 +29,9 @@ pub struct FirstRun {
     pub db_fallback: bool,
 }
 
-/// A fresh installation: no pointer and no database in the application directory.
+/// A fresh installation: no pointer, no database in the application directory and no trace of an earlier one.
 pub fn is_fresh(default_dir: &Path) -> bool {
-    !default_dir.join(POINTER_FILE).exists() && !default_dir.join(DB_FILE).exists()
+    [POINTER_FILE, pointer::MARK_FILE, DB_FILE].iter().all(|f| !default_dir.join(f).exists())
 }
 
 /// `<system drive>\Nosse` (`C:\Nosse`); on other systems a folder in the home directory.

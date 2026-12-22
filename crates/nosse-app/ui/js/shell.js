@@ -222,6 +222,8 @@ function showAbout() {
 (async function shellInit() {
   await I18N.ready;
   applyI18n();
+  const missingDb = await startupProblem;
+  if (missingDb) { missingDbScreen(missingDb); invoke("update_startup").catch(() => {}); return; } // the program works, only the database is gone
   try { appInfo = await invoke("info"); } catch { /* init() in start.js will show the error */ }
   if (appInfo.startup_warning) toast(appInfo.startup_warning, true);
   updateFooter();

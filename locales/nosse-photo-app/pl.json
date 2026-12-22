@@ -313,5 +313,7 @@
   "err.link.off": "Integracja z Nosse nie jest włączona albo baza jest niedostępna.",
   "err.queue.brush": "Zdjęcia z pociągnięciami pędzla nie da się dodać do kolejki — przetwórz je bezpośrednio.",
   "err.upd.backupFailed": "Nie udało się zrobić kopii bazy przed aktualizacją: {err}",
-  "err.queue.copyFailed": "Kopiowanie do osób: {list}"
+  "err.queue.copyFailed": "Kopiowanie do osób: {list}",
+  "err.link.dbMissing": "Nie znaleziono bazy Nosse: {path}. Podłącz dysk z bazą albo uruchom Nosse i wskaż jej nowe miejsce.",
+  "q.missing": "Plik niedostępny — ustawienia zachowane"
 }

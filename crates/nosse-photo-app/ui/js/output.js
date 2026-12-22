@@ -97,7 +97,7 @@ function describeQ(q) {
 }
 function renderQueue() {
   $("qBody").innerHTML = app.queue.length
-    ? app.queue.map((q) => `<tr data-p="${esc(q.source_file)}"><td style="width:26px"><input type="checkbox"></td><td><b>${esc(q.source_file.split(/[\\/]/).pop())}</b><div class="hint">${esc(describeQ(q))}</div></td></tr>`).join("")
+    ? app.queue.map((q) => `<tr data-p="${esc(q.source_file)}"><td style="width:26px"><input type="checkbox"></td><td><b>${esc(q.source_file.split(/[\\/]/).pop())}</b><div class="hint">${esc(describeQ(q))}</div>${q.missing ? `<div class="hint"><b>${esc(t("q.missing"))}</b></div>` : ""}</td></tr>`).join("")
     : `<tr><td class="hint">${esc(t("q.empty"))}</td></tr>`;
   $("qInfo").textContent = app.queue.length ? t("q.count", { n: app.queue.length }) : "";
 }

@@ -1026,5 +1026,13 @@
   "err.pack.cannotMove": "Nie można odłożyć obecnej bazy (czy Nosse Foto jest otwarta?): {err}",
   "err.upd.backupFailed": "Nie udało się zrobić kopii bazy przed aktualizacją: {err}",
   "err.backup.notSaved": "Kopia nie została zapisana.",
-  "err.media.unsafePath": "Niebezpieczna ścieżka pliku."
+  "err.media.unsafePath": "Niebezpieczna ścieżka pliku.",
+  "err.loc.noDbThere": "W folderze „{path}” nie ma bazy Nosse (pliku genea.sqlite).",
+  "nodb.title": "Nie znaleziono bazy danych",
+  "nodb.text": "Twojej bazy nie ma tam, gdzie była ostatnio:",
+  "nodb.hint": "Może dysk jest odłączony albo folder ma nową nazwę. Podłącz dysk i spróbuj ponownie albo wskaż folder, w którym baza jest teraz. Program niczego nie utworzył ani nie zmienił.",
+  "nodb.retry": "Spróbuj ponownie",
+  "nodb.pick": "Wskaż folder z bazą…",
+  "nodb.new": "Nowa pusta baza…",
+  "nodb.newAsk": "Powstanie nowa baza bez żadnych drzew i osób, w folderze, który wskażesz. Dotychczasowa nie zostanie skasowana, ale program przestanie jej używać. Kontynuować?"
 }
