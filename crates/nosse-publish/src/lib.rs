@@ -266,15 +266,46 @@ pub fn check_key(path: &Path, password: &str) -> Res<String> {
 
 // ---------------------------------------------------------------------------------------------------------------- steps
 
-/// Step 1: `cargo build --release` of the three programs.
+/// The account's home directory: the compiler would otherwise leave it in the programs (paths of the libraries' sources).
+fn home_dir() -> Option<String> {
+    ["USERPROFILE", "HOME"].iter().find_map(|v| std::env::var(v).ok()).filter(|h| h.len() > 3)
+}
+
+/// The compiler flags of a release: those already set in the environment plus the home directory written as `~`.
+/// The \x1f separator (CARGO_ENCODED_RUSTFLAGS) allows spaces in the path.
+fn release_rustflags(home: Option<&str>, existing: &str) -> String {
+    let mut f: Vec<String> = existing.split_whitespace().map(str::to_string).collect();
+    f.extend(home.map(|h| format!("--remap-path-prefix={h}=~")));
+    f.join("\x1f")
+}
+
+/// Does the file contain the given text (regardless of letter case)?
+fn contains_text(data: &[u8], text: &str) -> bool {
+    let t = text.as_bytes();
+    !t.is_empty() && data.windows(t.len()).any(|w| w.eq_ignore_ascii_case(t))
+}
+
+/// Step 1: `cargo build --release` of the three programs, without the account's name in them.
 pub fn build_programs(root: &Path, log: Log) -> Res<()> {
     log("Budowanie programów (cargo build --release)…");
     let mut cmd = Command::new("cargo");
     cmd.current_dir(root).arg("build").arg("--release").env("CARGO_TERM_COLOR", "never");
+    let home = home_dir();
+    let flags = release_rustflags(home.as_deref(), &std::env::var("RUSTFLAGS").unwrap_or_default());
+    cmd.env("CARGO_ENCODED_RUSTFLAGS", flags);
     for p in PROGRAMS {
         cmd.arg("-p").arg(p);
     }
     run_logged(cmd, log)?;
+    if let Some(h) = &home {
+        for p in PROGRAMS {
+            let exe = exe_path(root, p);
+            let data = std::fs::read(&exe).map_err(|e| e2(format!("{}: {e}", exe.display())))?;
+            if contains_text(&data, h) {
+                return Err(e2(format!("{} zawiera ścieżkę katalogu domowego ({h}).", exe.display())));
+            }
+        }
+    }
     log("Programy zbudowane.");
     Ok(())
 }
@@ -616,6 +647,16 @@ mod tests {
             std::fs::write(r.join("crates").join(c).join("tauri.conf.json"), format!("{{\"version\":\"{ver}\"}}")).unwrap();
         }
         t
+    }
+
+    #[test]
+    fn programy_bez_katalogu_domowego() {
+        let home = r"C:\Users\Jan Nowak";
+        assert_eq!(release_rustflags(Some(home), ""), r"--remap-path-prefix=C:\Users\Jan Nowak=~");
+        assert_eq!(release_rustflags(Some(home), "-D warnings"), format!("-D\x1fwarnings\x1f--remap-path-prefix={home}=~"));
+        assert_eq!(release_rustflags(None, ""), "");
+        assert!(contains_text(br"abc c:\users\jan nowak\.cargo", home));
+        assert!(!contains_text(br"abc ~\.cargo", home));
     }
 
     #[test]
