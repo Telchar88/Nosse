@@ -6,6 +6,8 @@ Fixed:
 - When the database cannot be found (a disconnected drive, a renamed folder), Nosse helps you find it instead of silently creating an empty one. Nosse Foto reports the missing database as well.
 - Nosse Foto queue: a photo that is out of reach stays in the list together with its settings instead of disappearing. A damaged queue file is set aside, not overwritten.
 - Nosse Foto: a result saved as JPG from a file in another format (e.g. TIFF) no longer replaces a different photo of the same name; it gets a number.
+- Nosse Foto: opening a photo in the "Tree" panel finds the faces by itself, labels the people already remembered on that photo and shows suggestions for the others. Until now you had to click "Detect faces", and remembered people were not restored.
+- Nosse Foto: the list of people no longer shows the beginning of the whole tree, which looked like random suggestions. It holds the people in the photo; type a surname or click "Show the whole tree" to add others.
 - Better protection against harmful content hidden in imported data.
 
 Other:
@@ -20,6 +22,8 @@ Poprawione:
 - Gdy nie można znaleźć bazy (odłączony dysk, zmieniona nazwa folderu), Nosse pomaga ją wskazać, zamiast po cichu założyć pustą. Nosse Foto też zgłasza brak bazy.
 - Kolejka w Nosse Foto: zdjęcie chwilowo niedostępne zostaje na liście razem z ustawieniami, zamiast znikać. Uszkodzony plik kolejki jest odkładany na bok, a nie nadpisywany.
 - Nosse Foto: wynik zapisany jako JPG z pliku w innym formacie (np. TIFF) nie zastępuje już innego zdjęcia o tej samej nazwie, tylko dostaje numer.
+- Nosse Foto: po otwarciu zdjęcia w zakładce „Drzewo” program sam znajduje twarze, podpisuje osoby zapamiętane na tym zdjęciu, a dla pozostałych pokazuje podpowiedzi. Dotąd trzeba było kliknąć „Wykryj twarze”, a zapamiętane osoby i tak nie wracały.
+- Nosse Foto: lista osób nie pokazuje już początku całego drzewa, który wyglądał jak losowe podpowiedzi. Są na niej osoby ze zdjęcia; kolejne znajdziesz, wpisując nazwisko albo klikając „Pokaż całe drzewo”.
 - Lepsza ochrona przed szkodliwą treścią ukrytą w importowanych danych.
 
 Inne:

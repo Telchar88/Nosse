@@ -37,6 +37,8 @@ pub struct Session {
     pub people_tags: Option<Vec<String>>,
     /// faces detected on the current preview (after rotation); reset when the photo, rotation or crop changes
     pub faces: Vec<FaceSlot>,
+    /// grows whenever the preview changes: a face result computed for an earlier preview is dropped
+    pub epoch: u64,
 }
 
 impl Session {
@@ -54,6 +56,7 @@ impl Session {
         self.meta_edit = None;
         self.people_tags = None;
         self.faces.clear();
+        self.epoch += 1;
     }
 
     /// Replaces the source image ITSELF (original and preview) — rotation, brush and saving keep working unchanged.
@@ -67,6 +70,7 @@ impl Session {
             self.masks.clear();
             self.undo.clear();
             self.faces.clear();
+            self.epoch += 1;
         }
     }
 
@@ -89,6 +93,12 @@ impl Session {
         self.full.clone()
     }
 
+    /// The straightening angle when that is the only difference between the preview and the file, so that positions saved for
+    /// the file can be found on it. `None` = the preview is rotated or cropped.
+    pub fn angle_only(&self) -> Option<f64> {
+        (self.rotation == 0 && self.applied_crop.is_none()).then_some(self.applied_angle)
+    }
+
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }
@@ -105,6 +115,7 @@ impl Session {
     pub fn rotate(&mut self, delta: i32) -> i32 {
         self.rotation = (self.rotation + delta).rem_euclid(360);
         self.faces.clear(); // after rotation the boxes would point at other places — detection starts over
+        self.epoch += 1;
         if let Some(base) = &self.base {
             self.rotated = Some(base.rotated(self.rotation));
         }

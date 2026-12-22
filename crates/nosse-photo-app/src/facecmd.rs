@@ -124,14 +124,181 @@ fn dto(i: usize, s: &FaceSlot) -> FaceDto {
     }
 }
 
-/// Detects faces on the current preview (after rotation). Boxes and assignments reset when the photo changes and on rotation.
+#[derive(Serialize)]
+pub struct Detected {
+    pub faces: Vec<FaceDto>,
+    /// people remembered on this photo whose face was not found this time
+    pub others: Vec<PersonDto>,
+}
+
+/// A face confirmed by a human, compared with the faces on the open photo.
+struct Known {
+    person_id: String,
+    vector: Vec<f32>,
+    /// confirmed on this very file
+    here: bool,
+    /// where on the current preview (the possible places; empty when it cannot be told)
+    places: Vec<[f32; 4]>,
+}
+
+/// Different photos of one person reach about 0.89, different people 0.68: from here on it is a copy of the same photo.
+const SAME_PHOTO: f32 = 0.95;
+
+fn same_path(a: &str, b: &str) -> bool {
+    let n = |p: &str| p.replace('/', "\\").to_lowercase();
+    n(a) == n(b)
+}
+
+/// "x,y,w,h" of a confirmed face; the program from before Nosse Foto used a preview of the same size.
+fn parse_box(text: &str) -> Option<[f32; 4]> {
+    let v: Vec<f32> = text.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+    (v.len() == 4 && v[2] > 0.0).then(|| [v[0], v[1], v[2], v[3]])
+}
+
+/// A box saved for the file, in the file as it is and after straightening by `angle` (like `straighten::rotate_fine`): the
+/// human may have confirmed the face either before or after straightening.
+fn on_preview(b: [f32; 4], angle: f64, (w, h): (usize, usize)) -> Vec<[f32; 4]> {
+    if angle.abs() < 0.01 {
+        return vec![b];
+    }
+    let (cx, cy) = (w as f32 / 2.0, h as f32 / 2.0);
+    let (sin, cos) = (angle.to_radians() as f32).sin_cos();
+    let (dx, dy) = (b[0] + b[2] / 2.0 - cx, b[1] + b[3] / 2.0 - cy);
+    let (nx, ny) = (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos);
+    vec![b, [nx - b[2] / 2.0, ny - b[3] / 2.0, b[2], b[3]]]
+}
+
+fn same_place(f: &Face, b: &[f32; 4]) -> bool {
+    let (fx, fy) = (f.x as f32 + f.w as f32 / 2.0, f.y as f32 + f.h as f32 / 2.0);
+    let near = 0.3 * b[2].min(f.w as f32);
+    (fx - b[0] - b[2] / 2.0).abs() < near && (fy - b[1] - b[3] / 2.0).abs() < near
+}
+
+/// Which remembered face each found face is (an index into `known`). Only certain cases: the same file and place, or a face
+/// practically identical. Anything less stays a suggestion for the human. A person appears once, the best match wins.
+fn match_known(found: &[(Face, Vec<f32>)], known: &[Known]) -> Vec<Option<usize>> {
+    let mut pairs = Vec::new();
+    for (i, (face, emb)) in found.iter().enumerate() {
+        for (k, kn) in known.iter().enumerate() {
+            let sim = faces::similarity_of(emb, &kn.vector);
+            let placed = kn.places.iter().any(|b| same_place(face, b));
+            if sim >= SAME_PHOTO || kn.here && (sim >= 0.80 || placed && (sim >= 0.30 || kn.vector.is_empty())) {
+                pairs.push((sim + if placed { 1.0 } else { 0.0 }, i, k));
+            }
+        }
+    }
+    pairs.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut out = vec![None; found.len()];
+    let mut used: Vec<&str> = Vec::new();
+    for (_, i, k) in pairs {
+        if out[i].is_none() && !used.contains(&known[k].person_id.as_str()) {
+            out[i] = Some(k);
+            used.push(&known[k].person_id);
+        }
+    }
+    out
+}
+
+/// Everything remembered about faces that may concern the photo `path`: confirmed embeddings and the boxes saved for its content.
+fn known_faces(l: &Link, path: &std::path::Path, angle: Option<f64>, preview: (usize, usize), full_w: usize) -> Res<Vec<Known>> {
+    let file = path.to_string_lossy();
+    let stored = l.db.list_face_embeddings(Some(faces::MODEL_NAME)).map_err(err)?;
+    let rejected = |e: &nosse_db::FaceEmbedding| {
+        stored.iter().any(|n| {
+            n.is_negative
+                && n.person_id == e.person_id
+                && n.source_file == e.source_file
+                && faces::similarity_of(&n.vector, &e.vector) >= 0.80
+        })
+    };
+    let mut known: Vec<Known> = stored
+        .iter()
+        .filter(|e| !e.is_negative && !rejected(e))
+        .map(|e| {
+            let here = same_path(&e.source_file, &file);
+            Known {
+                person_id: e.person_id.clone(),
+                vector: e.vector.clone(),
+                here,
+                places: angle.filter(|_| here).zip(parse_box(&e.face_box)).map(|(a, b)| on_preview(b, a, preview)).unwrap_or_default(),
+            }
+        })
+        .collect();
+    if let Ok(bytes) = std::fs::read(path) {
+        use sha2::{Digest, Sha256};
+        let k = preview.0 as f32 / full_w.max(1) as f32;
+        for (person_id, b) in l.db.face_marks(bytes.len() as u64, &hex_upper(&Sha256::digest(&bytes))).map_err(err)? {
+            let places = angle.map(|a| on_preview(b.map(|v| v as f32 * k), a, preview)).unwrap_or_default();
+            known.push(Known { person_id, vector: Vec::new(), here: true, places });
+        }
+    }
+    Ok(known)
+}
+
+/// Detects faces on the current preview (after rotation) and labels those that were already confirmed on this photo.
+/// `None` = the photo changed in the meantime and the result is of no use.
 #[tauri::command]
-pub async fn faces_detect(state: tauri::State<'_, AppState>) -> Res<Vec<FaceDto>> {
-    let img = state.session.lock().map_err(err)?.preview().cloned().ok_or(AppError::code("photo.none"))?;
-    let found = tauri::async_runtime::spawn_blocking(move || faces::detect(&img, 640, 0.6, 0.3)).await.map_err(err)??;
+pub async fn faces_detect(state: tauri::State<'_, AppState>) -> Res<Option<Detected>> {
+    let (img, path, epoch, angle, full_w) = {
+        let s = state.session.lock().map_err(err)?;
+        let img = s.preview().cloned().ok_or(AppError::code("photo.none"))?;
+        let path = s.path().ok_or(AppError::code("photo.none"))?.to_path_buf();
+        (img, path, s.epoch, s.angle_only(), s.full_source().map_or(1, |f| f.w))
+    };
+    let preview = (img.w, img.h);
+    let found = tauri::async_runtime::spawn_blocking(move || -> Res<Vec<(Face, Vec<f32>)>> {
+        let embed = faces::recognizer_available();
+        let found = faces::detect(&img, 640, 0.6, 0.3)?;
+        Ok(found
+            .into_iter()
+            .map(|f| {
+                let e = if embed { faces::embed(&img, &f.landmarks).unwrap_or_default() } else { Vec::new() };
+                (f, e)
+            })
+            .collect())
+    })
+    .await
+    .map_err(err)??;
+    let (labels, others) = if state.link.lock().map_err(err)?.is_some() {
+        with_link(&state, |l| remembered(l, &found, &known_faces(l, &path, angle, preview, full_w)?))?
+    } else {
+        (vec![None; found.len()], Vec::new())
+    };
     let mut s = state.session.lock().map_err(err)?;
-    s.faces = found.into_iter().map(|face| FaceSlot { face, embedding: None, person: None }).collect();
-    Ok(s.faces.iter().enumerate().map(|(i, f)| dto(i, f)).collect())
+    if s.epoch != epoch {
+        return Ok(None);
+    }
+    s.faces = found
+        .into_iter()
+        .zip(labels)
+        .map(|((face, e), person)| FaceSlot { face, embedding: (!e.is_empty()).then_some(e), person })
+        .collect();
+    Ok(Some(Detected { faces: s.faces.iter().enumerate().map(|(i, f)| dto(i, f)).collect(), others }))
+}
+
+type Labels = Vec<Option<(String, String)>>;
+
+/// Labels for the found faces and the people remembered on this file whose face was not found. Deleted people are left out.
+fn remembered(l: &Link, found: &[(Face, Vec<f32>)], known: &[Known]) -> Res<(Labels, Vec<PersonDto>)> {
+    let person = |id: &str| -> Res<Option<PersonDto>> {
+        let Ok(u) = Uuid::parse_str(id) else { return Ok(None) };
+        Ok(l.db.get_person(u).map_err(err)?.map(|p| link::person_dto(&p)))
+    };
+    let mut labels: Labels = Vec::new();
+    for k in match_known(found, known) {
+        labels.push(match k {
+            Some(k) => person(&known[k].person_id)?.map(|p| (p.id, p.tag)),
+            None => None,
+        });
+    }
+    let mut others: Vec<PersonDto> = Vec::new();
+    for k in known.iter().filter(|k| k.here) {
+        let listed = labels.iter().flatten().any(|(id, _)| *id == k.person_id) || others.iter().any(|o| o.id == k.person_id);
+        if !listed {
+            others.extend(person(&k.person_id)?);
+        }
+    }
+    Ok((labels, others))
 }
 
 #[tauri::command]
@@ -141,17 +308,21 @@ pub fn faces_list(state: tauri::State<AppState>) -> Res<Vec<FaceDto>> {
 }
 
 fn ensure_embedding(state: &AppState, index: usize) -> Res<Vec<f32>> {
-    let (img, slot) = {
+    let (img, slot, epoch) = {
         let s = state.session.lock().map_err(err)?;
         let slot = s.faces.get(index).cloned().ok_or(AppError::code("face.missing"))?;
         if let Some(e) = &slot.embedding {
             return Ok(e.clone());
         }
-        (s.preview().cloned().ok_or(AppError::code("photo.none"))?, slot)
+        (s.preview().cloned().ok_or(AppError::code("photo.none"))?, slot, s.epoch)
     };
     let e = faces::embed(&img, &slot.face.landmarks)?;
-    if let Some(s) = state.session.lock().map_err(err)?.faces.get_mut(index) {
-        s.embedding = Some(e.clone());
+    let mut s = state.session.lock().map_err(err)?;
+    if s.epoch != epoch {
+        return Err(AppError::code("face.missing"));
+    }
+    if let Some(f) = s.faces.get_mut(index) {
+        f.embedding = Some(e.clone());
     }
     Ok(e)
 }
@@ -552,6 +723,70 @@ mod tests {
     use crate::session::Session;
     use std::sync::atomic::AtomicBool;
     use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn zapamietana_twarz_wraca_tylko_gdy_to_na_pewno_ona() {
+        let face = |x: i32| Face { x, y: 100, w: 100, h: 120, confidence: 0.9, landmarks: [(0.0, 0.0); 5] };
+        let vec_of = |sim: f32| vec![sim, (1.0 - sim * sim).sqrt()];
+        let known = |id: &str, here, place| Known { person_id: id.into(), vector: vec![1.0, 0.0], here, places: Vec::from_iter(place) };
+        let at = |x: f32| Some([x, 100.0, 100.0, 120.0]);
+        let one = |sim, k: Known| match_known(&[(face(100), vec_of(sim))], &[k])[0].is_some();
+        // this file: the place decides, without it the similarity has to be high
+        assert!(one(0.45, known("a", true, at(105.0))));
+        assert!(!one(0.45, known("a", true, at(300.0))));
+        assert!(!one(0.70, known("a", true, None)));
+        assert!(one(0.85, known("a", true, None)));
+        // another photo of a similar person is only a suggestion, a copy of the same photo is certain
+        assert!(!one(0.89, known("a", false, None)));
+        assert!(one(0.97, known("a", false, None)));
+        // a person appears once, at their own place
+        let found = [(face(100), vec_of(0.9)), (face(400), vec_of(0.85))];
+        assert_eq!(match_known(&found, &[known("a", true, at(400.0))]), vec![None, Some(0)]);
+        assert_eq!(parse_box("160,80,16,32"), Some([160.0, 80.0, 16.0, 32.0]));
+        assert_eq!(parse_box(""), None);
+        // straightening by a quarter turn is not real, but easy to follow: the right edge goes to the bottom
+        let turned = on_preview([890.0, 490.0, 20.0, 20.0], 90.0, (1000, 1000));
+        assert!((turned[1][0] - 490.0).abs() < 0.1 && (turned[1][1] - 890.0).abs() < 0.1, "{turned:?}");
+    }
+
+    #[test]
+    fn osoby_zapamietane_na_pliku_wracaja_takze_bez_znalezionej_twarzy() {
+        let tmp = tempfile::tempdir().unwrap();
+        let link = Link { db: nosse_db::Db::open_in_memory().unwrap(), data_dir: tmp.path().join("dane"), newer: None };
+        let tree = link.db.create_tree("Rodzina").unwrap();
+        let new = |first: &str| NewPerson {
+            first_name: first.into(),
+            last_name: "Nowak".into(),
+            maiden_name: String::new(),
+            gender: "Unknown".into(),
+            birth_year: None,
+            notes: String::new(),
+        };
+        let (a, b) = (link.create_person(&new("Anna"), tree.id).unwrap(), link.create_person(&new("Jan"), tree.id).unwrap());
+        let photo = tmp.path().join("Foto.jpg");
+        std::fs::write(&photo, b"DANE").unwrap();
+        let file = photo.to_string_lossy().to_uppercase().replace('\\', "/");
+        let add = |id: &str, v: &[f32], src: &str, bx: &str| {
+            link.db.add_face_embedding(id, faces::MODEL_NAME, v, 0.9, src, bx, "Nosse Foto 2.0.9", false).unwrap()
+        };
+        add(&a.id, &[1.0, 0.0], &file, "100,100,100,120");
+        add(&b.id, &[0.0, 1.0], &file, "500,100,100,120");
+        let found = [(Face { x: 98, y: 103, w: 100, h: 120, confidence: 0.9, landmarks: [(0.0, 0.0); 5] }, vec![1.0, 0.0])];
+        let known = known_faces(&link, &photo, Some(0.0), (1800, 1200), 3600).unwrap();
+        let (labels, others) = remembered(&link, &found, &known).unwrap();
+        assert_eq!(labels, vec![Some((a.id.clone(), "Anna Nowak".to_string()))]);
+        assert_eq!(others.iter().map(|o| o.id.as_str()).collect::<Vec<_>>(), [b.id.as_str()]);
+        // another photo knows nothing about them
+        std::fs::write(tmp.path().join("inne.jpg"), b"INNE").unwrap();
+        let other = known_faces(&link, &tmp.path().join("inne.jpg"), Some(0.0), (1800, 1200), 3600).unwrap();
+        assert!(remembered(&link, &[], &other).unwrap().1.is_empty());
+        // a saved copy is recognized by its content: the box is in the file's pixels, the preview is half of it
+        use sha2::{Digest, Sha256};
+        link.db.upsert_face_mark(&b.id, 4, &hex_upper(&Sha256::digest(b"INNE")), "inne.jpg", 200, 200, 200, 240).unwrap();
+        let known = known_faces(&link, &tmp.path().join("inne.jpg"), Some(0.0), (1800, 1200), 3600).unwrap();
+        let found = [(found[0].0.clone(), vec![0.6, 0.8])];
+        assert_eq!(remembered(&link, &found, &known).unwrap().0, vec![Some((b.id.clone(), "Jan Nowak".to_string()))]);
+    }
 
     #[test]
     fn zapis_do_drzewa_kopiuje_plik_osobom_i_zapisuje_ramki_raz() {

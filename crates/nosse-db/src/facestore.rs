@@ -21,6 +21,8 @@ pub struct FaceEmbedding {
     pub is_negative: bool,
     pub confirmed: bool,
     pub source_file: String,
+    /// "x,y,w,h" on the preview the face was confirmed on
+    pub face_box: String,
     pub created_by: String,
     pub created_at: String,
 }
@@ -70,6 +72,7 @@ impl Db {
                 is_negative: text(&r, "is_negative") == "1",
                 confirmed: text(&r, "confirmed") == "1",
                 source_file: text(&r, "source_file"),
+                face_box: text(&r, "face_box"),
                 created_by: text(&r, "created_by"),
                 created_at: r.created_at,
                 id: r.id,
@@ -108,6 +111,18 @@ impl Db {
     pub fn delete_face_embedding(&self, id: &str) -> Result<()> {
         self.conn.execute("UPDATE face_embeddings SET deleted_at = ?2, modified_at = ?2 WHERE id = ?1", rusqlite::params![id, now()])?;
         Ok(())
+    }
+
+    /// The face boxes saved for a photo of a given content: `(person id, [x, y, w, h])` in the file's own pixels.
+    pub fn face_marks(&self, file_length: u64, file_hash: &str) -> Result<Vec<(String, [i32; 4])>> {
+        let num = |r: &RawRow, k: &str| text(r, k).parse().unwrap_or(0);
+        Ok(self
+            .raw_rows("photo_face_marks")?
+            .into_iter()
+            .filter(|r| r.deleted_at.is_none() && text(r, "file_length") == file_length.to_string())
+            .filter(|r| text(r, "file_hash").eq_ignore_ascii_case(file_hash))
+            .map(|r| (text(&r, "person_id"), [num(&r, "x"), num(&r, "y"), num(&r, "w"), num(&r, "h")]))
+            .collect())
     }
 
     /// A person's face box on a photo of a given CONTENT (size + SHA-256 in uppercase hex — like `PhotoFaceService::identify`
@@ -170,5 +185,7 @@ mod tests {
         assert_eq!(marks.len(), 1);
         assert_eq!(marks[0].fields["x"].as_deref(), Some("10"));
         assert_eq!(marks[0].fields["file_hash"].as_deref(), Some("ABCD"));
+        assert_eq!(db.face_marks(1000, "abcd").unwrap(), vec![("p1".to_string(), [10, 20, 30, 40])]);
+        assert!(db.face_marks(1001, "abcd").unwrap().is_empty());
     }
 }

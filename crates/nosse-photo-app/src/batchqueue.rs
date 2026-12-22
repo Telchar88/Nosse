@@ -13,7 +13,7 @@ use nosse_photo_core::settings::BrushSettings;
 use nosse_photo_core::straighten::{self};
 use tauri::{Emitter, Manager};
 
-use crate::output::{write_outputs, BatchProgress, MetaEdits, SaveOptions};
+use crate::output::{with_file_tags, write_outputs, BatchProgress, MetaEdits, SaveOptions};
 use crate::{err, facecmd, queue, AppState, Res};
 
 pub fn now_text() -> String {
@@ -53,7 +53,10 @@ pub fn process_queue_item(state: &AppState, item: &queue::QueueItem, options: &S
         if item.angle.abs() > 0.0 || item.crop.is_some() { straighten::apply(&img, item.angle, item.crop.map(Into::into)) } else { img };
     let img = img.rotated(item.rotation);
     let out = pipeline::apply(&img, &item.settings, None, &BrushSettings::default(), Some(cancel)).map_err(|_| "anulowano".to_string())?;
-    let tags: Vec<String> = item.people.iter().map(|p| p.tag.clone()).collect();
+    let mut tags: Vec<String> = item.people.iter().map(|p| p.tag.clone()).collect();
+    if item.keep_tags && !tags.is_empty() {
+        tags = with_file_tags(&path, item.meta.as_ref(), tags);
+    }
     let tags_text = tags.join("; ");
     let meta: MetaEdits = (item.meta.clone(), if tags.is_empty() { None } else { Some(tags) });
     let files = write_outputs(&path, &out, options, &meta)?;

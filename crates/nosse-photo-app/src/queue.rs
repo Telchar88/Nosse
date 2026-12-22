@@ -29,6 +29,8 @@ pub struct QueueItem {
     pub angle: f64,
     pub crop: Option<RectDto>,
     pub people: Vec<PersonRef>,
+    /// the people come from what was remembered, nobody was chosen by hand: the file's own tags stay
+    pub keep_tags: bool,
     pub meta: Option<PhotoMeta>,
     /// copy the result to people's folders (tree `tree_id`)
     pub copy_to_tree: bool,
@@ -53,6 +55,7 @@ impl Default for QueueItem {
             angle: 0.0,
             crop: None,
             people: Vec::new(),
+            keep_tags: false,
             meta: None,
             copy_to_tree: false,
             tree_id: None,

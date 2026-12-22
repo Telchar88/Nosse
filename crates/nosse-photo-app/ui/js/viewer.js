@@ -80,10 +80,11 @@ class Viewer {
       c.lineWidth = i === app.faceSel ? 3 : 2;
       c.strokeStyle = i === app.faceSel ? "#ffd400" : f.person ? "#3cc45a" : "#ff8c1a";
       c.strokeRect(x, y, w, h);
-      if (f.person) {
-        c.font = "600 13px system-ui"; const tw = c.measureText(f.person).width + 8;
+      const text = f.person ?? "#" + (i + 1);
+      {
+        c.font = "600 13px system-ui"; const tw = c.measureText(text).width + 8;
         c.fillStyle = "rgba(0,0,0,.65)"; c.fillRect(x, y - 19, tw, 18);
-        c.fillStyle = "#fff"; c.fillText(f.person, x + 4, y - 5);
+        c.fillStyle = "#fff"; c.fillText(text, x + 4, y - 5);
       }
     });
   }

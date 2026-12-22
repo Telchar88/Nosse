@@ -106,7 +106,7 @@ async function buildQueueItem() {
   const meta = await invoke("get_meta_edit").catch(() => null);
   return {
     source_file: app.cur.path, settings: { ...app.S }, rotation: app.rotation, angle: ops[0], crop: ops[1] ?? null,
-    people: [...app.chosen.values()].map((p) => ({ id: p.id, tag: p.tag })), meta,
+    people: [...app.chosen.values()].map((p) => ({ id: p.id, tag: p.tag })), keep_tags: !app.peopleTouched, meta,
     copy_to_tree: !!(app.link?.ok && $("optTreeCopy").checked), tree_id: app.treeId, copy_what: $("optTreeWhat").value, kind: $("optTreeKind").value,
   };
 }
@@ -140,7 +140,7 @@ async function restoreFromQueue(q) {
     if (size) await sourceChanged(size);
     if (q.rotation) await rotate(q.rotation);
     app.chosen.clear(); for (const p of q.people) app.chosen.set(p.id, { id: p.id, tag: p.tag, label: p.tag });
-    pushTags(); if (app.link?.ok) renderPeople();
+    if (!q.keep_tags) pushTags(); if (app.link?.ok) renderPeople();
     if (q.meta) await invoke("set_photo_meta", { meta: q.meta });
     stApplied = !!q.angle; hideStraightenBar();
   } finally { restoring = false; }

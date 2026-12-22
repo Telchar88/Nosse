@@ -70,6 +70,7 @@ function showStraightenBar() {
   $("straightenBar").hidden = false;
 }
 async function sourceChanged(size) {
+  resetFaces(); renderFaceInfo();
   app.overlay.width = size[0]; app.overlay.height = size[1]; app.overlay.getContext("2d").clearRect(0, 0, 1e5, 1e5);
   after.bmp = null; await reloadOriginal(); scheduleRender(0); syncQueueEntry();
 }
@@ -88,12 +89,12 @@ async function checkStraighten() {
   stInfo = info;
   if (info.worth_straightening && app.prefs.autoStraightenApply) await doStraighten(); else showStraightenBar();
 }
-$("stStraight").onclick = doStraighten;
+$("stStraight").onclick = async () => { await doStraighten(); recognizeFaces(); };
 $("stCrop").onclick = async () => {
   if (!stInfo) return;
   if (stInfo.worth_straightening && !stApplied) await doStraighten(); // the crop was computed for the image AFTER straightening
   const size = await invoke("apply_crop", { crop: stInfo.crop });
-  await sourceChanged(size); stInfo.worth_cropping = false; showStraightenBar();
+  await sourceChanged(size); stInfo.worth_cropping = false; showStraightenBar(); recognizeFaces();
 };
 $("stUndo").onclick = () => { skipStraightenOnce = true; hideStraightenBar(); openFile(app.files.find((f) => f.path === app.cur.path)); };
 $("stClose").onclick = hideStraightenBar;
@@ -104,7 +105,7 @@ async function openFile(f) {
   try {
     const o = await invoke("open_image", { path: f.path });
     app.cur = { path: f.path, name: f.name, ...o }; app.rotation = 0;
-    app.faces = []; app.faceSel = -1; app.sug = null; $("faceSug").innerHTML = ""; $("photoYear").value = "";
+    resetFaces(); app.peopleTouched = false; app.personQuery = $("trSearch").value = ""; app.showAll = false; $("photoYear").value = "";
     if (!app.prefs.keepPeople) { app.chosen.clear(); if (app.link?.ok) renderPeople(); }
     renderFaceInfo();
     $("fileTitle").textContent = `${f.name} — ${o.width}×${o.height}`;
@@ -117,6 +118,7 @@ async function openFile(f) {
     const queued = app.queue.find((q) => samePath(q.source_file, f.path));
     if (queued) await restoreFromQueue(queued); else await checkStraighten();
     refreshQueueButton();
+    recognizeFaces();
   } catch (e) { toast(String(e), true); setBusy(false); }
 }
 async function reloadOriginal() {
@@ -135,11 +137,11 @@ $("btnPrev").onclick = () => step(-1); $("btnNext").onclick = () => step(1);
 async function rotate(d) {
   if (!app.cur) return;
   app.rotation = await invoke("rotate", { delta: d });
-  app.faces = []; app.faceSel = -1; renderFaceInfo();
+  resetFaces(); renderFaceInfo();
   const o = await invoke("original_preview"); app.beforeBmp = await createImageBitmap(new Blob([o], { type: "image/jpeg" }));
   after.bmp = null; before.setBitmap(app.beforeBmp); after.setBitmap(app.beforeBmp);
   try { await refreshOverlay(); } catch { /* no brush */ }
-  scheduleRender(0); syncQueueEntry();
+  scheduleRender(0); syncQueueEntry(); if (!restoring) recognizeFaces();
 }
 $("btnRotL").onclick = () => rotate(-90); $("btnRotR").onclick = () => rotate(90);
 $("btnFit").onclick = () => { before.fit(); after.fit(); };

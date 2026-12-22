@@ -52,7 +52,7 @@ function showTool(tool) {
   app.tool = tool;
   document.querySelectorAll("#toolTabs button").forEach((b) => b.classList.toggle("on", b.dataset.tool === tool));
   $("panelSliders").hidden = tool !== "sliders"; $("panelBrush").hidden = tool !== "brush"; $("panelTree").hidden = tool !== "tree"; $("panelQueue").hidden = tool !== "queue";
-  if (tool === "tree") ensureLink(false).catch((e) => toast(String(e), true));
+  if (tool === "tree") ensureLink(false).then(() => { if (!app.facesDone) recognizeFaces(); }).catch((e) => toast(String(e), true));
   before.draw(); after.draw();
 }
 document.querySelectorAll("#toolTabs button").forEach((b) => (b.onclick = () => showTool(b.dataset.tool)));

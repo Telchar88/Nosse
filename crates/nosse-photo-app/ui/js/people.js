@@ -28,15 +28,21 @@ async function ensureLink(force) {
   await loadPeople();
   return true;
 }
-async function loadPeople() { app.people = app.treeId ? await invoke("link_persons", { treeId: app.treeId }) : []; renderPeople(); }
+async function loadPeople() { app.people = app.treeId ? await invoke("link_persons", { treeId: app.treeId }) : []; renderPeople(); renderFaceInfo(); }
 function renderPeople() {
-  const q = app.personQuery.trim();
-  const shown = app.people.filter((p) => !q || matchesPrefix(p.last_name, q) || matchesPrefix(p.maiden_name, q) || app.chosen.has(p.id)).slice(0, 400);
-  $("trPeople").innerHTML = shown.map((p) => `<tr data-id="${p.id}"><td style="width:26px"><input type="checkbox" ${app.chosen.has(p.id) ? "checked" : ""}></td><td>${esc(p.label)}</td></tr>`).join("") || `<tr><td class="hint">${esc(t("tr.nobody"))}</td></tr>`;
+  const q = app.personQuery.trim(), open = !!app.cur;
+  $("trSearch").disabled = $("btnNewPerson").disabled = $("btnDetect").disabled = !open;
+  $("trAll").hidden = !open || !!q; $("trAll").textContent = t(app.showAll ? "tr.hideAll" : "tr.showAll");
+  if (!open) { $("trPeople").innerHTML = `<tr><td class="hint">${esc(t("tr.openFirst"))}</td></tr>`; $("trChosen").textContent = ""; return; }
+  // the people in the photo first; the rest of the tree only when asked for, otherwise it looks like a list of suggestions
+  const rest = q || app.showAll ? app.people.filter((p) => !app.chosen.has(p.id) && (!q || matchesPrefix(p.last_name, q) || matchesPrefix(p.maiden_name, q))) : [];
+  const shown = [...app.chosen.values(), ...rest].slice(0, 400);
+  $("trPeople").innerHTML = shown.map((p) => `<tr data-id="${p.id}"><td style="width:26px"><input type="checkbox" ${app.chosen.has(p.id) ? "checked" : ""}></td><td>${esc(p.label)}</td></tr>`).join("") || `<tr><td class="hint">${esc(t(q ? "tr.nobody" : "tr.typeName"))}</td></tr>`;
   $("trChosen").textContent = app.chosen.size ? t("tr.chosen", { list: [...app.chosen.values()].map((p) => p.tag).join("; ") }) : t("tr.chosenNone");
 }
-function pushTags() { invoke("set_people_tags", { names: app.chosen.size ? [...app.chosen.values()].map((p) => p.tag) : null }).catch(() => {}); syncQueueEntry(); }
+function pushTags() { app.peopleTouched = true; invoke("set_people_tags", { names: app.chosen.size ? [...app.chosen.values()].map((p) => p.tag) : null }).catch(() => {}); syncQueueEntry(); }
 $("trSel").onchange = async (e) => { app.treeId = e.target.value; app.prefs.treeId = app.treeId; savePrefs(); await loadPeople(); };
+$("trAll").onclick = () => { app.showAll = !app.showAll; renderPeople(); };
 $("trSearch").oninput = (e) => { app.personQuery = e.target.value; renderPeople(); };
 $("facesWhere").onchange = () => { before.draw(); after.draw(); };
 $("trPeople").addEventListener("click", async (e) => {
@@ -56,46 +62,96 @@ $("trPeople").addEventListener("click", async (e) => {
 function faceLabelOf(f) { return f.person ?? t("tr.unassigned"); }
 function renderFaceInfo() {
   const n = app.faces.length, named = app.faces.filter((f) => f.person).length;
-  $("faceInfo").textContent = n ? t("tr.faceCount", { n, named }) + (app.faceSel >= 0 ? " — " + t("tr.faceSel", { i: app.faceSel + 1, who: faceLabelOf(app.faces[app.faceSel]) }) : "") : t("tr.noFaces");
+  $("faceInfo").textContent = n ? t("tr.faceCount", { n, named }) + (app.faceSel >= 0 ? " — " + t("tr.faceSel", { i: app.faceSel + 1, who: faceLabelOf(app.faces[app.faceSel]) }) : "") : t(!app.cur ? "tr.openFirst" : app.facesDone ? "tr.noneFound" : "tr.noFaces");
   $("btnFaceClear").disabled = app.faceSel < 0 || !app.faces[app.faceSel]?.person;
   before.draw(); after.draw();
 }
-$("btnDetect").onclick = async () => {
-  if (!app.cur) { toast(t("save.noFile"), true); return; }
-  setBusy(true); $("faceInfo").textContent = t("tr.detecting");
-  try { app.faces = await invoke("faces_detect"); app.faceSel = -1; app.sug = null; $("faceSug").innerHTML = ""; if (!app.prefs.treeYearAuto) await guessYear(); } catch (e) { toast(String(e), true); } finally { setBusy(false); }
-  renderFaceInfo();
-};
+// Faces belong to one preview: another photo, rotation, straightening or crop starts over.
+let facesSeq = 0;
+function resetFaces() { facesSeq++; app.faces = []; app.faceSel = -1; app.sugs.clear(); app.facesDone = false; $("faceSug").innerHTML = ""; }
+// Finds the faces, labels those remembered on this photo and shows suggestions for the others. Runs by itself while the "Tree" panel is open.
+async function recognizeFaces(byHand) {
+  if (!app.cur || (!byHand && (app.tool !== "tree" || !app.link?.ok || !app.link.models))) return;
+  resetFaces(); const seq = facesSeq;
+  $("faceInfo").textContent = t("tr.detecting");
+  try {
+    const r = await invoke("faces_detect");
+    if (seq !== facesSeq) return;
+    if (r) { app.faces = r.faces; await addRemembered(r.others); }
+    if (seq !== facesSeq) return;
+    app.facesDone = !!r;
+    if (!app.prefs.treeYearAuto) await guessYear();
+  } catch (e) { if (seq === facesSeq) toast(String(e), true); }
+  if (seq !== facesSeq) return;
+  renderFaceInfo(); renderPeople();
+  await suggestAll(seq);
+}
+// The people already known to be in the photo: labelled faces, remembered without a face found now, and names from the file's tags
+// (only when exactly one person in the tree has that name). They do not count as chosen by hand, so the file's own tags stay.
+async function addRemembered(others) {
+  if (app.peopleTouched || inQueue(app.cur.path)) return;
+  const add = (id, p) => { if (!app.chosen.has(id)) app.chosen.set(id, app.people.find((x) => x.id === id) ?? p); };
+  for (const f of app.faces) if (f.person_id) add(f.person_id, { id: f.person_id, tag: f.person, label: f.person });
+  for (const p of others) add(p.id, p);
+  const path = app.cur.path, m = await invoke("get_photo_meta").catch(() => null);
+  if (!m || app.cur.path !== path) return;
+  for (const k of m.keywords.split(";").map((x) => x.trim().toLowerCase()).filter(Boolean)) {
+    const same = app.people.filter((p) => p.tag.toLowerCase() === k);
+    if (same.length === 1) add(same[0].id, same[0]);
+  }
+}
+$("btnDetect").onclick = () => { if (!app.cur) { toast(t("save.noFile"), true); return; } recognizeFaces(true); };
 async function guessYear() {
   if ($("photoYear").value) return;
   const m = await invoke("get_photo_meta").catch(() => null); if (!m) return;
   const y = await invoke("year_of_text", { text: `${m.date_text} ${m.title} ${m.description}` }).catch(() => null);
   if (y) $("photoYear").value = y;
 }
+async function loadSuggestions(i, seq) {
+  if (app.faces[i]?.person_id || !app.link?.models) return;
+  const s = await invoke("faces_suggest", { index: i, photoYear: +$("photoYear").value || null });
+  if (seq === facesSeq) app.sugs.set(i, s);
+}
+async function suggestAll(seq) {
+  if (!app.link?.ok) return;
+  try { for (let i = 0; i < app.faces.length && seq === facesSeq; i++) await loadSuggestions(i, seq); } catch (e) { if (seq === facesSeq) toast(String(e), true); }
+  if (seq === facesSeq) renderSuggestions();
+}
+// A clicked face: all its suggestions. No face clicked: the best one for every face without a label.
+function renderSuggestions() {
+  const one = app.faceSel >= 0, idx = one ? [app.faceSel] : app.faces.map((_, i) => i);
+  const row = (i, x, k) => `<div class="sug">${one ? "" : `<span class="hint">#${i + 1}</span> `}<button data-i="${i}" data-k="${k}" class="primary">${esc(x.label)}</button> <span class="hint">${Math.round(x.similarity * 100)}% — ${esc(x.verdict)}${x.age != null ? ", " + esc(t("tr.age", { n: x.age })) : ""}</span> <button data-i="${i}" data-rej="${k}" title="${esc(t("tr.notThis"))}">✗</button></div>`;
+  $("faceSug").innerHTML = idx.map((i) => {
+    const s = app.sugs.get(i); if (!s || app.faces[i].person_id) return "";
+    return s.list.slice(0, one ? 5 : 1).map((x, k) => row(i, x, k)).join("")
+      + (one && !s.list.length ? `<div class="hint">${esc(t("tr.noSuggest"))}</div>` : "")
+      + (one && s.skipped ? `<div class="hint">${esc(t("tr.skipped", { n: s.skipped }))}</div>` : "");
+  }).join("");
+}
 async function selectFace(i) {
   app.faceSel = i; renderFaceInfo(); $("faceSug").innerHTML = "";
-  if (app.faces[i].person_id || !app.link?.models) return;
-  try {
-    const year = +$("photoYear").value || null;
-    const s = await invoke("faces_suggest", { index: i, photoYear: year });
-    if (app.faceSel !== i) return;
-    app.sug = s;
-    $("faceSug").innerHTML = (s.list.length ? s.list.map((x, k) => `<div class="sug"><button data-k="${k}" class="primary">${esc(x.label)}</button> <span class="hint">${Math.round(x.similarity * 100)}% — ${esc(x.verdict)}${x.age != null ? ", " + esc(t("tr.age", { n: x.age })) : ""}</span> <button data-rej="${k}" title="${esc(t("tr.notThis"))}">✗</button></div>`).join("") : `<div class="hint">${esc(t("tr.noSuggest"))}</div>`)
-      + (s.skipped ? `<div class="hint">${esc(t("tr.skipped", { n: s.skipped }))}</div>` : "");
-  } catch (e) { $("faceSug").innerHTML = `<div class="hint">${esc(String(e))}</div>`; }
+  const seq = facesSeq;
+  try { await loadSuggestions(i, seq); } catch (e) { if (seq === facesSeq) toast(String(e), true); return; }
+  if (seq === facesSeq && app.faceSel === i) renderSuggestions();
 }
+$("photoYear").onchange = () => suggestAll(facesSeq);
 $("faceSug").addEventListener("click", async (e) => {
-  const k = e.target.dataset.k ?? e.target.dataset.rej; if (k === undefined || !app.sug) return;
-  const s = app.sug.list[+k];
-  if (e.target.dataset.rej !== undefined) { await invoke("faces_reject", { index: app.faceSel, personId: s.person_id }); toast(t("tr.rejected")); selectFace(app.faceSel); return; }
+  const k = e.target.dataset.k ?? e.target.dataset.rej; if (k === undefined) return;
+  const i = +e.target.dataset.i, s = app.sugs.get(i)?.list[+k]; if (!s) return;
+  if (e.target.dataset.rej !== undefined) {
+    const seq = facesSeq;
+    try { await invoke("faces_reject", { index: i, personId: s.person_id }); toast(t("tr.rejected")); await loadSuggestions(i, seq); } catch (x) { toast(String(x), true); }
+    if (seq === facesSeq) renderSuggestions();
+    return;
+  }
   const p = app.people.find((x) => x.id === s.person_id) ?? { id: s.person_id, tag: s.label, label: s.label };
-  app.chosen.set(p.id, p); await assignFace(app.faceSel, p); pushTags(); renderPeople();
+  app.chosen.set(p.id, p); await assignFace(i, p); pushTags(); renderPeople();
 });
 async function assignFace(i, p) {
-  try { app.faces[i] = await invoke("faces_assign", { index: i, personId: p.id }); $("faceSug").innerHTML = ""; renderFaceInfo(); }
+  try { app.faces[i] = await invoke("faces_assign", { index: i, personId: p.id }); renderFaceInfo(); renderSuggestions(); }
   catch (e) { toast(String(e), true); }
 }
-async function unassignFace(i) { app.faces[i] = await invoke("faces_unassign", { index: i }); renderFaceInfo(); }
+async function unassignFace(i) { app.faces[i] = await invoke("faces_unassign", { index: i }); renderFaceInfo(); await loadSuggestions(i, facesSeq).catch(() => {}); renderSuggestions(); }
 $("btnFaceClear").onclick = async () => {
   const f = app.faces[app.faceSel]; if (!f?.person_id) return;
   const pid = f.person_id; await unassignFace(app.faceSel);

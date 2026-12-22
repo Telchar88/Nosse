@@ -91,5 +91,5 @@ const app = {
   presets: [], builtinNames: [],
   prefs: { alsoJpeg: true, addSuffix: false, tiffLzw: true, jpegQuality: 92, syncViews: true, fullPreview: false, skin: "light", autoStraightenCheck: true, autoStraightenApply: true, metaCarry: false, treeId: null, keepPeople: false, treeCopy: false },
   beforeBmp: null, overlay: document.createElement("canvas"),
-  faces: [], faceSel: -1, link: null, trees: [], people: [], chosen: new Map(), treeId: null, personQuery: "", sug: null,
+  faces: [], faceSel: -1, link: null, trees: [], people: [], chosen: new Map(), treeId: null, personQuery: "", sugs: new Map(), showAll: false, facesDone: false, peopleTouched: false,
 };

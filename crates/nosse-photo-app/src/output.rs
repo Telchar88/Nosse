@@ -99,6 +99,21 @@ fn free_target(source: &Path, wanted: &Path) -> PathBuf {
     std::iter::once(wanted.to_path_buf()).chain((2..).map(numbered)).find(|t| usable(t)).unwrap_or_else(|| wanted.to_path_buf())
 }
 
+/// The tags already in the file (or typed by the user) followed by the names that are not among them yet.
+pub fn with_file_tags(path: &Path, edited: Option<&PhotoMeta>, names: Vec<String>) -> Vec<String> {
+    let own = match edited {
+        Some(m) => m.keywords.clone(),
+        None => Exif::from_file(path).map(|x| PhotoMeta::read(&x).keywords).unwrap_or_default(),
+    };
+    let mut out: Vec<String> = own.split(';').map(|k| k.trim().to_string()).filter(|k| !k.is_empty()).collect();
+    for n in names {
+        if !out.iter().any(|o| o.to_lowercase() == n.to_lowercase()) {
+            out.push(n);
+        }
+    }
+    out
+}
+
 /// Saves the current photo at full resolution (rotation, brush and retouch).
 #[tauri::command]
 pub async fn save_current(
@@ -121,6 +136,10 @@ pub async fn save_current(
                     people.push(label.clone());
                 }
             }
+        }
+        // nobody chosen by hand, only faces recognized from memory: the file's own tags stay
+        if s.people_tags.is_none() && !people.is_empty() {
+            people = with_file_tags(&path, s.meta_edit.as_ref(), people);
         }
         let tags = if s.people_tags.is_some() || !people.is_empty() { Some(people) } else { None };
         (path, src, masks, (s.meta_edit.clone(), tags), s.faces.clone(), s.preview_size().unwrap_or((1, 1)))
@@ -269,6 +288,14 @@ pub fn batch_cancel(state: tauri::State<AppState>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rozpoznane_osoby_nie_kasuja_tagow_pliku() {
+        let meta = PhotoMeta { keywords: "Ślub; Jan Nowak".into(), ..Default::default() };
+        let names = vec!["jan nowak".to_string(), "Anna Nowak".to_string()];
+        assert_eq!(with_file_tags(Path::new("brak.jpg"), Some(&meta), names.clone()), ["Ślub", "Jan Nowak", "Anna Nowak"]);
+        assert_eq!(with_file_tags(Path::new("brak.jpg"), None, names.clone()), names);
+    }
 
     #[test]
     fn kopia_jpg_nie_nadpisuje_innego_zdjecia_o_tej_samej_nazwie() {
