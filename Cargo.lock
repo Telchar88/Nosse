@@ -2747,7 +2747,7 @@ dependencies = [
 
 [[package]]
 name = "nosse-app"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2771,7 +2771,7 @@ dependencies = [
 
 [[package]]
 name = "nosse-core"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "serde",
  "serde_json",
@@ -2782,7 +2782,7 @@ dependencies = [
 
 [[package]]
 name = "nosse-db"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2798,7 +2798,7 @@ dependencies = [
 
 [[package]]
 name = "nosse-exif"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "image",
  "serde",
@@ -2807,7 +2807,7 @@ dependencies = [
 
 [[package]]
 name = "nosse-geo"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "serde",
  "serde_json",
@@ -2818,7 +2818,7 @@ dependencies = [
 
 [[package]]
 name = "nosse-import"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "calamine",
  "chrono",
@@ -2834,7 +2834,7 @@ dependencies = [
 
 [[package]]
 name = "nosse-launcher"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "nosse-update",
  "windows",
@@ -2842,7 +2842,7 @@ dependencies = [
 
 [[package]]
 name = "nosse-migrate"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "chrono",
  "nosse-core",
@@ -2855,7 +2855,7 @@ dependencies = [
 
 [[package]]
 name = "nosse-photo-app"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "chrono",
  "image",
@@ -2878,7 +2878,7 @@ dependencies = [
 
 [[package]]
 name = "nosse-photo-core"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "image",
  "nosse-exif",
@@ -2893,7 +2893,7 @@ dependencies = [
 
 [[package]]
 name = "nosse-publish"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "chrono",
  "nosse-update",
@@ -2908,7 +2908,7 @@ dependencies = [
 
 [[package]]
 name = "nosse-publish-app"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "nosse-publish",
  "serde",
@@ -2920,7 +2920,7 @@ dependencies = [
 
 [[package]]
 name = "nosse-sync"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "chrono",
  "nosse-core",
@@ -2936,7 +2936,7 @@ dependencies = [
 
 [[package]]
 name = "nosse-update"
-version = "2.0.8"
+version = "2.0.9"
 dependencies = [
  "base64 0.22.1",
  "p256",

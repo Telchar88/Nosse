@@ -1,0 +1,27 @@
+Nosse 2.0.9
+
+Fixed:
+- People with the same surname, first name and year now get separate folders (e.g. Nowak_Jan_1900_2). Until now they shared one, and changing one person's data could move the other person's files away. Folders already shared in your database are not touched; the program shows a warning.
+- Renaming a person's folder also updates the paths of sources and of other people's files stored in it.
+- When the database cannot be found (a disconnected drive, a renamed folder), Nosse helps you find it instead of silently creating an empty one. Nosse Foto reports the missing database as well.
+- Nosse Foto queue: a photo that is out of reach stays in the list together with its settings instead of disappearing. A damaged queue file is set aside, not overwritten.
+- Nosse Foto: a result saved as JPG from a file in another format (e.g. TIFF) no longer replaces a different photo of the same name; it gets a number.
+- Better protection against harmful content hidden in imported data.
+
+Other:
+- The "About" window shows the license (GPL) and the address of the source code.
+- Updated libraries. JPG files are read slightly more accurately, so the similarity of faces may differ minimally from earlier versions; remembered faces stay valid.
+
+---
+
+Poprawione:
+- Osoby o tym samym nazwisku, imieniu i roku dostają teraz osobne foldery (np. Nowak_Jan_1900_2). Dotąd miały wspólny i zmiana danych jednej osoby mogła przenieść pliki drugiej. Foldery już wspólne w Twojej bazie pozostają nietknięte, a program pokazuje ostrzeżenie.
+- Zmiana nazwy folderu osoby poprawia też ścieżki źródeł i plików innych osób, które w nim leżą.
+- Gdy nie można znaleźć bazy (odłączony dysk, zmieniona nazwa folderu), Nosse pomaga ją wskazać, zamiast po cichu założyć pustą. Nosse Foto też zgłasza brak bazy.
+- Kolejka w Nosse Foto: zdjęcie chwilowo niedostępne zostaje na liście razem z ustawieniami, zamiast znikać. Uszkodzony plik kolejki jest odkładany na bok, a nie nadpisywany.
+- Nosse Foto: wynik zapisany jako JPG z pliku w innym formacie (np. TIFF) nie zastępuje już innego zdjęcia o tej samej nazwie, tylko dostaje numer.
+- Lepsza ochrona przed szkodliwą treścią ukrytą w importowanych danych.
+
+Inne:
+- Okno „O programie” pokazuje licencję (GPL) i adres kodu źródłowego.
+- Aktualizacje bibliotek. Pliki JPG są odczytywane nieco dokładniej, więc podobieństwo twarzy może się minimalnie różnić od wcześniejszych wersji; zapamiętane twarze pozostają ważne.
