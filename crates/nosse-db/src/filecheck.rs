@@ -95,7 +95,7 @@ impl Db {
                 continue;
             }
             let expected = format!("{}/{}", tree_folder, folders::to_db_path(&folders::person_relative_path(&r.first, &r.last, r.year)));
-            if !r.folder.eq_ignore_ascii_case(&expected) && r.folder.to_lowercase() != expected.to_lowercase() {
+            if folders::matching_variant(&r.folder, &expected).is_none() {
                 push(r.id, "folder_name_stale", "info", vec![r.folder.clone(), expected]);
             }
             for sub in folders::SUBFOLDERS {

@@ -354,11 +354,9 @@ async function graphDialog() {
         window.print();
       };
       ov.querySelector("#gSave").onclick = async () => {
-        const path = await window.__TAURI__.dialog.save({ title: t("graph.save"), defaultPath: `${name}.svg`, filters: [{ name: "SVG", extensions: ["svg"] }] });
-        if (!path) return;
         const css = ".glines{fill:none;stroke:#8a8a80;stroke-width:1.4}.gbox rect:first-child{fill:#fff;stroke:#555;stroke-width:1.2}.gbox.spouse rect:first-child{stroke-dasharray:5 3}.gbox.root rect:first-child{stroke:#185fa5;stroke-width:2.4}.stripe{fill:#999}.g-Male .stripe{fill:#5b9bd5}.g-Female .stripe{fill:#e07b9b}.gname{font:600 12px sans-serif;fill:#222}.gyears{font:11px sans-serif;fill:#666}.gmarr line{stroke:#c53030;stroke-width:1.6}.gmarr text{font:10px sans-serif;fill:#c53030}.gfan path,.gfan circle{stroke:#fff;stroke-width:1}.gfan-gap{fill:none;stroke:#999;stroke-dasharray:4 3}.gfan-n{font:600 11px sans-serif;fill:#222;text-anchor:middle}.gfan-y{font:10px sans-serif;fill:#444;text-anchor:middle}.gfan-legend text,.gfan-legend-t{font:12px sans-serif;fill:#222}.gfan-legend-t{font-weight:600}";
         const text = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="${svgInfo.minX} ${svgInfo.minY} ${svgInfo.W} ${svgInfo.H}" width="${svgInfo.W}" height="${svgInfo.H}"><style>${css}</style>${svgInfo.body}</svg>`;
-        await call("save_text_file", { path, text }); toast(t("graph.saved"));
+        if (await call("save_text_file", { title: t("graph.save"), fileName: `${name}.svg`, filterName: "SVG", extension: "svg", text })) toast(t("graph.saved"));
       };
       draw();
     },

@@ -7,7 +7,7 @@
 use nosse_core::AppError;
 use std::path::{Path, PathBuf};
 
-use nosse_core::{extract_year, folders, Gender, Person, Tree};
+use nosse_core::{extract_year, Gender, Person, Tree};
 use nosse_db::Db;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -164,10 +164,10 @@ impl Link {
         p.gender = Gender::parse(&np.gender);
         p.birth_year = np.birth_year;
         p.notes = np.notes.trim().to_string();
-        let rel = folders::to_db_path(
-            &folders::create_person_folders(&self.data_dir, &tree.folder, &p.first_name, &p.last_name, p.birth_year)
-                .map_err(|e| format!("Nie można utworzyć folderu osoby: {e}"))?,
-        );
+        let rel = self
+            .db
+            .create_person_folder(&self.data_dir, &tree.folder, &p.first_name, &p.last_name, p.birth_year, p.id)
+            .map_err(|e| e.to_string())?;
         self.db.insert_person(&p).map_err(|e| e.to_string())?;
         self.db.add_person_to_tree(tree_id, p.id, &rel).map_err(|e| e.to_string())?;
         Ok(person_dto(&p))

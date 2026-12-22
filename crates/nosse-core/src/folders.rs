@@ -112,10 +112,36 @@ pub fn create_person_folders(
     birth_year: Option<i32>,
 ) -> io::Result<PathBuf> {
     let rel = PathBuf::from(sanitize(tree_name)).join(person_relative_path(first_name, last_name, birth_year));
-    for sub in SUBFOLDERS {
-        std::fs::create_dir_all(data_dir.join(&rel).join(sub))?;
-    }
+    create_subfolders(&data_dir.join(&rel))?;
     Ok(rel)
+}
+
+/// Creates the folder (if needed) with its standard subfolders.
+pub fn create_subfolders(folder: &Path) -> io::Result<()> {
+    SUBFOLDERS.iter().try_for_each(|sub| std::fs::create_dir_all(folder.join(sub)))
+}
+
+/// The highest number appended to a folder name. Below 1000, so that a number is never mistaken for a birth year.
+pub const MAX_FOLDER_NUMBER: u32 = 999;
+
+/// The folder of the n-th person with the same data: `base`, `base_2`, `base_3`…
+pub fn numbered_folder(base: &str, n: u32) -> String {
+    if n <= 1 {
+        base.to_string()
+    } else {
+        format!("{base}_{n}")
+    }
+}
+
+/// When `actual` is `base` or its numbered variant (regardless of letter case) — the same variant spelled as in `base`.
+pub fn matching_variant(actual: &str, base: &str) -> Option<String> {
+    let (low, low_base) = (actual.to_lowercase(), base.to_lowercase());
+    let rest = low.strip_prefix(&low_base)?;
+    if rest.is_empty() {
+        return Some(base.to_string());
+    }
+    let n: u32 = rest.strip_prefix('_')?.parse().ok()?;
+    ((2..=MAX_FOLDER_NUMBER).contains(&n) && rest == format!("_{n}")).then(|| numbered_folder(base, n))
 }
 
 #[cfg(test)]
@@ -166,6 +192,16 @@ mod tests {
     #[test]
     fn sciezka() {
         assert_eq!(person_relative_path("Józef", "Wróblewski", Some(1947)), PathBuf::from("Wróblewski/Wróblewski_Józef_1947"));
+    }
+
+    #[test]
+    fn numer_folderu_to_nie_rok() {
+        assert_eq!(numbered_folder("T/N/N_Jan", 1), "T/N/N_Jan");
+        assert_eq!(matching_variant("t/n/n_jan_2", "T/N/N_Jan").as_deref(), Some("T/N/N_Jan_2"));
+        assert_eq!(matching_variant("T/N/N_Jan", "T/N/N_Jan").as_deref(), Some("T/N/N_Jan"));
+        for other in ["T/N/N_Jan_1900", "T/N/N_Jan_1", "T/N/N_Jan_02", "T/N/N_Janina", "T/N/N_J"] {
+            assert_eq!(matching_variant(other, "T/N/N_Jan"), None, "{other}");
+        }
     }
 
     #[test]

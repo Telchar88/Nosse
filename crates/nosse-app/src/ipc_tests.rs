@@ -295,3 +295,124 @@ fn drzewo_w_wybranym_folderze() {
     let imported = trees.as_array().unwrap().iter().find(|t| t["id"] == out["tree_id"]).unwrap();
     assert_eq!(imported["folder"], json!("Import_GED"));
 }
+
+fn save(h: &Harness, tree: &Value, person: Value, is_new: bool) -> Value {
+    h.ok("save_person", json!({ "treeId": tree["id"], "person": person, "isNew": is_new }))
+}
+
+fn jan(year: &str) -> Value {
+    let mut p = person_json("Jan", "Nowak");
+    p["birth_date"] = json!(year);
+    p
+}
+
+fn add_document(h: &Harness, tree: &Value, person: &Value, content: &str) -> String {
+    let src = h.dir.path().join("akt.jpg");
+    std::fs::write(&src, content).unwrap();
+    let m = h.ok(
+        "add_media",
+        json!({ "treeId": tree["id"], "personId": person["id"], "srcPath": src.to_string_lossy(), "kind": "Document", "description": "", "date": "", "certificateType": "None" }),
+    );
+    m["file_path"].as_str().unwrap().to_string()
+}
+
+fn first_file(h: &Harness, person: &Value) -> String {
+    h.ok("list_media", json!({ "personId": person["id"] }))[0]["file_path"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn osoby_o_tych_samych_danych_maja_osobne_foldery() {
+    let h = Harness::new();
+    let tree = h.ok("create_tree", json!({ "name": "T" }));
+    let a = save(&h, &tree, jan("1900"), true)["person"].clone();
+    let b = save(&h, &tree, jan("1900"), true)["person"].clone();
+    let file_a = add_document(&h, &tree, &a, "A");
+    let file_b = add_document(&h, &tree, &b, "B");
+    assert_eq!(file_a, "T/Nowak/Nowak_Jan_1900/dokumenty/akt.jpg");
+    assert_eq!(file_b, "T/Nowak/Nowak_Jan_1900_2/dokumenty/akt.jpg");
+    // the number is not a stale name
+    let issues = h.ok("file_check", json!({ "treeId": tree["id"] }));
+    assert!(issues.as_array().unwrap().is_empty(), "{issues}");
+
+    // changing A moves only A's folder; saving B without a change keeps its number
+    let mut a2 = a.clone();
+    a2["birth_date"] = json!("1901");
+    assert_eq!(save(&h, &tree, a2, false)["warnings"], json!([]));
+    assert_eq!(save(&h, &tree, b.clone(), false)["warnings"], json!([]));
+    assert_eq!(first_file(&h, &a), "T/Nowak/Nowak_Jan_1901/dokumenty/akt.jpg");
+    assert_eq!(first_file(&h, &b), file_b);
+    assert_eq!(std::fs::read(h.data_dir().join(first_file(&h, &a))).unwrap(), b"A");
+    assert_eq!(std::fs::read(h.data_dir().join(&file_b)).unwrap(), b"B");
+
+    // B becomes A's namesake again: the taken name is not touched
+    let mut b2 = b.clone();
+    b2["birth_date"] = json!("1901");
+    save(&h, &tree, b2, false);
+    assert_eq!(first_file(&h, &b), "T/Nowak/Nowak_Jan_1901_2/dokumenty/akt.jpg");
+    assert!(h.data_dir().join(first_file(&h, &b)).is_file() && h.data_dir().join(first_file(&h, &a)).is_file());
+}
+
+/// Databases from earlier versions have folders shared by two people: such a folder is never moved.
+#[test]
+fn wspolny_folder_z_dawnej_bazy_zostaje_na_miejscu() {
+    use tauri::Manager;
+    let h = Harness::new();
+    let tree = h.ok("create_tree", json!({ "name": "T" }));
+    let a = save(&h, &tree, jan("1900"), true)["person"].clone();
+    let b = save(&h, &tree, jan("1900"), true)["person"].clone();
+    let id = |v: &Value| v["id"].as_str().unwrap().parse::<uuid::Uuid>().unwrap();
+    h._app.state::<AppState>().db.lock().unwrap().set_folder_path(id(&tree), id(&b), "T/Nowak/Nowak_Jan_1900").unwrap();
+    let file_b = add_document(&h, &tree, &b, "B");
+    let mut a2 = a.clone();
+    a2["birth_date"] = json!("1901");
+    let r = save(&h, &tree, a2, false);
+    assert_eq!(r["warnings"].as_array().unwrap().len(), 1, "{r}");
+    assert_eq!(first_file(&h, &b), file_b);
+    assert!(h.data_dir().join(file_b).is_file());
+}
+
+#[test]
+fn zmiana_nazwiska_zabiera_pliki_zrodla_i_wpisy_innych_osob() {
+    use tauri::Manager;
+    let h = Harness::new();
+    let tree = h.ok("create_tree", json!({ "name": "T" }));
+    let p = save(&h, &tree, person_json("Ewa", "Lis"), true)["person"].clone();
+    let other = save(&h, &tree, person_json("Adam", "Lis"), true)["person"].clone();
+    let file = add_document(&h, &tree, &p, "C");
+    // another person's record pointing into Ewa's folder
+    {
+        let st = h._app.state::<AppState>();
+        let db = st.db.lock().unwrap();
+        let mut m = db.list_media_files().unwrap().remove(0);
+        m.id = uuid::Uuid::now_v7();
+        m.person_id = other["id"].as_str().unwrap().parse().unwrap();
+        db.add_media_file(&m).unwrap();
+    }
+    let sid = uuid::Uuid::now_v7().to_string();
+    h.ok("save_source", json!({ "source": { "id": sid, "name": "Akt", "file_path": file, "person_id": p["id"] } }));
+    let mut p2 = p.clone();
+    p2["last_name"] = json!("Wilk");
+    assert_eq!(save(&h, &tree, p2, false)["warnings"], json!([]));
+    let expected = "T/Wilk/Wilk_Ewa/dokumenty/akt.jpg";
+    assert!(h.data_dir().join(expected).is_file());
+    assert_eq!(first_file(&h, &p), expected);
+    assert_eq!(first_file(&h, &other), expected);
+    let sources = h.ok("list_sources", json!({})).to_string();
+    assert!(sources.contains(expected) && !sources.contains(&file), "{sources}");
+}
+
+/// The interface must not run foreign scripts nor write text files under a path of its choice.
+#[test]
+fn zabezpieczenia_interfejsu() {
+    for conf in [include_str!("../tauri.conf.json"), include_str!("../../nosse-photo-app/tauri.conf.json")] {
+        let v: Value = serde_json::from_str(conf).unwrap();
+        let csp = v["app"]["security"]["csp"].as_str().expect("CSP jest ustawione");
+        assert!(csp.contains("script-src 'self';") && csp.contains("default-src 'self';"), "{csp}");
+    }
+    let h = Harness::new();
+    let target = h.dir.path().join("x.bat");
+    assert!(h.call("save_text_file", json!({ "path": target.to_string_lossy(), "text": "x" })).is_err());
+    let args = json!({ "title": "", "fileName": "x.bat", "filterName": "", "extension": "bat", "text": "x" });
+    assert!(h.call("save_text_file", args).is_err());
+    assert!(!target.exists());
+}

@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use nosse_core::{folders, Relation, RelationKind, Residence, Tree};
+use nosse_core::{Relation, RelationKind, Residence, Tree};
 use nosse_db::Db;
 use uuid::Uuid;
 
@@ -46,14 +46,14 @@ pub fn commit(db: &Db, data_dir: &Path, tree: &Tree, src: &ImportSource, selecte
         }
         let person = ip.to_person();
         db.insert_person(&person)?;
-        let folder = match folders::create_person_folders(data_dir, &tree.folder, &person.first_name, &person.last_name, person.birth_year)
-        {
-            Ok(rel) => folders::to_db_path(&rel),
-            Err(e) => {
-                res.warnings.push(format!("{}: nie udało się utworzyć folderu ({e}).", ip.display_name()));
-                String::new()
-            }
-        };
+        let folder =
+            match db.create_person_folder(data_dir, &tree.folder, &person.first_name, &person.last_name, person.birth_year, person.id) {
+                Ok(rel) => rel,
+                Err(e) => {
+                    res.warnings.push(format!("{}: nie udało się utworzyć folderu ({e}).", ip.display_name()));
+                    String::new()
+                }
+            };
         db.add_person_to_tree(tree.id, person.id, &folder)?;
         if !ip.source_id.is_empty() {
             db.set_gedcom_id(tree.id, person.id, &ip.source_id)?;

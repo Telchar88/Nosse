@@ -41,7 +41,7 @@ async function issueListDialog({ title, command, prefix, hint, repairable = [] }
       if (repairBtn) repairBtn.onclick = async () => {
         if (!picked || !repairable.includes(picked.code)) return;
         const issue = picked;
-        const ok = await askConfirm(t("fck.repairTitle"), t("fck.confirm." + issue.code, Object.fromEntries(issue.args.map((a, n) => ["a" + n, a]))), t("fck.repairGo"));
+        const ok = await askConfirm(t("fck.repairTitle"), t("fck.confirm." + issue.code, Object.fromEntries(issue.args.map((a, n) => ["a" + n, esc(a)]))), t("fck.repairGo"));
         if (!ok) return;
         try {
           const r = await invoke("file_repair", { treeId: state.treeId, personId: issue.person_id, code: issue.code, args: issue.args });

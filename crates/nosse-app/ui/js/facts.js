@@ -201,7 +201,7 @@ function factsPane(ov, person, afterChange) {
   const draw = () => {
     body.innerHTML = facts.map((f) => {
       const m = f.owner === "marriage";
-      const kind = m ? `${eventLabel("Marriage")} — ${f.other_person?.name ?? ""}${f.certified ? ` <span class="badge">${esc(t("badge.marriageCert"))}</span>` : ""}` : esc(eventLabel(f.kind));
+      const kind = m ? `${eventLabel("Marriage")} — ${esc(f.other_person?.name)}${f.certified ? ` <span class="badge">${esc(t("badge.marriageCert"))}</span>` : ""}` : esc(eventLabel(f.kind));
       return `<tr data-id="${key(f)}" class="${key(f) === sel ? "sel" : ""} ${m ? "fact-marriage" : ""}"><td>${kind}</td><td title="${esc(f.date)}">${esc(f.date)}</td><td title="${esc(f.place)}">${esc(f.place)}</td><td title="${esc(partsText(f))}">${esc(partsText(f))}</td><td title="${esc(f.source_name)}">${esc(f.source_name)}</td></tr>`;
     }).join("");
     empty.style.display = facts.length ? "none" : "block";

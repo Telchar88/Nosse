@@ -138,8 +138,36 @@ pub async fn sync_apply(state: tauri::State<'_, AppState>, path: String, decisio
     })
 }
 
-/// Writes text to a file (the comparison report).
+/// Saves text (the comparison report, the tree drawing) where the user points in the save window; `false` = cancelled.
+/// The window is opened HERE and the interface never passes a path, so a script in the interface cannot write files on its own.
 #[tauri::command]
-pub fn save_text_file(path: String, text: String) -> Res<()> {
-    std::fs::write(path, text).map_err(err)
+pub async fn save_text_file<R: tauri::Runtime>(
+    window: tauri::WebviewWindow<R>,
+    title: String,
+    file_name: String,
+    filter_name: String,
+    extension: String,
+    text: String,
+) -> Res<bool> {
+    use tauri_plugin_dialog::DialogExt;
+    if !["txt", "svg"].contains(&extension.as_str()) {
+        return Err(format!("Niedozwolony rodzaj pliku: {extension}").into());
+    }
+    let picked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title(title)
+        .set_file_name(file_name)
+        .add_filter(filter_name, &[extension.as_str()])
+        .blocking_save_file();
+    let Some(picked) = picked else { return Ok(false) };
+    let mut path = picked.into_path().map_err(err)?;
+    if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case(&extension)) {
+        let mut name = path.into_os_string();
+        name.push(format!(".{extension}"));
+        path = name.into();
+    }
+    std::fs::write(path, text).map_err(err)?;
+    Ok(true)
 }

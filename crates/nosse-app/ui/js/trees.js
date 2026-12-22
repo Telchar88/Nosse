@@ -144,8 +144,8 @@ async function syncWithPack(given) {
   const res = await openDialog({
     title: t("sync.title"), wide: true, bodyHtml: nothing ? body + `<p style="margin-top:12px"><b>${esc(t("sync.nothing"))}</b></p>` : body,
     buttons: [{ id: "report", label: t("sync.saveReport"), action: async () => {
-        const out = await window.__TAURI__.dialog.save({ title: t("sync.reportTitle"), defaultPath: t("sync.reportFile"), filters: [{ name: t("sync.textFilter"), extensions: ["txt"] }] });
-        if (out) { await call("save_text_file", { path: out, text: planReport(plan) }); toast(t("sync.reportSaved")); }
+        const saved = await call("save_text_file", { title: t("sync.reportTitle"), fileName: t("sync.reportFile"), filterName: t("sync.textFilter"), extension: "txt", text: planReport(plan) });
+        if (saved) toast(t("sync.reportSaved"));
         throw new Error("stay");   // the window stays open
       } },
       { id: "no", label: t("common.close") },

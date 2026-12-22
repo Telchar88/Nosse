@@ -16,6 +16,7 @@ mod listing;
 mod mediascan;
 mod merge_person;
 mod migrate;
+mod personfolder;
 mod places;
 pub mod pointer;
 mod rawsync;

@@ -101,7 +101,7 @@ async function treeRestore() {
   if (!path) return;
   let name;
   try { name = await invoke("tree_zip_name", { path }); } catch (e) { toast(String(e), true); return; }
-  const ok = await askConfirm(t("tz.restoreTitle"), t("tz.restoreAsk", { name }), t("tz.restoreGo"));
+  const ok = await askConfirm(t("tz.restoreTitle"), t("tz.restoreAsk", { name: esc(name) }), t("tz.restoreGo"));
   if (!ok) return;
   toast(t("tz.working"));
   const r = await call("import_tree_zip", { path });

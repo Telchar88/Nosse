@@ -341,24 +341,6 @@ impl Db {
         Ok(())
     }
 
-    /// After a person's folder is renamed: updates their file paths (prefix `old` -> `new`).
-    pub fn rename_media_prefix(&self, person_id: Uuid, old: &str, new: &str) -> Result<usize> {
-        let old_prefix = format!("{old}/");
-        let mut n = 0;
-        for m in self.list_person_media(person_id)? {
-            if let Some(rest) = m.file_path.strip_prefix(&old_prefix) {
-                let path = format!("{new}/{rest}");
-                let hash = sha_hex(&[&path, &m.kind, &m.description, &m.date, &m.certificate_type, &m.sha256]);
-                self.conn.execute(
-                    "UPDATE media_files SET file_path = ?2, modified_at = ?3, hash = ?4 WHERE id = ?1",
-                    params![m.id.to_string(), path, now(), hash],
-                )?;
-                n += 1;
-            }
-        }
-        Ok(n)
-    }
-
     // ---------- files ----------
 
     pub fn list_person_media(&self, person_id: Uuid) -> Result<Vec<MediaFile>> {

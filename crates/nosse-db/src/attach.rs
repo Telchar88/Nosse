@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use nosse_core::{files, folders, MediaFile};
+use nosse_core::{files, MediaFile};
 use uuid::Uuid;
 
 use crate::repo::{Db, DbError, Result};
@@ -66,10 +66,8 @@ impl Db {
         let mut primary = 0;
         for (tree, rel) in self.person_trees(person_id)? {
             let rel = if rel.is_empty() {
-                let r = folders::to_db_path(
-                    &folders::create_person_folders(data_dir, &tree.folder, &person.first_name, &person.last_name, person.birth_year)
-                        .map_err(|e| DbError::Invalid(format!("Nie można utworzyć folderu osoby: {e}")))?,
-                );
+                let r =
+                    self.create_person_folder(data_dir, &tree.folder, &person.first_name, &person.last_name, person.birth_year, person_id)?;
                 self.set_folder_path(tree.id, person_id, &r)?;
                 r
             } else {

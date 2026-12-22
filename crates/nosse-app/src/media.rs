@@ -6,7 +6,7 @@ use nosse_core::AppError;
 use std::path::PathBuf;
 
 use base64::Engine;
-use nosse_core::{files, folders, MediaFile};
+use nosse_core::{files, MediaFile};
 use serde::Serialize;
 use tauri_plugin_opener::OpenerExt;
 use uuid::Uuid;
@@ -62,9 +62,9 @@ pub async fn add_media(
     let mut primary = 0;
     for (tree, rel) in db.person_trees(person_id).map_err(err)? {
         let rel = if rel.is_empty() {
-            let r = folders::create_person_folders(&state.data_dir, &tree.folder, &person.first_name, &person.last_name, person.birth_year)
+            let r = db
+                .create_person_folder(&state.data_dir, &tree.folder, &person.first_name, &person.last_name, person.birth_year, person_id)
                 .map_err(err)?;
-            let r = folders::to_db_path(&r);
             db.set_folder_path(tree.id, person_id, &r).map_err(err)?;
             r
         } else {

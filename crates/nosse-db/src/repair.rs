@@ -123,7 +123,15 @@ impl Db {
             move_file(&src, &dest).map_err(|e| bad(format!("Nie można przenieść pliku: {e}")))?;
         }
         row.fields.insert("file_path".into(), Some(new_rel.clone()));
-        if let Err(e) = self.raw_upsert("media_files", &row) {
+        let written = self.with_transaction(|db| {
+            db.raw_upsert("media_files", &row)?;
+            if shared {
+                Ok(()) // the original stays, so sources pointing at it are still right
+            } else {
+                db.repoint_sources_of_file(data_dir, path, &new_rel)
+            }
+        });
+        if let Err(e) = written {
             // the database did not accept the new path — the file goes back so the record does not point at nothing
             if shared {
                 let _ = fs::remove_file(&dest);
@@ -146,15 +154,11 @@ impl Db {
         let tree_folder = self.list_trees()?.into_iter().find(|t| t.id == tree_id).map(|t| t.folder).unwrap_or_default();
         let new = format!("{}/{}", tree_folder, folders::to_db_path(&folders::person_relative_path(&first, &last, year)));
         safe(&new)?;
+        let new = folders::matching_variant(&old, &new).unwrap_or(new); // a numbered folder keeps its number
         if old == new {
             return Err(bad("Nazwa folderu jest już aktualna — odśwież kontrolę."));
         }
-        let sharing: i64 = self.conn.query_row(
-            "SELECT COUNT(*) FROM tree_persons WHERE lower(folder_path) = lower(?1) AND deleted_at IS NULL",
-            [&old],
-            |r| r.get(0),
-        )?;
-        if sharing > 1 {
+        if self.folder_used_by_others(&old, person_id)? {
             return Err(bad("Ten folder jest wspólny dla kilku osób o identycznych danych — zmiana nazwy zmieszałaby ich dokumenty."));
         }
         let (src, dest) = (data_dir.join(&old), data_dir.join(&new));
@@ -165,28 +169,7 @@ impl Db {
         if dest.exists() && !case_only {
             return Err(bad(format!("Folder docelowy już istnieje (zajęty przez inną osobę?): {new}")));
         }
-        fs::create_dir_all(dest.parent().unwrap()).map_err(|e| bad(format!("Nie można utworzyć folderu: {e}")))?;
-        fs::rename(&src, &dest).map_err(|e| bad(format!("Nie można zmienić nazwy folderu: {e}")))?;
-        // the database: the person's folder and the paths of their files (on error we go back to the old name)
-        let db_part = self.with_transaction(|db| {
-            db.set_folder_path(tree_id, person_id, &new)?;
-            let prefix = format!("{}/", old.to_lowercase());
-            for mut row in db.raw_rows("media_files")? {
-                if row.deleted_at.is_some() || row.fields["person_id"].as_deref() != Some(&person_id.to_string()) {
-                    continue;
-                }
-                let p = row.fields["file_path"].clone().unwrap_or_default();
-                if p.to_lowercase().starts_with(&prefix) {
-                    row.fields.insert("file_path".into(), Some(format!("{new}/{}", &p[prefix.len()..])));
-                    db.raw_upsert("media_files", &row)?;
-                }
-            }
-            Ok(())
-        });
-        if let Err(e) = db_part {
-            let _ = fs::rename(&dest, &src);
-            return Err(e);
-        }
+        self.move_person_folder(data_dir, tree_id, person_id, &old, &new)?;
         Ok(format!("Zmieniono nazwę folderu: {old} → {new}"))
     }
 }

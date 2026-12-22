@@ -38,11 +38,33 @@ fn naprawy_kontroli_plikow_dzialaja_pojedynczo_i_nie_niszcza() {
     fs::create_dir_all(data.join("Obce/dokumenty")).unwrap();
     fs::write(data.join("Obce/dokumenty/akt.pdf"), b"PDF").unwrap();
     add_media(&db, &p, "Obce/dokumenty/akt.pdf", "Document");
+    let mut source = nosse_core::facts::SourceRecord {
+        id: Uuid::now_v7(),
+        name: "Akt".into(),
+        kind: "Document".into(),
+        file_path: "Obce/dokumenty/akt.pdf".into(),
+        url: String::new(),
+        notes: String::new(),
+        person_id: Some(p.id),
+        repository: String::new(),
+        reference: String::new(),
+        accessed_at: String::new(),
+    };
+    db.save_source(&source).unwrap();
+    source.id = Uuid::now_v7();
+    source.file_path = "E:/skany/akt.pdf".into(); // a scan outside the data directory: never touched
+    db.save_source(&source).unwrap();
+    let source_paths = |db: &Db| {
+        let mut v: Vec<String> = db.list_sources().unwrap().into_iter().map(|s| s.source.file_path).collect();
+        v.sort();
+        v
+    };
     let i = has(&db, "file_outside_folder").expect("wykryty");
     let msg = db.repair_file_issue(tree.id, p.id, i.code, &i.args, data).unwrap();
     assert!(msg.starts_with("Przeniesiono"));
     assert!(data.join(format!("{rel}/dokumenty/akt.pdf")).is_file());
     assert!(!data.join("Obce/dokumenty/akt.pdf").exists());
+    assert_eq!(source_paths(&db), ["Drzewo/Nowak/Nowak_Jan_1900/dokumenty/akt.pdf", "E:/skany/akt.pdf"]);
     assert!(has(&db, "file_outside_folder").is_none());
     // repairing the same (stale) item again is refused
     assert!(db.repair_file_issue(tree.id, p.id, "file_outside_folder", &i.args, data).is_err());
@@ -75,6 +97,7 @@ fn naprawy_kontroli_plikow_dzialaja_pojedynczo_i_nie_niszcza() {
     let new_rel = i.args[1].clone();
     assert!(data.join(&new_rel).join("dokumenty/a.pdf").is_file());
     assert!(!data.join(&rel).exists());
+    assert!(source_paths(&db).contains(&format!("{new_rel}/dokumenty/akt.pdf")), "źródło idzie za folderem");
     assert!(db.list_media_files().unwrap().iter().any(|m| m.person_id == p.id && m.file_path == format!("{new_rel}/dokumenty/a.pdf")));
     assert!(has(&db, "folder_name_stale").is_none());
 

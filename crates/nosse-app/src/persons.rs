@@ -76,14 +76,20 @@ pub fn save_person(state: tauri::State<AppState>, tree_id: Uuid, mut person: Per
     if is_new {
         db.insert_person(&person).map_err(err)?;
         let tree = db.list_trees().map_err(err)?.into_iter().find(|t| t.id == tree_id).ok_or(AppError::code("tree.missing"))?;
-        let rel =
-            match folders::create_person_folders(&state.data_dir, &tree.folder, &person.first_name, &person.last_name, person.birth_year) {
-                Ok(rel) => folders::to_db_path(&rel),
-                Err(e) => {
-                    warnings.push(format!("Osoba zapisana, ale nie udało się utworzyć folderu: {e}"));
-                    String::new()
-                }
-            };
+        let rel = match db.create_person_folder(
+            &state.data_dir,
+            &tree.folder,
+            &person.first_name,
+            &person.last_name,
+            person.birth_year,
+            person.id,
+        ) {
+            Ok(rel) => rel,
+            Err(e) => {
+                warnings.push(format!("Osoba zapisana, ale nie udało się utworzyć folderu: {e}"));
+                String::new()
+            }
+        };
         db.add_person_to_tree(tree_id, person.id, &rel).map_err(err)?;
     } else {
         db.update_person(&person).map_err(err)?;
@@ -91,56 +97,25 @@ pub fn save_person(state: tauri::State<AppState>, tree_id: Uuid, mut person: Per
             if old_rel.is_empty() {
                 continue;
             }
-            let new_rel =
-                PathBuf::from(&tree.folder).join(folders::person_relative_path(&person.first_name, &person.last_name, person.birth_year));
-            let new_db = folders::to_db_path(&new_rel);
-            if new_db == old_rel {
+            let base = folders::to_db_path(&PathBuf::from(&tree.folder).join(folders::person_relative_path(
+                &person.first_name,
+                &person.last_name,
+                person.birth_year,
+            )));
+            let new_rel = match folders::matching_variant(&old_rel, &base) {
+                Some(same) => same, // still the right name (at most a different letter case)
+                None => db.free_person_folder(&base, person.id).map_err(err)?,
+            };
+            if new_rel == old_rel {
                 continue;
             }
-            let (from, to) = (state.data_dir.join(&old_rel), state.data_dir.join(&new_rel));
-            // a mere change of letter case (Windows: the "same" folder) — we move through a temporary name
-            let case_only = new_db.to_lowercase() == old_rel.to_lowercase();
-            if case_only && from.exists() {
-                let tmp = from.with_file_name(format!(
-                    "{}.zmiana_nazwy",
-                    from.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
-                ));
-                match std::fs::rename(&from, &tmp).and_then(|_| std::fs::rename(&tmp, &to)) {
-                    Ok(()) => {
-                        db.set_folder_path(tree.id, person.id, &new_db).map_err(err)?;
-                        db.rename_media_prefix(person.id, &old_rel, &new_db).map_err(err)?;
-                    }
-                    Err(e) => {
-                        if tmp.exists() && !from.exists() {
-                            let _ = std::fs::rename(&tmp, &from);
-                        }
-                        warnings.push(format!("Nie udało się zmienić nazwy folderu w drzewie „{}”: {e}", tree.name));
-                    }
-                }
+            let case_only = new_rel.to_lowercase() == old_rel.to_lowercase();
+            if !case_only && state.data_dir.join(&new_rel).exists() {
+                warnings.push(format!("Folder „{new_rel}” już istnieje; folder osoby w drzewie „{}” zostaje pod starą nazwą.", tree.name));
                 continue;
             }
-            if to.exists() {
-                warnings.push(format!(
-                    "Folder „{}” już istnieje; folder osoby w drzewie „{}” zostaje pod starą nazwą.",
-                    new_rel.display(),
-                    tree.name
-                ));
-                continue;
-            }
-            let moved = to.parent().map(std::fs::create_dir_all).transpose().and_then(|_| {
-                if from.exists() {
-                    std::fs::rename(&from, &to)
-                } else {
-                    Ok(())
-                }
-            });
-            match moved {
-                Ok(()) => {
-                    db.set_folder_path(tree.id, person.id, &new_db).map_err(err)?;
-                    // the paths of the person's files in this folder must follow the folder
-                    db.rename_media_prefix(person.id, &old_rel, &new_db).map_err(err)?;
-                }
-                Err(e) => warnings.push(format!("Nie udało się przenieść folderu w drzewie „{}”: {e}", tree.name)),
+            if let Err(e) = db.move_person_folder(&state.data_dir, tree.id, person.id, &old_rel, &new_rel) {
+                warnings.push(format!("Folder osoby w drzewie „{}” zostaje bez zmian: {e}", tree.name));
             }
         }
     }
