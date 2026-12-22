@@ -297,6 +297,7 @@
   "help.about": "Über",
   "about.version": "Version {v}",
   "about.text": "Retusche alter Fotos und Scans. Teil der Nosse-Programmfamilie.",
+  "about.license": "Freie Software unter der GNU General Public License, Version 3 oder später (GPL-3.0-or-later). Ohne jegliche Gewährleistung. Quellcode: github.com/Telchar88/Nosse",
   "help.text": "1. Wählen Sie den Quellordner (Fotos) und den Zielordner (wohin die korrigierten Dateien gelangen).\n2. Klicken Sie in der Liste auf eine Datei: links das Original, rechts das retuschierte Ergebnis.\n3. Wählen Sie eine Voreinstellung oder stellen Sie die Regler ein. Die Reihenfolge der Schritte ist fest: zuerst Schäden (Flecken, Knicke), dann Rauschentfernung, Klarheit, Helligkeit und Kontrast, zuletzt Schärfen.\n4. Der Pinsel (Strg+2) korrigiert einzelne Stellen: einen Fleck entfernen, glätten, aufhellen oder abdunkeln.\n5. „Speichern“ verarbeitet das Foto in voller Auflösung. „Den ganzen Ordner verarbeiten“ wendet dieselben Einstellungen auf alle Dateien an.\n\nDie Vorschau wird auf einer verkleinerten Kopie berechnet (Geschwindigkeit); die Bereinigungswirkung in der gespeicherten Datei kann leicht abweichen – prüfen Sie sie mit „Vorschau in voller Auflösung“.\nDas Original wird nie verändert, außer Sie wählen denselben Ordner ohne „_retusz“ (das Programm warnt Sie).",
   "tr.yearTip": "Das Jahr des Fotos beschränkt die Vorschläge auf Personen, die in diesem Jahr lebten",
   "err.tree.missing": "Kein solcher Stammbaum.",

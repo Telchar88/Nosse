@@ -213,7 +213,8 @@ function showAbout() {
       <div class="name">Nosse</div>
       <div class="ver">${esc(t("about.version", { v: appInfo.version }))}</div>
       <p>${esc(t("about.desc"))}</p>
-      <p class="hint">${esc(t("about.platform"))}</p></div>`,
+      <p class="hint">${esc(t("about.platform"))}</p>
+      <p class="hint">${esc(t("about.license"))}</p></div>`,
     buttons: [{ id: "ok", label: t("about.close"), cls: "primary" }],
   });
 }

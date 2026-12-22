@@ -154,5 +154,5 @@ async function showHelp() {
 }
 async function showAbout() {
   const inf = await invoke("info").catch(() => ({ version: "?" }));
-  await openDialog({ title: t("help.about"), bodyHtml: `<div class="about"><img class="runes" src="img/telchar_runes.png" alt=""><div class="name">Nosse Foto</div><div class="ver">${esc(t("about.version", { v: inf.version }))}</div><p>${esc(t("about.text"))}</p></div>`, buttons: [{ id: "ok", label: t("close"), cls: "primary" }] });
+  await openDialog({ title: t("help.about"), bodyHtml: `<div class="about"><img class="runes" src="img/telchar_runes.png" alt=""><div class="name">Nosse Foto</div><div class="ver">${esc(t("about.version", { v: inf.version }))}</div><p>${esc(t("about.text"))}</p><p class="hint">${esc(t("about.license"))}</p></div>`, buttons: [{ id: "ok", label: t("close"), cls: "primary" }] });
 }

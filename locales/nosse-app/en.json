@@ -113,6 +113,7 @@
   "about.version": "Version {v}",
   "about.desc": "An application for keeping family trees: people, families, residences, documents and data exchange between computers.",
   "about.platform": "Lead version: Windows. The Linux version follows Windows.",
+  "about.license": "Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later). It comes with no warranty. Source code: github.com/Telchar88/Nosse",
   "about.close": "Close",
   "f.last": "Surname",
   "f.first": "First name(s)",

@@ -113,6 +113,7 @@
   "about.version": "Version {v}",
   "about.desc": "Eine Anwendung zur Führung von Stammbäumen: Personen, Familien, Wohnorte, Dokumente und Datenaustausch zwischen Computern.",
   "about.platform": "Leitversion: Windows. Die Linux-Version folgt der Windows-Version.",
+  "about.license": "Freie Software unter der GNU General Public License, Version 3 oder später (GPL-3.0-or-later). Ohne jegliche Gewährleistung. Quellcode: github.com/Telchar88/Nosse",
   "about.close": "Schließen",
   "f.last": "Nachname",
   "f.first": "Vorname(n)",
