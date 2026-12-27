@@ -11,6 +11,9 @@ ignore = [
     { id = "RUSTSEC-2026-0371", reason = "zbus_names - zależność Tauri (tylko Linux), brak bezpiecznego zamiennika" },
     { id = "RUSTSEC-2026-0370", reason = "zvariant - zależność Tauri (tylko Linux), brak bezpiecznego zamiennika" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive - zależność Tauri (tylko Linux), brak bezpiecznego zamiennika" },
+    # To JEST luka (zerwanie łączności z D-Bus), ale w kodzie, którego nie wywołujemy: tauri-plugin-opener używa zbus tylko w
+    # reveal_item_in_dir. Nie używać tej funkcji, dopóki wpis istnieje; usunąć go, gdy wtyczka przejdzie na zbus >= 6.9.
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5 - tylko Linux, przez tauri-plugin-opener (reveal_item_in_dir, u nas nieużywane); wtyczka 2.7.3 wymaga zbus 5" },
     { id = "RUSTSEC-2026-0543", reason = "chrono - biblioteka bez opiekuna, ale bez znanej luki; brak bezpiecznego zamiennika (używana tylko do dat i czasu w bazie)" },
 ]
 
