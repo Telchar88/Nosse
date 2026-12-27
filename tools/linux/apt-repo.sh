@@ -117,6 +117,6 @@ gpgv --quiet --keyring "$WORK/key.gpg" Release.gpg Release 2>/dev/null || die "T
 
 rm -rf "$OUT"
 mkdir -p "$(dirname "$OUT")"
-mv "$REPO" "$OUT"
+cp -r "$REPO" "$OUT"  # not mv: on a Windows disk (WSL) it complains about permissions
 say "Ready: $OUT"
 ls -l "$OUT" | sed 1d
