@@ -18,8 +18,9 @@ fn ksiega_zaklada_sie_odswieza_i_pamieta_miejsce_a_zakladka_stop_jest_jedna() {
     db.scan_book_position(&b.id, "a2.jpg", 1).unwrap();
 
     // opening again: one file added, one vanished; the position from the previous session remembered
-    let b2 = db.scan_book_open("d:/ksiegi/m", "inna nazwa", &names(&["a1.jpg", "a2.jpg", "a11.jpg"])).unwrap();
-    assert_eq!(b2.id, b.id, "ta sama księga, wielkość liter w ścieżce bez znaczenia");
+    let again = if cfg!(target_os = "linux") { "D:/Ksiegi/M" } else { "d:/ksiegi/m" };
+    let b2 = db.scan_book_open(again, "inna nazwa", &names(&["a1.jpg", "a2.jpg", "a11.jpg"])).unwrap();
+    assert_eq!(b2.id, b.id, "ta sama księga; w Windows wielkość liter w ścieżce bez znaczenia");
     assert!(!b2.is_new);
     assert_eq!((b2.added, b2.missing), (1, 1));
     assert_eq!(b2.resume_file.as_deref(), Some("a2.jpg"));
@@ -49,4 +50,6 @@ fn ksiega_zaklada_sie_odswieza_i_pamieta_miejsce_a_zakladka_stop_jest_jedna() {
 
     db.scan_book_rename(&b.id, "Nowa nazwa").unwrap();
     assert_eq!(db.list_scan_books().unwrap()[0].name, "Nowa nazwa");
+    // on Linux a folder differing only in letter case is another book
+    assert_eq!(db.scan_book_open("D:/Ksiegi/m", "m", &names(&["a1.jpg"])).unwrap().is_new, cfg!(target_os = "linux"));
 }

@@ -8,7 +8,7 @@ use nosse_core::AppError;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use nosse_core::{extract_year, Person};
+use nosse_core::{extract_year, files::path_key, Person};
 use nosse_photo_core::faces::{self, Face};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -145,8 +145,7 @@ struct Known {
 const SAME_PHOTO: f32 = 0.95;
 
 fn same_path(a: &str, b: &str) -> bool {
-    let n = |p: &str| p.replace('/', "\\").to_lowercase();
-    n(a) == n(b)
+    path_key(a) == path_key(b)
 }
 
 /// "x,y,w,h" of a confirmed face; the program from before Nosse Foto used a preview of the same size.
@@ -765,7 +764,10 @@ mod tests {
         let (a, b) = (link.create_person(&new("Anna"), tree.id).unwrap(), link.create_person(&new("Jan"), tree.id).unwrap());
         let photo = tmp.path().join("Foto.jpg");
         std::fs::write(&photo, b"DANE").unwrap();
-        let file = photo.to_string_lossy().to_uppercase().replace('\\', "/");
+        let mut file = photo.to_string_lossy().replace('\\', "/");
+        if cfg!(windows) {
+            file = file.to_uppercase(); // letter case in the path does not matter there
+        }
         let add = |id: &str, v: &[f32], src: &str, bx: &str| {
             link.db.add_face_embedding(id, faces::MODEL_NAME, v, 0.9, src, bx, "Nosse Foto 2.0.9", false).unwrap()
         };

@@ -5,10 +5,10 @@
 //! into a list. It checks: a file missing on disk, a file outside its person's folder, a missing person folder,
 //! a folder name out of date relative to the person's data (cosmetic), and files in a person's folder with no database record.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::Path;
 
-use nosse_core::folders;
+use nosse_core::{files, folders};
 use uuid::Uuid;
 
 use crate::consistency::Issue;
@@ -64,13 +64,10 @@ impl Db {
         };
 
         // Files registered in the database (the whole database: the same file can be attached to people from different trees).
-        let mut registered: HashSet<String> = HashSet::new();
         let mut st = self.conn.prepare("SELECT person_id, file_path FROM media_files WHERE deleted_at IS NULL")?;
         let media: Vec<(Uuid, String)> =
             st.query_map([], |r| Ok((uuid_of(r.get(0)?), r.get::<_, String>(1)?)))?.collect::<std::result::Result<_, _>>()?;
-        for (_, path) in &media {
-            registered.insert(path.to_lowercase());
-        }
+        let registered: files::KnownPaths = media.iter().map(|(_, path)| path).collect();
         for (person, path) in &media {
             if !names.contains_key(person) {
                 continue; // a file of a person outside this tree
@@ -102,7 +99,7 @@ impl Db {
                 let Ok(rd) = std::fs::read_dir(dir.join(sub)) else { continue };
                 for e in rd.flatten().filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false)) {
                     let rel = format!("{}/{}/{}", r.folder, sub, e.file_name().to_string_lossy());
-                    if !registered.contains(&rel.to_lowercase()) {
+                    if !registered.contains(data_dir, &rel) {
                         push(r.id, "file_unregistered", "info", vec![rel]);
                     }
                 }

@@ -8,6 +8,6 @@ Projekt przechodzi z prywatnego programu do otwartego. Kolejność (bez terminó
 4. **CI/CD** — GitHub Actions (build, testy, lint, audyt zależności), powtarzalne wydania z podpisem.
 5. **Produkt przed 1.0** — wybór folderu drzewa, dane domyślnie w Dokumentach, pierwsze uruchomienie, migracja z wersji C#, kompletne tłumaczenia.
 6. **Dystrybucja** — podpis cyfrowy (SignPath Foundation dla projektów open source), `winget`.
-7. **Linux** — po ustabilizowaniu wersji Windows.
+7. **Linux** — budowanie i testy razem z wersją Windows (zrobione); dalej pakiet `.deb` i repozytorium APT.
 
 Projekt jest rozwijany bez presji czasu; zgłoszenia błędów i uwagi użytkowników są mile widziane po opublikowaniu repozytorium.

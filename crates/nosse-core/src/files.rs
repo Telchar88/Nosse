@@ -29,6 +29,48 @@ pub fn guess_kind(file_name: &str) -> &'static str {
     }
 }
 
+/// The key under which a path on THIS computer is compared: Windows and macOS ignore letter case, on Linux `A.jpg` and `a.jpg`
+/// are two files.
+pub fn path_key(path: &str) -> String {
+    if cfg!(any(windows, target_os = "macos")) {
+        path.replace('/', "\\").to_lowercase()
+    } else {
+        path.to_string()
+    }
+}
+
+/// Paths registered in the database, asked about files found on the disk.
+#[derive(Default)]
+pub struct KnownPaths(std::collections::HashMap<String, Vec<String>>);
+
+impl KnownPaths {
+    pub fn insert(&mut self, rel: &str) {
+        self.0.entry(rel.to_lowercase()).or_default().push(rel.to_string());
+    }
+
+    /// Whether the file `rel` is registered. A spelling that differs only in letter case is a different file only when the disk
+    /// really holds both; otherwise it is the same one (Windows, or data brought from Windows).
+    pub fn contains(&self, data_dir: &Path, rel: &str) -> bool {
+        let Some(spellings) = self.0.get(&rel.to_lowercase()) else { return false };
+        if spellings.iter().any(|s| s == rel) {
+            return true;
+        }
+        let this = data_dir.join(rel).canonicalize().ok();
+        spellings.iter().any(|s| match data_dir.join(s).canonicalize() {
+            Ok(other) => this.as_ref() == Some(&other),
+            Err(_) => true,
+        })
+    }
+}
+
+impl<S: AsRef<str>> FromIterator<S> for KnownPaths {
+    fn from_iter<I: IntoIterator<Item = S>>(paths: I) -> Self {
+        let mut known = Self::default();
+        paths.into_iter().for_each(|p| known.insert(p.as_ref()));
+        known
+    }
+}
+
 /// A database path (relative, with `/`) turned into a full one — ONLY when it is purely relative (plain components only, no `..`,
 /// drive letter, leading slash or `\`). Paths in the database may come from someone else's package, and "open file" runs a program.
 pub fn safe_join(data_dir: &Path, rel: &str) -> Option<PathBuf> {

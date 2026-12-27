@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
+use nosse_core::files::path_key;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -130,7 +131,7 @@ impl Db {
     /// Opens (creates) the book of directory `folder` with the current file list `names` (already sorted).
     pub fn scan_book_open(&self, folder: &str, name: &str, names: &[String]) -> Result<BookView> {
         self.with_transaction(|db| {
-            let existing = db.live("scan_books")?.into_iter().find(|b| text(b, "folder_path").eq_ignore_ascii_case(folder));
+            let existing = db.live("scan_books")?.into_iter().find(|b| path_key(&text(b, "folder_path")) == path_key(folder));
             let is_new = existing.is_none();
             let mut book = existing.unwrap_or_else(|| {
                 row(

@@ -82,7 +82,9 @@ $("btnBatch").onclick = async () => {
 
 // ---------- the queue (each photo's settings separately, processed together) ----------
 app.queue = []; app.queuedPaths = new Set(); let restoring = false, qSyncTimer = null;
-const samePath = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+// Windows and macOS ignore letter case in paths; on Linux A.jpg and a.jpg are two photos (like path_key in nosse-core).
+const ignoreCase = /Windows|Macintosh/.test(navigator.userAgent);
+const samePath = (a, b) => (ignoreCase ? String(a).toLowerCase() === String(b).toLowerCase() : String(a) === String(b));
 const inQueue = (path) => app.queue.some((q) => samePath(q.source_file, path));
 async function loadQueue() { app.queue = await invoke("queue_list").catch(() => []); renderQueue(); refreshQueueButton(); }
 function refreshQueueButton() { $("btnQueue").textContent = app.cur && inQueue(app.cur.path) ? t("q.update") : t("q.add"); }

@@ -2,12 +2,13 @@
 // SPDX-FileCopyrightText: 2026 The authors of this project
 //! The queue for bulk processing: a photo is set aside TOGETHER WITH ITS OWN
 //! settings (sliders, rotation, straightening, crop, people, description) and processed together at the end. An entry is remembered settings,
-//! not a closed matter: going back to the photo restores them, and corrections update the entry (the key is the file path, case-
-//! insensitive). Brush strokes are NOT saved — a photo with a brush is processed singly (the user's decision).
+//! not a closed matter: going back to the photo restores them, and corrections update the entry (the key is the file path; its
+//! letter case matters only where the system tells such files apart). Brush strokes are NOT saved — a photo with a brush is processed singly (the user's decision).
 //! Only photos processed without error leave the queue.
 
 use std::path::{Path, PathBuf};
 
+use nosse_core::files::path_key;
 use nosse_photo_core::exif::PhotoMeta;
 use nosse_photo_core::settings::RetouchSettings;
 use serde::{Deserialize, Serialize};
@@ -69,7 +70,7 @@ impl Default for QueueItem {
 }
 
 fn same(a: &str, b: &str) -> bool {
-    a.eq_ignore_ascii_case(b)
+    path_key(a) == path_key(b)
 }
 
 pub struct QueueStore {
@@ -156,7 +157,9 @@ mod tests {
         };
         store.upsert(item("pierwszy"), "2026-10-25T10:00:00Z").unwrap();
         let mut again = item("drugi");
-        again.source_file = again.source_file.to_uppercase(); // letter case in the path does not matter
+        if cfg!(windows) {
+            again.source_file = again.source_file.to_uppercase(); // letter case in the path does not matter there
+        }
         store.upsert(again, "2026-10-25T11:00:00Z").unwrap();
         let all = store.load();
         assert_eq!(all.len(), 1);
@@ -171,6 +174,21 @@ mod tests {
         assert_eq!(store.remove(&["nic".into()]).unwrap(), 0);
         std::fs::write(&a, b"x").unwrap();
         assert!(!store.load_checked()[0].missing);
+    }
+
+    /// On Linux `A.jpg` and `a.jpg` are two photos: each keeps its own settings.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn zdjecia_rozne_tylko_wielkoscia_liter_maja_osobne_wpisy() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = QueueStore { file: dir.path().join("kolejka.json") };
+        for (path, denoise) in [("/zdjecia/A.jpg", 10), ("/zdjecia/a.jpg", 20)] {
+            let settings = RetouchSettings { denoise, ..Default::default() };
+            store.upsert(QueueItem { source_file: path.into(), settings, ..Default::default() }, "1").unwrap();
+        }
+        assert_eq!(store.load().iter().map(|i| i.settings.denoise).collect::<Vec<_>>(), vec![10, 20]);
+        assert_eq!(store.remove(&["/zdjecia/a.jpg".into()]).unwrap(), 1);
+        assert_eq!(store.load()[0].source_file, "/zdjecia/A.jpg");
     }
 
     #[test]

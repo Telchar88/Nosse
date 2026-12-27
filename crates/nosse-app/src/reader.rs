@@ -27,10 +27,9 @@ pub async fn scan_open_book(state: tauri::State<'_, AppState>, path: String) -> 
     let folder = p.parent().ok_or(AppError::code("reader.badPath"))?.to_path_buf();
     let current = p.file_name().map(|s| s.to_string_lossy().to_string()).ok_or(AppError::code("reader.badPath"))?;
     let names = nosse_db::list_scan_files(&folder).map_err(|e| format!("Nie można odczytać katalogu: {e}"))?;
-    if !names.iter().any(|n| n.eq_ignore_ascii_case(&current)) {
-        return Err(AppError::code("reader.unsupported"));
-    }
-    let current = names.iter().find(|n| n.eq_ignore_ascii_case(&current)).cloned().unwrap_or(current);
+    // the exact name first: on Linux `A.jpg` and `a.jpg` are two scans
+    let found = names.iter().find(|n| **n == current).or_else(|| names.iter().find(|n| n.eq_ignore_ascii_case(&current)));
+    let current = found.cloned().ok_or(AppError::code("reader.unsupported"))?;
     let folder_s = folder.to_string_lossy().to_string();
     let book = state.db.lock().map_err(err)?.scan_book_open(&folder_s, &nosse_db::suggest_book_name(&folder), &names).map_err(err)?;
     Ok(OpenedBook { book, current })

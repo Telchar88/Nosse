@@ -5,10 +5,10 @@
 Nosse i Nosse Foto budują się na Linuksie z tych samych źródeł co w Windowsie. Całość robi jeden skrypt, który działa w katalogu ze
 źródłami — może to być klon repozytorium albo zwykła kopia katalogu (np. na dysku sieciowym lub rozpakowane archiwum).
 
-> **Stan:** kod ma gałęzie dla systemów innych niż Windows (uprawnienia katalogu bazy `chmod 700`, czekanie na proces przez `/proc`,
-> skanowanie WIA tylko w Windowsie), ale wersja Linux **nie była jeszcze budowana na prawdziwym systemie** — pierwsze uruchomienie skryptu
-> jest zarazem pierwszym testem. Jeśli coś się wysypie, wynik `bash tools/linux/build.sh 2>&1 | tail -40` wystarczy do diagnozy.
-> Nie ma instalatora ani aktualizacji w programie dla Linuksa: aktualizujesz, budując nowszą wersję źródeł.
+> **Stan (grudzień 2026):** zbudowane i uruchomione na Debianie 13 i Ubuntu 24.04 (w WSL). Osobnej gałęzi nie ma: obie wersje powstają
+> z `main`, a CI kompiluje i testuje każdą zmianę także na Ubuntu 24.04. Jeśli coś się wysypie, do zgłoszenia wystarczy wynik
+> `bash tools/linux/build.sh 2>&1 | tail -40`.
+> Nie ma jeszcze gotowych paczek, instalatora ani aktualizacji w programie dla Linuksa: aktualizujesz, budując nowszą wersję źródeł.
 
 ## Szybko
 
@@ -48,6 +48,25 @@ Skrypt sam sprawdza je i podaje polecenie instalacji dla twojej dystrybucji (nic
 Debian/Ubuntu: `sudo apt install build-essential pkg-config curl file libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev libssl-dev librsvg2-dev libxdo-dev`.
 Fedora, Arch i openSUSE — polecenie wypisze skrypt. Pełna lista wymagań Tauri: <https://v2.tauri.app/start/prerequisites/#linux>.
 
+## Na jakim systemie budować
+
+Zbudowany program działa na systemie z tą samą lub nowszą biblioteką glibc, ale nie ze starszą. Wersję dla innych buduj więc na najstarszym
+systemie, który ma ją uruchomić. Budowa na Ubuntu 24.04 wymaga glibc 2.39, czyli Ubuntu 24.04, Minta 22, Debiana 13 lub nowszych
+(Debian 12 jest za stary).
+
+## Z Windowsa, przez WSL
+
+Nie trzeba osobnego komputera. W PowerShellu:
+
+```powershell
+wsl --install Ubuntu-24.04
+```
+
+Dalej w oknie Ubuntu zainstaluj wymagania z listy wyżej, sklonuj repozytorium i uruchom skrypt. Trzymaj źródła w systemie plików Linuksa
+(np. `~/Nosse`), nie w `/mnt/c/…`: budowanie na dysku Windows jest znacznie wolniejsze. Katalog `target/` z testami zajmuje około 14 GB.
+
+WSL wystarcza do budowania i testów. Przed wydaniem sprawdź jednak program na zwykłym pulpicie Linuksa (menu, okna wyboru plików, grafika).
+
 ## Opcje skryptu
 
 | Opcja | Działanie |
@@ -65,12 +84,15 @@ Tak jak w Windowsie, osobno dla każdego konta, ale w lokalizacjach Linuksa:
 
 - wskaźnik położenia i ustawienia: `~/.local/share/pl.nosse.app/`
 - baza: `~/.nosse/<konto>/` (katalog z uprawnieniami `700`)
-- pliki osób (zdjęcia, skany): `~/Dokumenty/Nosse` lub `~/Documents/Nosse` (wg ustawień systemu)
+- pliki osób (zdjęcia, skany): `~/Dokumenty/Nosse` lub `~/Documents/Nosse` (wg ustawień systemu); gdy konto nie ma katalogu dokumentów:
+  `~/.local/share/pl.nosse.app/Nosse`
 
 Wszystko zmienisz w programie: *Opcje → Baza danych i położenie plików*. Odinstalowanie (komenda wypisywana po `--install`) nie rusza danych.
 
 ## Znane ograniczenia
 
+- Linux rozróżnia wielkość liter: `A.jpg` i `a.jpg` to dwa pliki. Jeśli w danych z Windowsa nazwa w bazie różni się tylko wielkością liter
+  od nazwy na dysku, program zgłosi brak pliku (*Kontrola plików i folderów*); wystarczy zmienić nazwę pliku na dysku.
 - Skanowanie ze skanera (WIA) działa tylko w Windowsie; w Linuksie przycisk zgłosi błąd. Skan można zrobić innym programem i otworzyć plik.
 - Aktualizacje „z poziomu programu” i instalator są dla Windowsa. Program startowy `nosse-launcher` nie jest tu potrzebny.
 - Jeśli okno zostaje puste lub rzuca błąd GPU w niektórych środowiskach (Wayland + stare sterowniki), spróbuj

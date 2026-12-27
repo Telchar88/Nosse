@@ -28,7 +28,7 @@ const BUCKETS: [(&str, &str); 3] = [("zdjecia", "Photo"), ("dokumenty", "Documen
 
 impl Db {
     pub fn find_unregistered(&self, tree_id: Uuid, data_dir: &Path) -> Result<Vec<FoundFile>> {
-        let known: HashSet<String> = self.list_media_files()?.into_iter().map(|m| m.file_path.to_lowercase()).collect();
+        let known: files::KnownPaths = self.list_media_files()?.into_iter().map(|m| m.file_path).collect();
         let mut st = self.conn.prepare(
             "SELECT p.id, p.first_name, p.last_name, tp.folder_path
                FROM tree_persons tp JOIN persons p ON p.id = tp.person_id
@@ -59,7 +59,7 @@ impl Db {
                 names.sort();
                 for name in names {
                     let rel = folders::to_db_path(&Path::new(&folder).join(sub).join(&name));
-                    if known.contains(&rel.to_lowercase()) {
+                    if known.contains(data_dir, &rel) {
                         continue;
                     }
                     found.push(FoundFile {
@@ -77,13 +77,14 @@ impl Db {
 
     /// Adds the files found. The description (e.g. EXIF tags) is supplied by `describe`. Returns (added, with a description).
     pub fn register_found(&self, data_dir: &Path, found: &[FoundFile], describe: impl Fn(&Path) -> String) -> Result<(usize, usize)> {
-        let mut known: HashSet<String> = self.list_media_files()?.into_iter().map(|m| m.file_path.to_lowercase()).collect();
+        let mut known: files::KnownPaths = self.list_media_files()?.into_iter().map(|m| m.file_path).collect();
         let (mut added, mut with_desc) = (0, 0);
         self.with_transaction(|db| {
             for f in found {
-                if !known.insert(f.rel_path.to_lowercase()) {
+                if known.contains(data_dir, &f.rel_path) {
                     continue; // already registered (a stale list or the same path twice)
                 }
+                known.insert(&f.rel_path);
                 let abs = data_dir.join(&f.rel_path);
                 let Ok(sha) = files::sha256_file(&abs) else { continue };
                 let size = std::fs::metadata(&abs).map(|m| m.len()).unwrap_or(0);
@@ -154,5 +155,17 @@ mod tests {
         let media = db.list_person_media(p.id).unwrap();
         assert_eq!(media.len(), 3);
         assert!(media.iter().any(|m| m.kind == "Document" && m.description == "opis" && m.size == 1));
+
+        // On Linux names differing only in letter case are separate files: with both on the disk, `a.jpg` is a new one.
+        if cfg!(target_os = "linux") {
+            std::fs::write(data.join(&rel).join("zdjecia/A.JPG"), b"D").unwrap();
+            let unregistered =
+                || db.file_check(tree.id, data).unwrap().into_iter().filter(|i| i.code == "file_unregistered").map(|i| i.args[0].clone());
+            assert_eq!(unregistered().collect::<Vec<_>>(), vec![format!("{rel}/zdjecia/a.jpg")]);
+            let found = db.find_unregistered(tree.id, data).unwrap();
+            assert_eq!(found.iter().map(|f| f.file_name.as_str()).collect::<Vec<_>>(), vec!["a.jpg"]);
+            assert_eq!(db.register_found(data, &found, |_| String::new()).unwrap().0, 1);
+            assert!(db.find_unregistered(tree.id, data).unwrap().is_empty());
+        }
     }
 }
