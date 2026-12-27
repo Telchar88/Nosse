@@ -9,7 +9,12 @@
 //! `gh` — PUBLIC content, so the caller must show [`upload_plan`] and get a confirmation first, (5) a check of what the
 //! server really serves ([`verify_published`]).
 //!
+//! Linux (the module [`linux`]) joins in on request: the `.deb` package is built in WSL after step 2, step 3 also makes the signed
+//! APT repository, and steps 4 and 5 cover it too.
+//!
 //! The password of the signing key is never written anywhere: the caller passes it in, it lives only in memory.
+
+pub mod linux;
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -186,6 +191,11 @@ pub fn status(root: &Path) -> Res<Status> {
     let rel_ok = rel.join("nosse.json").is_file() && rel.join("nosse.json.sig").is_file() && rel.join(package_name(&ver)).is_file();
     add("Podpisane wydanie (paczka + opis + podpis)", rel_ok, if rel_ok { String::new() } else { "jeszcze nie przygotowane".into() });
 
+    let deb = linux::deb_ready(root, &ver);
+    add("Linux: pakiet .deb tej wersji", deb, if deb { String::new() } else { "do zbudowania".into() });
+    let repo = linux::check_repository(root, &ver);
+    add("Linux: podpisane repozytorium", repo.is_ok(), if repo.is_ok() { String::new() } else { "jeszcze nie przygotowane".into() });
+
     Ok(Status {
         root: root.display().to_string(),
         tag: tag(&ver),
@@ -211,16 +221,36 @@ fn version_consistency(root: &Path, ver: &str) -> Res<()> {
 
 // ------------------------------------------------------------------------------------------------------------ processes
 
-/// Runs a program and passes every output line to `log`; error = it could not start or ended with a non-zero code.
-pub fn run_logged(mut cmd: Command, log: Log) -> Res<()> {
-    let what = format!("{}", cmd.get_program().to_string_lossy());
+/// No console flashing up from the window.
+fn no_window(cmd: &mut Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console flashing up from the window
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    #[cfg(not(windows))]
+    let _ = cmd;
+}
+
+/// Runs a program and passes every output line to `log`; error = it could not start or ended with a non-zero code.
+pub fn run_logged(cmd: Command, log: Log) -> Res<()> {
+    let what = cmd.get_program().to_string_lossy().into_owned();
+    match run_with_input(cmd, None, log)? {
+        0 => Ok(()),
+        n => Err(e2(format!("{what} zakończył się błędem ({n})."))),
+    }
+}
+
+/// As [`run_logged`], but gives the program one line on its standard input (a password) and returns the exit code.
+fn run_with_input(mut cmd: Command, input: Option<&str>, log: Log) -> Res<i32> {
+    let what = cmd.get_program().to_string_lossy().into_owned();
+    no_window(&mut cmd);
+    cmd.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = cmd.spawn().map_err(|e| e2(format!("Nie można uruchomić {what}: {e}")))?;
+    if let (Some(text), Some(mut pipe)) = (input, child.stdin.take()) {
+        // a program that ended before reading reports its own error
+        let _ = pipe.write_all(text.as_bytes()).and_then(|_| pipe.write_all(b"\n"));
+    }
     let (out, err) = (child.stdout.take(), child.stderr.take());
     std::thread::scope(|s| {
         if let Some(o) = out {
@@ -231,19 +261,25 @@ pub fn run_logged(mut cmd: Command, log: Log) -> Res<()> {
         }
     });
     let st = child.wait().map_err(|e| e2(format!("{what}: {e}")))?;
-    if st.success() {
-        Ok(())
-    } else {
-        Err(e2(format!("{what} zakończył się błędem ({st}).")))
+    Ok(st.code().unwrap_or(-1))
+}
+
+/// Removes the colour codes the Linux scripts write (`ESC [ … letter`).
+fn without_colours(s: &str) -> String {
+    let mut parts = s.split("\u{1b}[");
+    let mut out = parts.next().unwrap_or_default().to_string();
+    for p in parts {
+        out.push_str(p.trim_start_matches(|c: char| c.is_ascii_digit() || c == ';').get(1..).unwrap_or_default());
     }
+    out
 }
 
 fn pump(r: impl Read, log: Log) {
     for line in BufReader::new(r).split(b'\n').map_while(Result::ok) {
         let s = String::from_utf8_lossy(&line);
-        let s = s.trim_end_matches('\r');
+        let s = without_colours(s.trim_end_matches('\r'));
         if !s.trim().is_empty() {
-            log(s);
+            log(&s);
         }
     }
 }
@@ -378,8 +414,12 @@ pub fn build_installer(root: &Path, log: Log) -> Res<PathBuf> {
 }
 
 /// Step 3: the package, the signed manifest and (when present) a copy of the installer in `dystrybucja/wydanie_v<version>/`.
-pub fn make_release(root: &Path, key: &SigningKey, log: Log) -> Res<PathBuf> {
+/// `with_linux` adds the `.deb`; its repository is then made by [`linux::sign_repository`].
+pub fn make_release(root: &Path, key: &SigningKey, with_linux: bool, log: Log) -> Res<PathBuf> {
     let Prepared { ver, files } = prepare(root)?;
+    if with_linux && !linux::deb_ready(root, &ver) {
+        return Err(e2(format!("Brak aktualnego pakietu Linuksa {} — zbuduj go.", linux::deb_path(root, &ver).display())));
+    }
     let notes_p = notes_path(root, &ver);
     let notes = read_notes(&notes_p);
     if notes.is_empty() {
@@ -399,6 +439,10 @@ pub fn make_release(root: &Path, key: &SigningKey, log: Log) -> Res<PathBuf> {
         std::fs::copy(&inst, out.join(installer_name(&ver))).map_err(|e| e2(format!("{}: {e}", inst.display())))?;
     } else {
         log("Uwaga: brak instalatora tej wersji — wydanie będzie bez niego (zbuduj go przed wydaniem).");
+    }
+    if with_linux {
+        let deb = linux::deb_path(root, &ver);
+        std::fs::copy(&deb, out.join(linux::deb_name(&ver))).map_err(|e| e2(format!("{}: {e}", deb.display())))?;
     }
     for (n, s) in release_files(&out)? {
         log(&format!("  {n:<36} {s:>14} B"));
@@ -506,11 +550,7 @@ fn gh() -> Res<Command> {
 fn gh_capture(args: &[&str]) -> Res<Option<String>> {
     let mut c = gh()?;
     c.args(args).stdin(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        c.creation_flags(0x0800_0000);
-    }
+    no_window(&mut c);
     let out = c.output().map_err(|e| e2(format!("gh: {e}")))?;
     Ok(out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned()))
 }
@@ -526,6 +566,8 @@ pub struct UploadPlan {
     /// The release already exists: files are REPLACED (`gh release upload --clobber`) instead of creating a new one.
     pub release_exists: bool,
     pub logged_in_as: String,
+    /// The APT repository, published right after the release; `None` = a release for Windows only.
+    pub linux: Option<linux::RepositoryPlan>,
 }
 
 pub fn upload_plan(root: &Path) -> Res<UploadPlan> {
@@ -550,13 +592,15 @@ pub fn upload_plan(root: &Path) -> Res<UploadPlan> {
         files: release_files(&dir)?,
         release_exists,
         logged_in_as: user,
+        linux: linux::plan(root, &ver)?,
     })
 }
 
 /// Step 4: uploads the release (PUBLIC). Call only after the owner confirmed [`upload_plan`].
 pub fn upload(root: &Path, log: Log) -> Res<()> {
     let plan = upload_plan(root)?;
-    let dir = release_dir(root, workspace_version(root).as_deref().unwrap_or_default());
+    let ver = workspace_version(root).unwrap_or_default();
+    let dir = release_dir(root, &ver);
     let mut c = gh()?;
     if plan.release_exists {
         log(&format!("Wydanie {} już jest — podmieniam pliki…", plan.tag));
@@ -573,6 +617,9 @@ pub fn upload(root: &Path, log: Log) -> Res<()> {
         let mut c = gh()?;
         c.args(["release", "edit", &plan.tag, "--repo", REPO, "--latest"]);
         run_logged(c, log)?;
+    }
+    if let Some(l) = &plan.linux {
+        linux::upload(root, &ver, l, log)?;
     }
     log("Wgrane.");
     Ok(())
@@ -606,6 +653,9 @@ pub fn verify_published(root: &Path, log: Log) -> Res<()> {
             return Err(e2(format!("{name}: na serwerze {got} B, lokalnie {local_size} B.")));
         }
         log(&format!("  {name}: {got} B — zgodne"));
+    }
+    if linux::included(root, &ver) {
+        linux::verify_published(root, &ver, &linux::repository_url(), log)?;
     }
     log("Kontrola zakończona: wszystko zgodne.");
     Ok(())
@@ -674,7 +724,7 @@ mod tests {
         let s = status(t.path()).unwrap();
         assert_eq!((s.version.as_str(), s.tag.as_str()), ("2.1.0", "v2.1.0"));
         let ok: Vec<bool> = s.checks.iter().map(|c| c.ok).collect();
-        assert_eq!(ok, [true, false, false, false, false, false], "{:?}", s.checks);
+        assert_eq!(ok, [true, false, false, false, false, false, false, false], "{:?}", s.checks);
         assert_eq!(find_root(&t.path().join("crates").join("nosse-app")).unwrap(), t.path());
     }
 
@@ -695,6 +745,12 @@ mod tests {
         std::fs::write(&p, "\u{feff}Moje zmiany").unwrap();
         ensure_notes(t.path()).unwrap();
         assert_eq!(read_notes(&p), "Moje zmiany", "istniejąca lista nietknięta");
+    }
+
+    #[test]
+    fn dziennik_bez_kodow_kolorow() {
+        assert_eq!(without_colours("\u{1b}[1m==> Gotowe: ż\u{1b}[0m"), "==> Gotowe: ż");
+        assert_eq!(without_colours("\u{1b}[38;5;1mxx\u{1b}["), "xx");
     }
 
     #[test]

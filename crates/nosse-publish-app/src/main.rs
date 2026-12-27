@@ -48,12 +48,21 @@ async fn check_key(path: String, password: String) -> Res<String> {
 }
 
 #[tauri::command]
+async fn check_apt_password(st: tauri::State<'_, AppState>, password: String) -> Res<()> {
+    let root = root_of(&st)?;
+    tauri::async_runtime::spawn_blocking(move || p::linux::check_password(&root, &password).map_err(|e| e.message))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn upload_plan(st: tauri::State<'_, AppState>) -> Res<p::UploadPlan> {
     let root = root_of(&st)?;
     tauri::async_runtime::spawn_blocking(move || p::upload_plan(&root).map_err(|e| e.message)).await.map_err(|e| e.to_string())?
 }
 
 /// Runs one step in the background and sends its output as `log` events. One step at a time.
+/// `apt_password` given to "wydanie" = the release includes Linux.
 /// `confirmed_tag` is required for "wgraj": the tag the owner saw in the plan and confirmed.
 #[tauri::command]
 async fn run_step(
@@ -62,6 +71,7 @@ async fn run_step(
     step: String,
     key: Option<String>,
     password: Option<String>,
+    apt_password: Option<String>,
     confirmed_tag: Option<String>,
 ) -> Res<()> {
     let root = root_of(&st)?;
@@ -76,10 +86,15 @@ async fn run_step(
         match step.as_str() {
             "programy" => p::build_programs(&root, &log),
             "instalator" => p::build_installer(&root, &log).map(|_| ()),
+            "linux" => p::linux::build_package(&root, &log).map(|_| ()),
             "wydanie" => {
                 let key = key.map(PathBuf::from).unwrap_or_else(p::default_key);
                 let k = p::load_key(&key, password.as_deref().unwrap_or_default())?;
-                p::make_release(&root, &k, &log).map(|_| ())
+                if let Some(a) = &apt_password {
+                    p::linux::check_password(&root, a)?; // before anything is replaced
+                }
+                p::make_release(&root, &k, apt_password.is_some(), &log)?;
+                apt_password.map_or(Ok(()), |a| p::linux::sign_repository(&root, &a, &log).map(|_| ()))
             }
             "wgraj" => {
                 let expected = p::workspace_version(&root).map(|v| p::tag(&v));
@@ -126,7 +141,16 @@ fn main() {
             app.manage(AppState { root: find_root(), busy: Arc::new(AtomicBool::new(false)) });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![status, default_key, check_key, upload_plan, run_step, open_notes, open_folder])
+        .invoke_handler(tauri::generate_handler![
+            status,
+            default_key,
+            check_key,
+            check_apt_password,
+            upload_plan,
+            run_step,
+            open_notes,
+            open_folder
+        ])
         .run(tauri::generate_context!())
         .expect("błąd uruchamiania panelu publikacji");
 }

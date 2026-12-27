@@ -29,7 +29,7 @@ nosse-update (podpis, pobieranie, instalacja) ────────┴─ nos
 | `nosse-photo-core` | obróbka obrazu w czystym Ruście (filtry, retusz, prostowanie) i rozpoznawanie twarzy (ONNX przez `tract`) | exif |
 | `nosse-update` | podpis ECDSA opisu wydania, pobranie i sprawdzenie paczki, katalogi wersji, `stan.txt` | — |
 | `nosse-launcher` | program startowy: włącza nową wersję, proponuje powrót, gdy nie wystartowała | update |
-| `nosse-publish` | narzędzie właściciela: paczka, podpis, instalator | update |
+| `nosse-publish` | narzędzie właściciela: paczka, podpis, instalator, pakiet i repozytorium Linuksa (przez WSL) | update |
 | `nosse-app`, `nosse-photo-app` | okna (Tauri 2): polecenia dla interfejsu + pliki `ui/` | wszystkie powyżej |
 
 Zasada: **logika w crate'ach bibliotecznych, aplikacje cienkie.** Nowa funkcja zaczyna się w `core`/`db`/…, z testem, a dopiero potem dostaje polecenie Tauri.

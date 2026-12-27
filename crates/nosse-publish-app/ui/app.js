@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The authors of this project
 // Nosse – release window. The password stays in the input field only (never stored); it is cleared when the window closes.
+// The same goes for the password of the Linux repository key.
 "use strict";
 
 const { invoke } = window.__TAURI__.core;
@@ -43,14 +44,38 @@ async function refresh() {
     .join("");
 }
 
-function keyArgs(required) {
-  const key = q("keyPath").value.trim();
-  const password = q("password").value;
-  if (required && !password) {
-    q("password").focus();
-    throw new Error("Wpisz hasło do klucza.");
+const withLinux = () => q("linux").checked;
+
+function keyArgs() {
+  const need = (id, message) => {
+    if (q(id).value) return q(id).value;
+    q(id).focus();
+    throw new Error(message);
+  };
+  return {
+    key: q("keyPath").value.trim() || null,
+    password: need("password", "Wpisz hasło do klucza Windows."),
+    aptPassword: withLinux() ? need("aptPassword", "Wpisz hasło do klucza repozytorium Linuksa (albo odznacz Linuksa).") : null,
+  };
+}
+
+/** Checks both passwords and shows the result under the fields; true = all good. */
+async function checkKeys() {
+  const info = q("keyInfo");
+  const bad = (e) => {
+    info.innerHTML = `<span class="bad">✗ ${esc(e.message || e)}</span>`;
+    return false;
+  };
+  try {
+    const a = keyArgs();
+    info.textContent = "Sprawdzam…";
+    const id = await invoke("check_key", { path: a.key || "", password: a.password });
+    if (a.aptPassword) await invoke("check_apt_password", { password: a.aptPassword });
+    info.innerHTML = `<span class="good">✓ Klucz „${esc(id)}” jest wbudowany w programy, hasło poprawne.${a.aptPassword ? "<br>✓ Hasło do klucza repozytorium Linuksa poprawne." : ""}</span>`;
+    return true;
+  } catch (e) {
+    return bad(e);
   }
-  return { key: key || null, password: password || null };
 }
 
 async function step(name, label, extra) {
@@ -59,7 +84,7 @@ async function step(name, label, extra) {
   log(`— ${label} —`, "step");
   const started = Date.now();
   try {
-    await invoke("run_step", { step: name, key: null, password: null, confirmedTag: null, ...extra });
+    await invoke("run_step", { step: name, key: null, password: null, aptPassword: null, confirmedTag: null, ...extra });
     log(`✓ ${label}: gotowe (${Math.round((Date.now() - started) / 1000)} s)`, "ok");
     return true;
   } catch (e) {
@@ -71,14 +96,14 @@ async function step(name, label, extra) {
   }
 }
 
-const LABELS = { programy: "Budowanie programów", instalator: "Budowanie instalatora", wydanie: "Przygotowanie i podpis wydania", sprawdz: "Kontrola opublikowanego wydania" };
+const LABELS = { programy: "Budowanie programów", instalator: "Budowanie instalatora", linux: "Budowanie pakietu Linuksa", wydanie: "Przygotowanie i podpis wydania", sprawdz: "Kontrola opublikowanego wydania" };
 
 document.querySelectorAll("button[data-step]").forEach((b) => {
   b.onclick = async () => {
     const name = b.dataset.step;
     let extra = {};
     try {
-      if (b.hasAttribute("data-needs-key")) extra = keyArgs(true);
+      if (b.hasAttribute("data-needs-key")) extra = keyArgs();
     } catch (e) {
       log(String(e.message), "err");
       return;
@@ -88,14 +113,17 @@ document.querySelectorAll("button[data-step]").forEach((b) => {
 });
 
 q("btnAll").onclick = async () => {
-  let extra;
-  try {
-    extra = keyArgs(true);
-  } catch (e) {
-    log(String(e.message), "err");
+  if (busy) return;
+  // a wrong password should show up now, not after a long build
+  setBusy(true, "sprawdzanie haseł");
+  const good = await checkKeys();
+  setBusy(false);
+  if (!good) {
+    log("Najpierw popraw hasła (pod polami jest wyjaśnienie).", "err");
     return;
   }
-  for (const name of ["programy", "instalator", "wydanie"]) {
+  const extra = keyArgs();
+  for (const name of ["programy", "instalator", ...(withLinux() ? ["linux"] : []), "wydanie"]) {
     if (!(await step(name, LABELS[name], name === "wydanie" ? extra : {}))) {
       log("Przerwano — popraw błąd i uruchom ponownie.", "err");
       return;
@@ -103,22 +131,8 @@ q("btnAll").onclick = async () => {
   }
 };
 
-q("btnCheck").onclick = async () => {
-  let a;
-  try {
-    a = keyArgs(true);
-  } catch (e) {
-    q("keyInfo").innerHTML = `<span class="bad">${esc(e.message)}</span>`;
-    return;
-  }
-  q("keyInfo").textContent = "Sprawdzam…";
-  try {
-    const id = await invoke("check_key", { path: a.key || "", password: a.password });
-    q("keyInfo").innerHTML = `<span style="color:var(--accent)">✓ Hasło poprawne, klucz „${esc(id)}” jest wbudowany w programy.</span>`;
-  } catch (e) {
-    q("keyInfo").innerHTML = `<span class="bad">✗ ${esc(e)}</span>`;
-  }
-};
+q("btnCheck").onclick = checkKeys;
+q("linux").onchange = () => (q("linuxKey").hidden = q("linuxStep").hidden = !withLinux());
 
 q("btnKey").onclick = async () => {
   const p = await window.__TAURI__.dialog.open({ title: "Klucz podpisu", filters: [{ name: "Klucz PEM", extensions: ["pem"] }] });
@@ -144,11 +158,15 @@ q("btnUpload").onclick = async () => {
     setBusy(false);
   }
   const mb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? (n / 1024).toFixed(1) + " KB" : n + " B");
+  const table = (files) => `<table>${files.map(([n, s]) => `<tr><td>${esc(n)}</td><td class="num">${mb(s)}</td></tr>`).join("")}</table>`;
+  q("planLinux").innerHTML = plan.linux
+    ? `<p>Potem repozytorium Linuksa: wydanie <b>${esc(plan.linux.tag)}</b> — ${plan.linux.release_exists ? "stałe, pliki zostaną podmienione" : "nowe, stałe (pre-release, nigdy „Latest”)"}</p>${table(plan.linux.files)}`
+    : '<p class="bad">Bez Linuksa: wydanie przygotowano tylko dla Windowsa.</p>';
   q("planBody").innerHTML = `
     <p>Repozytorium <b>${esc(plan.repo)}</b> (zalogowany: ${esc(plan.logged_in_as)})<br>
     Wydanie <b>${esc(plan.tag)}</b> „${esc(plan.title)}” —
     ${plan.release_exists ? '<span class="bad">JUŻ ISTNIEJE: pliki zostaną podmienione</span>' : "nowe, oznaczone jako najnowsze (Latest)"}</p>
-    <table>${plan.files.map(([n, s]) => `<tr><td>${esc(n)}</td><td class="num">${mb(s)}</td></tr>`).join("")}</table>
+    ${table(plan.files)}
     <p class="hint">Lista zmian: ${esc(plan.notes_path)}</p>`;
   const dlg = q("planDlg");
   const answer = await new Promise((res) => {
@@ -166,7 +184,7 @@ q("btnUpload").onclick = async () => {
   await step("wgraj", "Wgranie na GitHuba i kontrola", { confirmedTag: plan.tag });
 };
 
-window.addEventListener("beforeunload", () => (q("password").value = ""));
+window.addEventListener("beforeunload", () => (q("password").value = q("aptPassword").value = ""));
 
 listen("log", (e) => log(e.payload));
 invoke("default_key").then((k) => (q("keyPath").value = k));

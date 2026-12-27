@@ -45,7 +45,11 @@ włączyć z powrotem. `apt remove` zostawia wpis, `apt purge` usuwa także jego
 
 System nie zna bazy Nosse, więc kopię „przed aktualizacją” robi sam program: przy pierwszym uruchomieniu nowej wersji, zanim zmieni bazę.
 
-Dla właściciela projektu:
+Dla właściciela projektu: całe wydanie (Windows i Linux) prowadzi okno `nosse-publish-app` — buduje pakiet w WSL z ostatniego commita,
+podpisuje repozytorium i po potwierdzeniu planu wysyła je w dobrej kolejności. Potrzebuje dystrybucji WSL z klonem projektu i kluczem;
+inne niż domyślne (`Ubuntu-24.04`, konto `nosse`, katalog `~/Nosse`) podaje się w `NOSSE_WSL_DISTRO`, `NOSSE_WSL_USER` i `NOSSE_WSL_DIR`.
+
+To samo ręcznie:
 
 ```bash
 bash tools/linux/apt-repo.sh --new-key   # RAZ: klucz podpisujący (pyta o hasło) i jego część publiczna do repozytorium
