@@ -1,0 +1,27 @@
+Nosse 2.0.10
+
+New:
+- Default tree: you can now set it with a right click on the list of trees, not only in the menu. It opens when the program starts and stays at the top of the list.
+- The "About" window of both programs has a link to the page with the program's description and manual. Nosse has a new picture there.
+- Linux (Ubuntu 24.04, Mint 22, Debian 13 or newer): a .deb package with Nosse and Nosse Foto. Install it once; later versions come together with the system updates.
+
+Fixed:
+- On the first start of a new version the program backs up the database before changing anything in it, also when the new version was installed by hand or by the system.
+- Linux: files whose names differ only in letter case are no longer taken for one file.
+- Linux: the update window says how to update this copy instead of pointing to the Windows installer.
+- The welcome screen no longer speaks of a "Windows account".
+- Update window in Nosse: the "Check automatically" box is next to its label again.
+
+---
+
+Nowości:
+- Drzewo główne: ustawisz je teraz także prawym przyciskiem myszy na liście drzew, a nie tylko z menu. Otwiera się przy starcie programu i stoi na samej górze listy.
+- Okno „O aplikacji” w obu programach ma link do strony z opisem programu i instrukcją. W Nosse jest tam też nowy obrazek.
+- Linux (Ubuntu 24.04, Mint 22, Debian 13 lub nowsze): pakiet .deb z programami Nosse i Nosse Foto. Wystarczy zainstalować go raz, a kolejne wersje przychodzą razem z aktualizacjami systemu.
+
+Poprawione:
+- Przy pierwszym uruchomieniu nowej wersji program robi kopię bazy, zanim cokolwiek w niej zmieni, także gdy nową wersję zainstalowano ręcznie albo zrobił to system.
+- Linux: pliki, których nazwy różnią się tylko wielkością liter, nie są już brane za jeden plik.
+- Linux: okno aktualizacji mówi, jak zaktualizować tę kopię, zamiast odsyłać do instalatora Windows.
+- Ekran powitalny nie mówi już o „koncie Windows”.
+- Okno aktualizacji w Nosse: pole „Sprawdzaj automatycznie” stoi znowu obok swojego tekstu.
