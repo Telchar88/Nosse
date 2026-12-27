@@ -735,6 +735,8 @@
   "common.edit": "Bearbeiten",
   "ctx.edit": "Bearbeiten",
   "ctx.del": "Person löschen",
+  "ctx.setDefaultTree": "Als Standard-Stammbaum festlegen (★)",
+  "ctx.isDefaultTree": "Dies ist der Standard-Stammbaum (★)",
   "per.delTitle": "Person löschen",
   "per.delAsk": "Die Person <b>{name}</b> aus diesem Stammbaum löschen? Gehört sie auch zu anderen Stammbäumen, wird sie nur getrennt. Dateien auf dem Datenträger werden nicht gelöscht.",
   "per.deleted": "Person gelöscht.",

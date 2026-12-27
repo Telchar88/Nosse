@@ -52,18 +52,23 @@ const hideCtx = () => { ctx.style.display = "none"; };
 document.addEventListener("click", hideCtx);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideCtx(); });
 window.addEventListener("blur", hideCtx);
+function showCtx(e, html) {
+  ctx.innerHTML = html;
+  ctx.style.display = "block";
+  ctx.style.left = Math.min(e.clientX, window.innerWidth - ctx.offsetWidth - 6) + "px";
+  ctx.style.top = Math.min(e.clientY, window.innerHeight - ctx.offsetHeight - 6) + "px";
+}
 $("persons").addEventListener("contextmenu", (e) => {
   const tr = e.target.closest("tr"); if (!tr) return;
   e.preventDefault();
   state.selectedId = tr.dataset.id; markRow($("persons"), state.selectedId); $("btnEdit").disabled = $("btnDel").disabled = false;
   const items = [["edit", t("ctx.edit")], ["del", t("ctx.del")], ["research", t("m.research")], ["review", t("m.addReview")], null, ...Object.keys(RELATIONS).map((k) => [k, t("fam.addTitle", { rel: relLabel(k).toLowerCase() })])];
-  ctx.innerHTML = items.map((i) => (i ? `<button data-act="${i[0]}">${esc(i[1])}</button>` : "<hr>")).join("");
-  ctx.style.display = "block";
-  ctx.style.left = Math.min(e.clientX, window.innerWidth - ctx.offsetWidth - 6) + "px";
-  ctx.style.top = Math.min(e.clientY, window.innerHeight - ctx.offsetHeight - 6) + "px";
+  showCtx(e, items.map((i) => (i ? `<button data-act="${i[0]}">${esc(i[1])}</button>` : "<hr>")).join(""));
 });
 ctx.addEventListener("click", async (e) => {
-  const act = e.target.closest("button")?.dataset.act; if (!act) return;
+  const button = e.target.closest("button");
+  if (button?.dataset.defaultTree) { await setDefaultTree(button.dataset.defaultTree); return; }
+  const act = button?.dataset.act; if (!act) return;
   const p = state.persons.find((x) => x.id === state.selectedId); if (!p) return;
   if (act === "edit") personForm(p);
   else if (act === "del") $("btnDel").click();

@@ -735,6 +735,8 @@
   "common.edit": "Edit",
   "ctx.edit": "Edit",
   "ctx.del": "Delete person",
+  "ctx.setDefaultTree": "Set as default tree (★)",
+  "ctx.isDefaultTree": "This is the default tree (★)",
   "per.delTitle": "Delete person",
   "per.delAsk": "Delete the person <b>{name}</b> from this tree? If they also belong to other trees, they are only detached. Files on disk are not deleted.",
   "per.deleted": "Person deleted.",

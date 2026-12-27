@@ -204,9 +204,11 @@
 
   /* Okno „O aplikacji" */
   .about { text-align: center; }
-  .about img.runes { max-width: 100%; height: auto; margin: 4px 0 8px; }
+  /* The picture ends in mist; the mask fades it into the panel, so it fits every theme. On a low window it loses its bottom, never the text. */
+  .about img.banner { display: block; width: 100%; aspect-ratio: 1312 / 820; max-height: max(140px, calc(92vh - 340px)); object-fit: cover; object-position: top; border-radius: 6px 6px 0 0;
+    -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
   .about .name { font-size: 22px; font-weight: 600; color: var(--accent); }
-  .about .ver { color: var(--muted); margin: 2px 0 10px; }  :root[data-theme="dark"] .about img.runes { filter: invert(.85); }
+  .about .ver { color: var(--muted); margin: 2px 0 10px; }
 
 
   /* Czytnik aktow */

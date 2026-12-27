@@ -26,6 +26,13 @@ $("trees").addEventListener("click", async (e) => {
   renderTrees();
   await loadPersons();
 });
+// Right click: choose the default tree. It acts on the clicked tree and does not switch the open one.
+$("trees").addEventListener("contextmenu", (e) => {
+  const li = e.target.closest("li"); if (!li) return;
+  e.preventDefault();
+  const isDefault = li.dataset.id === state.defaultTreeId;
+  showCtx(e, `<button data-default-tree="${li.dataset.id}"${isDefault ? " disabled" : ""}>${esc(t(isDefault ? "ctx.isDefaultTree" : "ctx.setDefaultTree"))}</button>`);
+});
 // A "Folder on disk" field: free text with suggestions of existing folders that no tree uses yet
 // (e.g. a tree copied from an earlier version). Empty = a folder named after the tree.
 async function folderFieldHtml(id) {

@@ -110,8 +110,8 @@ async function treeRestore() {
 }
 
 // ---------- the default tree (★) ----------
-async function setDefaultTree() {
-  const tree = state.trees.find((x) => x.id === state.treeId);
+async function setDefaultTree(treeId = state.treeId) {
+  const tree = state.trees.find((x) => x.id === treeId);
   if (!tree) { toast(t("def.none"), true); return; }
   await call("set_default_tree", { treeId: tree.id });
   state.defaultTreeId = tree.id;
@@ -147,7 +147,7 @@ function menuItems(name) {
   const btn = (id, labelKey) => ({ id, label: t(labelKey), disabled: $(id).disabled });
   switch (name) {
     case "trees": return [
-      btn("btnNewTree", "btn.newTree"), btn("btnDelTree", "btn.delTree"), { label: t("m.setDefault"), onClick: setDefaultTree, disabled: !state.treeId }, null,
+      btn("btnNewTree", "btn.newTree"), btn("btnDelTree", "btn.delTree"), { label: t("m.setDefault"), onClick: () => setDefaultTree(), disabled: !state.treeId }, null,
       act("btnExport"), act("btnImport"), act("btnSync"), act("btnExchange"), null,
       act("btnImportPeople"), act("btnTemplate"), { label: t("m.exportGed"), onClick: exportGedcom, disabled: !state.treeId }, null,
       { label: t("m.treeBackup"), onClick: treeBackup, disabled: !state.treeId }, { label: t("m.treeRestore"), onClick: treeRestore }, null,
@@ -207,9 +207,9 @@ window.addEventListener("blur", hideMenu);
 // ---------- okno „O aplikacji" ----------
 function showAbout() {
   openDialog({
-    title: t("about.title"),
+    title: t("about.title"), wide: true,
     bodyHtml: `<div class="about">
-      <img class="runes" src="img/telchar_runes.png" alt="Telchar's Scripts">
+      <img class="banner" src="img/about.webp" alt="Telchar's Scripts">
       <div class="name">Nosse</div>
       <div class="ver">${esc(t("about.version", { v: appInfo.version }))}</div>
       <p>${esc(t("about.desc"))}</p>
