@@ -205,6 +205,13 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideMenu()
 window.addEventListener("blur", hideMenu);
 
 // ---------- okno „O aplikacji" ----------
+// the website speaks these languages; any other one gets the English page
+const siteUrl = () => `https://www.nogrod.eu/${["pl", "en", "de"].includes(I18N.lang) ? I18N.lang : "en"}/warsztat.html`;
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-site]")) return;
+  e.preventDefault(); // the page opens in the browser, never inside the program's window
+  invoke("open_url", { url: siteUrl() }).catch((err) => toast(String(err), true));
+});
 function showAbout() {
   openDialog({
     title: t("about.title"), wide: true,
@@ -213,6 +220,7 @@ function showAbout() {
       <div class="name">Nosse</div>
       <div class="ver">${esc(t("about.version", { v: appInfo.version }))}</div>
       <p>${esc(t("about.desc"))}</p>
+      <p>${esc(t("about.site"))} <a href="#" data-site title="${esc(siteUrl())}">www.nogrod.eu</a></p>
       <p class="hint">${esc(t("about.platform"))}</p>
       <p class="hint">${esc(t("about.license"))}</p></div>`,
     buttons: [{ id: "ok", label: t("about.close"), cls: "primary" }],

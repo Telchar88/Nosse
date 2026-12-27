@@ -112,6 +112,7 @@
   "about.title": "O aplikacji",
   "about.version": "Wersja {v}",
   "about.desc": "Aplikacja do prowadzenia drzew genealogicznych: osoby, rodziny, miejsca zamieszkania, dokumenty i wymiana danych między komputerami.",
+  "about.site": "Opis programu i instrukcja:",
   "about.platform": "Wersja główna: Windows. Wersja Linux nadąża za Windowsem.",
   "about.license": "Wolne oprogramowanie na licencji GNU General Public License w wersji 3 lub późniejszej (GPL-3.0-or-later). Bez jakiejkolwiek gwarancji. Kod źródłowy: github.com/Telchar88/Nosse",
   "about.close": "Zamknij",
