@@ -152,7 +152,12 @@ document.querySelectorAll("#menubar [data-menu]").forEach((b) => (b.onclick = (e
 async function showHelp() {
   await openDialog({ title: t("help.how"), wide: true, bodyHtml: `<div style="white-space:pre-wrap;max-height:60vh;overflow:auto;line-height:1.5">${esc(t("help.text"))}</div>`, buttons: [{ id: "ok", label: t("close"), cls: "primary" }] });
 }
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-site]")) return;
+  e.preventDefault(); // the page opens in the browser, never inside the program's window
+  invoke("open_site", { lang: I18N.lang }).catch((err) => toast(String(err), true));
+});
 async function showAbout() {
   const inf = await invoke("info").catch(() => ({ version: "?" }));
-  await openDialog({ title: t("help.about"), bodyHtml: `<div class="about"><img class="runes" src="img/telchar_runes.png" alt=""><div class="name">Nosse Foto</div><div class="ver">${esc(t("about.version", { v: inf.version }))}</div><p>${esc(t("about.text"))}</p><p class="hint">${esc(t("about.license"))}</p></div>`, buttons: [{ id: "ok", label: t("close"), cls: "primary" }] });
+  await openDialog({ title: t("help.about"), bodyHtml: `<div class="about"><img class="runes" src="img/telchar_runes.png" alt=""><div class="name">Nosse Foto</div><div class="ver">${esc(t("about.version", { v: inf.version }))}</div><p>${esc(t("about.text"))}</p><p>${esc(t("about.site"))} <a href="#" data-site>www.nogrod.eu</a></p><p class="hint">${esc(t("about.license"))}</p></div>`, buttons: [{ id: "ok", label: t("close"), cls: "primary" }] });
 }

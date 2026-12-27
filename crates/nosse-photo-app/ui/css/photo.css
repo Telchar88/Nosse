@@ -76,6 +76,7 @@ body { display: block; }
 .rd-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 .about { text-align: center; }
 .about img.runes { max-width: 100%; height: auto; margin: 4px 0 8px; }
+.about a { color: var(--accent); }
 .about .name { font-size: 22px; font-weight: 600; color: var(--accent); }
 .about .ver { color: var(--muted); margin: 2px 0 10px; }
 :root[data-theme="dark"] .about img.runes { filter: invert(.85); }

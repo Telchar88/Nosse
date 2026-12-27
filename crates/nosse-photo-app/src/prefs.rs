@@ -7,6 +7,7 @@ use std::path::Path;
 use nosse_photo_core::imageio;
 use nosse_photo_core::settings::RetouchSettings;
 use serde::Serialize;
+use tauri_plugin_opener::OpenerExt;
 
 use crate::{err, AppState, Res};
 
@@ -61,7 +62,31 @@ pub struct Info {
     app_dir: String,
 }
 
+/// The program's page in the given language; the website speaks these three, any other language gets the English page.
+fn site_url(lang: &str) -> String {
+    let lang = if ["pl", "en", "de"].contains(&lang) { lang } else { "en" };
+    format!("https://www.nogrod.eu/{lang}/warsztat.html")
+}
+
+/// Opens the program's page in the default browser. The window passes only the language, never an address.
+#[tauri::command]
+pub fn open_site<R: tauri::Runtime>(app: tauri::AppHandle<R>, lang: String) -> Res<()> {
+    app.opener().open_url(site_url(&lang), None::<&str>).map_err(err)
+}
+
 #[tauri::command]
 pub fn info(state: tauri::State<AppState>) -> Info {
     Info { version: env!("CARGO_PKG_VERSION"), app_dir: state.app_dir.to_string_lossy().to_string() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::site_url;
+
+    #[test]
+    fn strona_programu_tylko_w_znanych_jezykach() {
+        assert_eq!(site_url("pl"), "https://www.nogrod.eu/pl/warsztat.html");
+        assert_eq!(site_url("de"), "https://www.nogrod.eu/de/warsztat.html");
+        assert_eq!(site_url("../x"), "https://www.nogrod.eu/en/warsztat.html");
+    }
 }

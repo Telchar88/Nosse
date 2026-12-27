@@ -130,7 +130,8 @@ macro_rules! all_commands {
             $crate::prefs::get_presets,
             $crate::prefs::builtin_presets,
             $crate::prefs::save_user_presets,
-            $crate::prefs::info
+            $crate::prefs::info,
+            $crate::prefs::open_site
         ]
     };
 }
