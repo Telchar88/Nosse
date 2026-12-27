@@ -584,6 +584,13 @@ pub fn upload_plan(root: &Path) -> Res<UploadPlan> {
         return Err(e2(format!("Repozytorium {REPO} nie istnieje albo nie masz do niego dostępu.")));
     }
     let release_exists = gh_capture(&["release", "view", &tag(&ver), "--repo", REPO, "--json", "tagName"])?.is_some();
+    // a new tag is put on what GitHub has, so the sources of this version must be there first
+    if !release_exists {
+        let there = gh_capture(&["api", &format!("repos/{REPO}/commits/main"), "--jq", ".sha"])?.unwrap_or_default();
+        if there.trim() != linux::git(root, &["rev-parse", "HEAD"])? {
+            return Err(e2("Na GitHubie nie ma jeszcze ostatnich zmian w źródłach — najpierw wyślij je (git push), inaczej wydanie wskazywałoby stary kod."));
+        }
+    }
     Ok(UploadPlan {
         repo: REPO.into(),
         tag: tag(&ver),

@@ -80,7 +80,7 @@ mv -f "$src/$deb.part" "$src/$deb"
 "#;
 
 /// `git` in the project directory, trimmed output.
-fn git(root: &Path, args: &[&str]) -> Res<String> {
+pub(crate) fn git(root: &Path, args: &[&str]) -> Res<String> {
     let mut c = Command::new("git");
     c.current_dir(root).args(args);
     crate::no_window(&mut c);
