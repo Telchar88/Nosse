@@ -123,6 +123,13 @@ impl Link {
         }
         // a database from a newer version opens anyway (migrations are purely additive), but with a warning
         let own = env!("CARGO_PKG_VERSION");
+        let lowered = std::env::args().any(|a| a.starts_with("--wycofano="));
+        if !lowered {
+            // the same backup as in Nosse, whichever program starts first after an update; a failure does not block the work
+            if let Err(e) = nosse_db::backup::before_new_version(&file, own, chrono::Local::now().naive_local()) {
+                eprintln!("Kopia bazy przed aktualizacją nie powiodła się: {e}");
+            }
+        }
         let (db, mut newer) = match Db::open(&file) {
             Ok(db) => (db, None),
             Err(nosse_db::DbError::NewerSchema(f, k)) => {
@@ -131,7 +138,6 @@ impl Link {
             Err(e) => return Err(crate::err(e)),
         };
         nosse_db::pointer::mark_database(&nosse_dir);
-        let lowered = std::env::args().any(|a| a.starts_with("--wycofano="));
         if let Some(stored) = db.record_app_version(own, lowered).map_err(|e| e.to_string())? {
             newer = Some(format!("ostatnio otwierała ją wersja {stored}, a ta to {own}"));
         }

@@ -230,6 +230,18 @@ fn main() {
                 (data_dir, db_dir, Db::open_in_memory()?, None, None)
             } else {
                 let (data_dir, db_dir, mut warning) = location::resolve_dirs(&default_dir);
+                if rolled_back.is_none() {
+                    // before the migrations: the system may have replaced the program without the update window and its backup
+                    let made = nosse_db::backup::before_new_version(
+                        &db_dir.join(location::DB_FILE),
+                        env!("CARGO_PKG_VERSION"),
+                        backups::local_now(),
+                    );
+                    if let Err(e) = made {
+                        let w = format!("Kopia bazy przed aktualizacją nie powiodła się: {e}");
+                        warning = Some(warning.map(|x| format!("{x} {w}")).unwrap_or(w));
+                    }
+                }
                 let (db, db_newer) = open_database(&db_dir.join(location::DB_FILE), rolled_back.is_some())?;
                 nosse_db::pointer::mark_database(&default_dir);
                 if let Some(w) = backups::auto_backup(&db, &db_dir) {

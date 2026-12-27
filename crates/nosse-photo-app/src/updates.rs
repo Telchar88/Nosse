@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use nosse_db::backup;
-use nosse_update::service::{self, CheckResult, UpdateSettings};
+use nosse_update::service::{self, Channel, CheckResult, UpdateSettings};
 use nosse_update::{install, Layout, Manifest, Program};
 use serde::Serialize;
 use tauri::{Emitter, Manager};
@@ -83,6 +83,9 @@ pub async fn update_check(state: tauri::State<'_, AppState>, force: bool) -> Res
     if !force && !s.due(&today()) {
         return Ok(None);
     }
+    if !force && Channel::current() == Channel::Repository {
+        return Ok(None); // the system's own update manager announces new versions
+    }
     s.last_check = today();
     let _ = s.save(&state.app_dir);
     let res = tauri::async_runtime::spawn_blocking(move || service::check(env!("CARGO_PKG_VERSION"), &s, Layout::current().as_ref()))
@@ -109,7 +112,7 @@ pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>, without
     let state = app.state::<AppState>();
     let layout = Layout::current().ok_or(AppError::code("upd.notInstalled"))?;
     let m = state.updates.manifest.lock().map_err(err)?.clone().ok_or(AppError::code("upd.checkFirst"))?;
-    let suffix = format!("przed_aktualizacja_{}", m.wersja);
+    let suffix = backup::update_suffix(&m.wersja);
     // a backup of the SHARED database: through an open connection or by opening one for a moment
     let (_, db_dir) = link::nosse_dirs(&state.app_dir);
     let (bsettings, folder) = backup::settings_of_db_dir(&db_dir);

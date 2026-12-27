@@ -8,7 +8,7 @@ Nosse i Nosse Foto budują się na Linuksie z tych samych źródeł co w Windows
 > **Stan (grudzień 2026):** zbudowane i uruchomione na Debianie 13 i Ubuntu 24.04 (w WSL). Osobnej gałęzi nie ma: obie wersje powstają
 > z `main`, a CI kompiluje i testuje każdą zmianę także na Ubuntu 24.04. Jeśli coś się wysypie, do zgłoszenia wystarczy wynik
 > `bash tools/linux/build.sh 2>&1 | tail -40`.
-> Pakiet `.deb` zbudujesz jednym poleceniem (niżej). Gotowych pakietów do pobrania ani aktualizacji w programie dla Linuksa jeszcze nie ma:
+> Pakiet `.deb` i repozytorium APT zbudujesz jednym poleceniem (niżej). Repozytorium nie jest jeszcze opublikowane, więc na razie
 > aktualizujesz, budując nowszą wersję źródeł.
 
 ## Szybko
@@ -27,7 +27,7 @@ kolejne — kilkadziesiąt sekund.
 ```bash
 bash tools/linux/deb.sh --fetch-model                  # buduje dist-linux/nosse_<wersja>_amd64.deb
 sudo apt install ./dist-linux/nosse_<wersja>_amd64.deb # instaluje (dociąga brakujące biblioteki) albo aktualizuje
-sudo apt remove nosse                                  # odinstalowuje; dane w katalogu domowym zostają
+sudo apt purge nosse                                   # odinstalowuje razem z wpisem repozytorium; dane w katalogu domowym zostają
 ```
 
 Jeden pakiet zawiera Nosse, Nosse Foto i modele twarzy. Programy są w menu oraz pod poleceniami `nosse` i `nosse-foto`. Skrypt przyjmuje też
@@ -35,6 +35,33 @@ opcje `build.sh`, np. `--test`. Pakiet zbudowany na Ubuntu 24.04 sprawdzono na c
 
 Jeśli wcześniej użyto `build.sh --install`, usuń tamtą kopię (polecenie wypisuje skrypt po instalacji) — inaczej w menu będą dwa wpisy,
 a polecenie `nosse` może uruchamiać starą wersję.
+
+## Repozytorium APT (aktualizacje razem z systemem)
+
+Pakiet zbudowany z kluczem `tools/linux/nosse-apt.asc` sam dopisuje repozytorium (`/etc/apt/sources.list.d/nosse.sources`). Wystarczy raz
+zainstalować plik `.deb`, a następne wersje przychodzą przez `apt upgrade` i menedżer aktualizacji systemu. Aktualizacje wyłącza zmiana
+`Enabled: yes` na `Enabled: no` w tym pliku. Przejście systemu na nowe wydanie zwykle samo wyłącza obce repozytoria, więc potem trzeba je
+włączyć z powrotem. `apt remove` zostawia wpis, `apt purge` usuwa także jego.
+
+System nie zna bazy Nosse, więc kopię „przed aktualizacją” robi sam program: przy pierwszym uruchomieniu nowej wersji, zanim zmieni bazę.
+
+Dla właściciela projektu:
+
+```bash
+bash tools/linux/apt-repo.sh --new-key   # RAZ: klucz podpisujący (pyta o hasło) i jego część publiczna do repozytorium
+bash tools/linux/deb.sh                  # pakiet z wpisem repozytorium
+bash tools/linux/apt-repo.sh             # podpisane repozytorium w dist-linux/apt/; niczego nie wysyła
+```
+
+- **Klucz prywatny** zostaje w `~/.gnupg` i nigdy nie trafia do repozytorium. Zrób jego kopię poza komputerem (polecenie wypisuje skrypt):
+  bez niego zainstalowane programy nie przyjmą już żadnej aktualizacji.
+- **Nowa treść = nowy numer wersji.** Pakiet o tym samym numerze nie zostanie zaktualizowany.
+- **Miejsce:** adres w pakiecie to `https://github.com/Telchar88/Nosse/releases/download/apt/`, czyli pliki stałego wydania z tagiem `apt`.
+  Utwórz je jako *pre-release*, żeby nigdy nie zostało „Latest” — z „Latest” korzystają aktualizacje Windows. Wysyłaj najpierw pakiet `.deb`,
+  a po nim pliki spisu, na końcu `InRelease`. Repozytorium to zwykły katalog plików, więc może leżeć na dowolnym serwerze (`NOSSE_APT_URL`).
+
+Aktualizację sprawdzono na czystym Ubuntu 24.04 i Debianie 13 z lokalnego serwera, który przekierowuje pobieranie jak GitHub.
+Zmieniony spis, podpis albo pakiet system odrzuca.
 
 ## Skąd wziąć źródła
 
@@ -109,6 +136,6 @@ Wszystko zmienisz w programie: *Opcje → Baza danych i położenie plików*. Od
 - Linux rozróżnia wielkość liter: `A.jpg` i `a.jpg` to dwa pliki. Jeśli w danych z Windowsa nazwa w bazie różni się tylko wielkością liter
   od nazwy na dysku, program zgłosi brak pliku (*Kontrola plików i folderów*); wystarczy zmienić nazwę pliku na dysku.
 - Skanowanie ze skanera (WIA) działa tylko w Windowsie; w Linuksie przycisk zgłosi błąd. Skan można zrobić innym programem i otworzyć plik.
-- Aktualizacje „z poziomu programu” i instalator są dla Windowsa. Program startowy `nosse-launcher` nie jest tu potrzebny.
+- Instalator i aktualizacje „z poziomu programu” są dla Windowsa; w Linuksie okno aktualizacji mówi, jak zaktualizować tę kopię. Program startowy `nosse-launcher` nie jest tu potrzebny.
 - Jeśli okno zostaje puste lub rzuca błąd GPU w niektórych środowiskach (Wayland + stare sterowniki), spróbuj
   `WEBKIT_DISABLE_DMABUF_RENDERER=1 ~/.local/bin/nosse`.

@@ -55,6 +55,49 @@ impl UpdateSettings {
     }
 }
 
+/// How this copy of the program gets new versions — the update window says what to do accordingly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Channel {
+    /// The Windows installer layout: the program updates itself.
+    Installer,
+    /// The Linux package with our APT repository switched on: the system updates it along with everything else.
+    Repository,
+    /// The Linux package without the repository: a newer `.deb` has to be downloaded.
+    Package,
+    /// Built from source on Linux.
+    Source,
+    /// A bare program file on Windows.
+    Manual,
+}
+
+/// Where `tools/linux/deb.sh` puts the programs and the repository entry.
+const PACKAGE_DIR: &str = "/usr/lib/nosse";
+const APT_SOURCE: &str = "/etc/apt/sources.list.d/nosse.sources";
+
+impl Channel {
+    pub fn current() -> Channel {
+        let exe = std::env::current_exe().unwrap_or_default();
+        Channel::of(Layout::from_exe(&exe).is_some(), &exe, std::fs::read_to_string(APT_SOURCE).ok().as_deref(), cfg!(windows))
+    }
+
+    fn of(layout: bool, exe: &Path, apt_source: Option<&str>, windows: bool) -> Channel {
+        // a system upgrade to a new release switches foreign repositories off with this line
+        let off = |s: &str| {
+            s.lines().any(|l| {
+                l.split_once(':').is_some_and(|(k, v)| k.trim().eq_ignore_ascii_case("enabled") && v.trim().eq_ignore_ascii_case("no"))
+            })
+        };
+        match apt_source {
+            _ if layout => Channel::Installer,
+            _ if windows => Channel::Manual,
+            _ if !exe.starts_with(PACKAGE_DIR) => Channel::Source,
+            Some(s) if !off(s) => Channel::Repository,
+            _ => Channel::Package,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct CheckResult {
     pub current: String,
@@ -68,6 +111,7 @@ pub struct CheckResult {
     pub rejected: bool,
     /// The program runs from an installation (an update can be installed).
     pub installable: bool,
+    pub channel: Channel,
     /// This version is already downloaded and waiting for a restart.
     pub prepared: bool,
     pub size: u64,
@@ -86,6 +130,7 @@ pub fn check(own_version: &str, settings: &UpdateSettings, layout: Option<&Layou
         skipped: settings.skipped == m.wersja,
         rejected: st.rejected.contains(&m.wersja),
         installable: layout.is_some(),
+        channel: Channel::current(),
         prepared: st.pending == m.wersja && layout.is_some_and(|l| l.exe_of(&m.wersja, crate::Program::Nosse).is_file()),
         size: m.rozmiar,
     };
@@ -144,6 +189,18 @@ mod tests {
         assert!(!s.due("2026-10-26") && s.due("2026-10-27"));
         assert_eq!(s.url(), DEFAULT_MANIFEST_URL);
         assert!(!UpdateSettings { auto_check: false, ..s }.due("2026-10-27"));
+    }
+
+    #[test]
+    fn skad_przychodza_nowe_wersje() {
+        let pkg = Path::new("/usr/lib/nosse/nosse");
+        let src = "Types: deb\nURIs: https://example.org/apt\nSuites: /\n";
+        assert_eq!(Channel::of(true, Path::new("C:/Nosse/wersje/2.0.9/nosse-app.exe"), None, true), Channel::Installer);
+        assert_eq!(Channel::of(false, Path::new("C:/x/nosse-app.exe"), None, true), Channel::Manual);
+        assert_eq!(Channel::of(false, Path::new("/home/jan/Nosse/target/release/nosse-app"), Some(src), false), Channel::Source);
+        assert_eq!(Channel::of(false, pkg, None, false), Channel::Package);
+        assert_eq!(Channel::of(false, pkg, Some(src), false), Channel::Repository);
+        assert_eq!(Channel::of(false, pkg, Some(&format!("Enabled: no\n{src}")), false), Channel::Package);
     }
 
     #[test]

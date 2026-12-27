@@ -56,16 +56,20 @@ async function updateDialog(r) {
   const d = updOverlay(t("up.title"));
   const autoBox = `<label class="chk" style="margin-top:10px;display:block"><input type="checkbox" id="upAuto" ${settings.auto_check ? "checked" : ""}> ${esc(t("up.auto"))}</label>`;
   const head = r.newer
-    ? `<p><b>${esc(t("up.available", { v: r.latest }))}</b> ${esc(t("up.youHave", { v: r.current }))}${r.date ? " · " + esc(r.date) : ""} · ${updMb(r.size)} MB</p>`
+    ? `<p><b>${esc(t("up.available", { v: r.latest }))}</b> ${esc(t("up.youHave", { v: r.current }))}${r.date ? " · " + esc(r.date) : ""}${r.installable ? ` · ${updMb(r.size)} MB` : ""}</p>`
     : `<p><b>${esc(t("up.upToDate", { v: r.current }))}</b></p>`;
   const notes = r.newer && r.notes ? `<div style="max-height:260px;overflow:auto;white-space:pre-wrap;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--panel)">${esc(r.notes)}</div>` : "";
   const warn = r.newer && r.rejected ? `<p class="hint" style="color:var(--danger)">${esc(t("up.wasRejected"))}</p>` : "";
-  const how = r.newer && !r.installable ? `<p class="hint">${esc(t("up.notInstalled"))}</p>` : r.newer ? `<p class="hint">${esc(t("up.safety"))}</p>` : "";
-  d.body.innerHTML = head + warn + notes + how + `<div class="progress" id="upProg" hidden><div id="upBar"></div></div><p class="hint" id="upText"></p>` + autoBox;
-  d.body.querySelector("#upAuto").onchange = (e) => invoke("update_set_auto", { auto: e.target.checked }).catch(() => {});
+  // who installs a new version depends on where this copy came from (Channel in nosse-update)
+  const repo = r.channel === "repository";
+  const hint = (key) => `<p class="hint">${esc(t(key))}</p>`;
+  const how = repo ? hint("up.repository") + (r.newer ? `<p><code style="user-select:all">sudo apt update &amp;&amp; sudo apt install nosse</code></p>` : "")
+    : r.newer ? hint({ package: "up.package", source: "up.source", manual: "up.notInstalled" }[r.channel] || "up.safety") : "";
+  d.body.innerHTML = head + warn + notes + how + `<div class="progress" id="upProg" hidden><div id="upBar"></div></div><p class="hint" id="upText"></p>` + (repo ? "" : autoBox);
+  if (!repo) d.body.querySelector("#upAuto").onchange = (e) => invoke("update_set_auto", { auto: e.target.checked }).catch(() => {});
   const close = { label: t("up.later"), run: d.close };
   const restart = { label: t("up.restart"), cls: "primary", run: () => invoke("update_restart").catch((e) => toast(String(e), true)) };
-  if (!r.newer) { updButtons(d, [{ label: t("common.close"), cls: "primary", run: d.close }]); return; }
+  if (!r.newer || repo) { updButtons(d, [{ label: t("common.close"), cls: "primary", run: d.close }]); return; }
   if (r.prepared) { d.body.querySelector("#upText").textContent = t("up.prepared"); updButtons(d, [restart, close]); return; }
   const skip = { label: t("up.skip"), run: async () => { await invoke("update_skip", { version: r.latest }).catch(() => {}); d.close(); } };
   const install = async (withoutBackup) => {

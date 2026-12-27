@@ -42,7 +42,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 PKG="$WORK/nosse"
 LIB="$PKG/usr/lib/nosse" DOC="$PKG/usr/share/doc/nosse"
-mkdir -p "$PKG/DEBIAN" "$LIB/models" "$PKG/usr/bin" "$PKG/usr/share/applications" "$PKG/usr/share/icons/hicolor/256x256/apps" "$DOC"
+mkdir -p "$PKG/DEBIAN" "$PKG/etc" "$LIB/models" "$PKG/usr/bin" "$PKG/usr/share/applications" "$PKG/usr/share/icons/hicolor/256x256/apps" "$DOC"
 
 # ---------- programs ----------
 # the programs look for models/ next to their real file, so the commands in /usr/bin are only links
@@ -88,6 +88,24 @@ Categories=Graphics;Photography;
 StartupWMClass=nosse-foto
 EOF
 
+# ---------- updates together with the system ----------
+# The package itself adds our repository, so after the first installation new versions come with `apt upgrade` and the system's update
+# manager. As a configuration file it keeps the user's changes, e.g. switching the repository off. The key sits inside the entry and
+# applies to this repository only. Without the public key (see apt-repo.sh --new-key) the package is built without updates.
+KEY_FILE="${NOSSE_APT_KEY:-tools/linux/nosse-apt.asc}"
+APT_URL="${NOSSE_APT_URL:-https://github.com/Telchar88/Nosse/releases/download/apt/}"
+if [ -f "$KEY_FILE" ]; then
+  mkdir -p "$PKG/etc/apt/sources.list.d"
+  {
+    echo "# Updates of Nosse and Nosse Foto. To switch them off, change to:  Enabled: no"
+    printf 'Types: deb\nURIs: %s\nSuites: /\nArchitectures: %s\nEnabled: yes\nSigned-By:\n' "$APT_URL" "$ARCH"
+    sed 's/^$/./; s/^/ /' "$KEY_FILE"
+  } > "$PKG/etc/apt/sources.list.d/nosse.sources"
+  echo /etc/apt/sources.list.d/nosse.sources > "$PKG/DEBIAN/conffiles"
+else
+  say "No $KEY_FILE - the package will not add the update repository."
+fi
+
 # ---------- documentation required in a package ----------
 cat > "$DOC/copyright" <<'EOF'
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
@@ -126,7 +144,7 @@ printf 'Source: nosse\n\nPackage: nosse\nArchitecture: any\n' > "$WORK/deps/debi
 LIBS="$(cd "$WORK/deps" && dpkg-shlibdeps -O "$LIB/nosse" "$LIB/nosse-foto" | sed -n 's/^shlibs:Depends=//p')"
 [ -n "$LIBS" ] || die "Cannot determine the libraries the programs need."
 
-(cd "$PKG" && find usr -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum) > "$PKG/DEBIAN/md5sums"
+(cd "$PKG" && find usr etc -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum) > "$PKG/DEBIAN/md5sums"
 # xdg-utils: opening files and links in the default program; the emoji font: a few buttons show a pictogram
 cat > "$PKG/DEBIAN/control" <<EOF
 Package: nosse
@@ -147,7 +165,9 @@ Description: genealogy program with photo retouching
  The data stays in the home directory; removing the package leaves it alone.
 EOF
 
+rmdir --ignore-fail-on-non-empty "$PKG/etc"
+
 OUT="dist-linux/nosse_${VERSION}_${ARCH}.deb"
 dpkg-deb --root-owner-group --build "$PKG" "$OUT" >/dev/null
 say "Ready: $OUT ($(du -h "$OUT" | cut -f1))"
-say "Install:  sudo apt install ./$OUT      Remove:  sudo apt remove nosse"
+say "Install:  sudo apt install ./$OUT      Remove:  sudo apt purge nosse"

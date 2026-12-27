@@ -181,6 +181,49 @@ pub fn run(db: &Db, folder: &Path, suffix: Option<&str>, s: &BackupSettings, now
     Ok(dest)
 }
 
+/// The suffix of the backup made before moving to version `v` (the update window uses the same one).
+pub fn update_suffix(v: &str) -> String {
+    format!("przed_aktualizacja_{v}")
+}
+
+/// Call BEFORE opening the database: on the first start of a newer program version it makes a backup of the database as the previous
+/// version left it. Opening runs the migrations, and when the system's package manager (or an installer) replaced the program,
+/// nobody had a chance to make one earlier. Returns None when there is nothing to protect: no database yet, the same or a newer
+/// version has already opened it, or the update window made such a backup within the last day.
+pub fn before_new_version(db_file: &Path, own: &str, now: NaiveDateTime) -> Result<Option<PathBuf>, DbError> {
+    use rusqlite::{Connection, OpenFlags};
+    if !std::fs::metadata(db_file).is_ok_and(|m| m.len() > 0) {
+        return Ok(None);
+    }
+    let conn = Connection::open_with_flags(db_file, OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
+    conn.busy_timeout(std::time::Duration::from_secs(8))?;
+    let schema = crate::migrate::current_version(&conn)?;
+    // the oldest databases have no `meta` table; without a stored version only a waiting migration tells that the program is newer
+    let stored: Option<String> =
+        conn.query_row("SELECT value FROM meta WHERE key = 'max_app_version'", [], |r| r.get(0)).ok().filter(|v: &String| !v.is_empty());
+    let older = match &stored {
+        Some(v) => crate::repo::cmp_version(v, own).is_lt(),
+        None => schema > 0 && schema < crate::migrate::SCHEMA_VERSION,
+    };
+    if !older {
+        return Ok(None);
+    }
+    let (_, folder) = settings_of_db_dir(db_file.parent().unwrap_or(Path::new(".")));
+    let suffix = update_suffix(own);
+    let ending = format!("_{suffix}{EXT}");
+    let recent = (now - chrono::Duration::days(1)).format("%Y-%m-%d %H:%M:%S").to_string();
+    if list(&folder).iter().any(|f| f.name.ends_with(&ending) && f.created > recent) {
+        return Ok(None);
+    }
+    std::fs::create_dir_all(&folder)
+        .map_err(|e| DbError::Invalid(format!("Nie można utworzyć folderu kopii „{}”: {e}", folder.display())))?;
+    let dest = folder.join(backup_name(now, Some(&suffix)));
+    if !dest.exists() {
+        conn.execute("VACUUM INTO ?1", [dest.to_string_lossy().as_ref()])?;
+    }
+    Ok(Some(dest))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -199,6 +242,34 @@ mod tests {
         assert_eq!(parse_auto_name("Genea_20261024_150000.sqlite"), Some(t), "kopie sprzed zmiany nazwy");
         assert_eq!(parse_auto_name("Genea_20261024_150000_przed_testem.sqlite"), None);
         assert_eq!(parse_auto_name("cos.sqlite"), None);
+    }
+
+    #[test]
+    fn kopia_przed_pierwszym_startem_nowszej_wersji() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("genea.sqlite");
+        let now = dt(2026, 12, 27, 15);
+        assert_eq!(before_new_version(&file, "2.1.0", now).unwrap(), None, "no database yet");
+        assert!(!file.exists(), "checking must not create the database");
+        {
+            // a database left by an older version: an older schema and one tree
+            let db = Db::open(&file).unwrap();
+            db.create_tree("Rodzina").unwrap();
+            db.record_app_version("2.0.9", false).unwrap();
+        }
+        let raw = rusqlite::Connection::open(&file).unwrap();
+        raw.pragma_update(None, "user_version", crate::SCHEMA_VERSION - 1).unwrap();
+        drop(raw);
+        assert_eq!(before_new_version(&file, "2.0.9", now).unwrap(), None, "the same version");
+        assert_eq!(before_new_version(&file, "2.0.8", now).unwrap(), None, "an older version");
+        let copy = before_new_version(&file, "2.0.10", now).unwrap().expect("a backup");
+        assert!(copy.ends_with("kopie/Nosse_20261227_150000_przed_aktualizacja_2.0.10.sqlite"));
+        let c = rusqlite::Connection::open(&copy).unwrap();
+        assert_eq!(c.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0)).unwrap(), crate::SCHEMA_VERSION - 1, "before migrations");
+        assert_eq!(c.query_row("SELECT COUNT(*) FROM trees", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+        // the program did not manage to open the database: no second copy the same day, a fresh one later
+        assert_eq!(before_new_version(&file, "2.0.10", now + Duration::hours(2)).unwrap(), None);
+        assert!(before_new_version(&file, "2.0.10", now + Duration::days(3)).unwrap().is_some());
     }
 
     #[test]
