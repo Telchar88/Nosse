@@ -8,7 +8,8 @@ Nosse i Nosse Foto budują się na Linuksie z tych samych źródeł co w Windows
 > **Stan (grudzień 2026):** zbudowane i uruchomione na Debianie 13 i Ubuntu 24.04 (w WSL). Osobnej gałęzi nie ma: obie wersje powstają
 > z `main`, a CI kompiluje i testuje każdą zmianę także na Ubuntu 24.04. Jeśli coś się wysypie, do zgłoszenia wystarczy wynik
 > `bash tools/linux/build.sh 2>&1 | tail -40`.
-> Nie ma jeszcze gotowych paczek, instalatora ani aktualizacji w programie dla Linuksa: aktualizujesz, budując nowszą wersję źródeł.
+> Pakiet `.deb` zbudujesz jednym poleceniem (niżej). Gotowych pakietów do pobrania ani aktualizacji w programie dla Linuksa jeszcze nie ma:
+> aktualizujesz, budując nowszą wersję źródeł.
 
 ## Szybko
 
@@ -20,6 +21,20 @@ bash tools/linux/build.sh --install          # (opcjonalnie) instaluje w ~/.loca
 
 Wynik: `dist-linux/Nosse-<wersja>/` z programami `nosse` i `nosse-foto`, katalogiem `models/` i ikonami. Pierwszy build trwa kilkanaście minut,
 kolejne — kilkadziesiąt sekund.
+
+## Pakiet `.deb` (Ubuntu, Mint, Debian)
+
+```bash
+bash tools/linux/deb.sh --fetch-model                  # buduje dist-linux/nosse_<wersja>_amd64.deb
+sudo apt install ./dist-linux/nosse_<wersja>_amd64.deb # instaluje (dociąga brakujące biblioteki) albo aktualizuje
+sudo apt remove nosse                                  # odinstalowuje; dane w katalogu domowym zostają
+```
+
+Jeden pakiet zawiera Nosse, Nosse Foto i modele twarzy. Programy są w menu oraz pod poleceniami `nosse` i `nosse-foto`. Skrypt przyjmuje też
+opcje `build.sh`, np. `--test`. Pakiet zbudowany na Ubuntu 24.04 sprawdzono na czystym Ubuntu 24.04 i Debianie 13.
+
+Jeśli wcześniej użyto `build.sh --install`, usuń tamtą kopię (polecenie wypisuje skrypt po instalacji) — inaczej w menu będą dwa wpisy,
+a polecenie `nosse` może uruchamiać starą wersję.
 
 ## Skąd wziąć źródła
 
